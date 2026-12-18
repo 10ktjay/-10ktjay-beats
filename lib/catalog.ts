@@ -1,0 +1,460 @@
+import type {
+  Beat,
+  BeatSection,
+  LicenseId,
+  MapArtist,
+  MemberTier,
+  MixPackage,
+  SocialPlatform,
+  VaultFile,
+} from "@/lib/types";
+
+export const STUDIO_EMAIL = "10ktjaybooking@gmail.com";
+
+export const SOCIALS = [
+  { label: "Discord", href: "https://discord.gg/cZxTJV4Vf" },
+  { label: "YouTube", href: "https://youtube.com/@10k_tjay?si=KH7nqkiaMXoo3XVe" },
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/10k_tjay?jplx=NWI2aGplM2wzbm9o&utm_source=qr",
+  },
+  { label: "TikTok", href: "https://www.tiktok.com/@10k_tjay?_r=1&_t=ZP-9CJdGiYPEVC" },
+  { label: "X", href: "https://x.com/10k_tjay?s=11&t=dt31eKggU9B8LVW0TlpqCA" },
+  {
+    label: "Facebook",
+    href: "https://www.facebook.com/share/1EXxKPYCMC/?mibextid=wwXIfr",
+  },
+] as const;
+
+export const NAV = [
+  { href: "/", label: "Beats" },
+  { href: "/services", label: "Mixing & Mastering" },
+  { href: "/react", label: "Listen & React" },
+  { href: "/members", label: "Members" },
+] as const;
+
+export const SECTIONS: BeatSection[] = [
+  { id: "intro", label: "Intro", start: 0, end: 3.5 },
+  { id: "hook", label: "Hook", start: 3.5, end: 8 },
+  { id: "verse", label: "Verse", start: 8, end: 11.85 },
+];
+
+export const BEATS: Beat[] = [
+  {
+    id: "night-shift",
+    title: "Night Shift",
+    style: "Dark Trap",
+    genre: "Trap",
+    mood: "Dark",
+    bpm: 140,
+    key: "F#m",
+    tags: ["808", "piano", "night"],
+    audio: "/audio/night-shift.wav",
+    gradient: "linear-gradient(145deg, #1a1208 0%, #7c4a12 55%, #f59e0b 140%)",
+  },
+  {
+    id: "gold-hour",
+    title: "Gold Hour",
+    style: "Melodic R&B",
+    genre: "R&B",
+    mood: "Melodic",
+    bpm: 92,
+    key: "Abm",
+    tags: ["chords", "smooth", "keys"],
+    audio: "/audio/gold-hour.wav",
+    gradient: "linear-gradient(160deg, #2a1218 0%, #9a4d3a 50%, #f59e0b 130%)",
+  },
+  {
+    id: "cold-block",
+    title: "Cold Block",
+    style: "UK Drill",
+    genre: "Drill",
+    mood: "Aggressive",
+    bpm: 142,
+    key: "Cm",
+    tags: ["slide", "drill", "dark"],
+    audio: "/audio/cold-block.wav",
+    gradient: "linear-gradient(150deg, #0e141c 0%, #243044 60%, #8ea2b8 140%)",
+  },
+  {
+    id: "velvet-room",
+    title: "Velvet Room",
+    style: "Soulful Boom Bap",
+    genre: "Boom Bap",
+    mood: "Soulful",
+    bpm: 88,
+    key: "Am",
+    tags: ["sample", "dust", "soul"],
+    audio: "/audio/velvet-room.wav",
+    gradient: "linear-gradient(155deg, #1c1014 0%, #6b2d3c 55%, #e8b4a2 140%)",
+  },
+  {
+    id: "red-alert",
+    title: "Red Alert",
+    style: "Rage",
+    genre: "Rage",
+    mood: "Aggressive",
+    bpm: 156,
+    key: "Dm",
+    tags: ["rage", "synth", "energy"],
+    audio: "/audio/red-alert.wav",
+    gradient: "linear-gradient(145deg, #1a0a0c 0%, #8f1d2c 50%, #f59e0b 130%)",
+  },
+  {
+    id: "sun-circuit",
+    title: "Sun Circuit",
+    style: "Afrobeat",
+    genre: "Afrobeat",
+    mood: "Bouncy",
+    bpm: 108,
+    key: "Gm",
+    tags: ["percussion", "sun", "groove"],
+    audio: "/audio/sun-circuit.wav",
+    gradient: "linear-gradient(150deg, #102018 0%, #1f7a4d 48%, #f59e0b 125%)",
+  },
+  {
+    id: "quiet-money",
+    title: "Quiet Money",
+    style: "Lo-Fi",
+    genre: "Lo-Fi",
+    mood: "Chill",
+    bpm: 84,
+    key: "Em",
+    tags: ["dust", "tape", "calm"],
+    audio: "/audio/quiet-money.wav",
+    gradient: "linear-gradient(160deg, #14160f 0%, #3d4a32 55%, #c2b48a 140%)",
+  },
+  {
+    id: "boardwalk",
+    title: "Boardwalk",
+    style: "Jersey Club",
+    genre: "Jersey Club",
+    mood: "Bouncy",
+    bpm: 132,
+    key: "Fm",
+    tags: ["club", "bounce", "drums"],
+    audio: "/audio/boardwalk.wav",
+    gradient: "linear-gradient(145deg, #160818 0%, #7a2e78 50%, #f59e0b 130%)",
+  },
+  {
+    id: "glass-heart",
+    title: "Glass Heart",
+    style: "Pop",
+    genre: "Pop",
+    mood: "Emotional",
+    bpm: 120,
+    key: "C",
+    tags: ["topline", "bright", "pop"],
+    audio: "/audio/glass-heart.wav",
+    gradient: "linear-gradient(155deg, #101820 0%, #3d6d86 52%, #f2d2b3 135%)",
+  },
+  {
+    id: "after-hours",
+    title: "After Hours",
+    style: "Pluggnb",
+    genre: "Pluggnb",
+    mood: "Dark",
+    bpm: 148,
+    key: "Bbm",
+    tags: ["bells", "space", "plugg"],
+    audio: "/audio/after-hours.wav",
+    gradient: "linear-gradient(150deg, #120818 0%, #4c2d73 55%, #f59e0b 135%)",
+  },
+];
+
+export const GENRES = [...new Set(BEATS.map((beat) => beat.genre))];
+export const MOODS = [...new Set(BEATS.map((beat) => beat.mood))];
+export const KEYS = [...new Set(BEATS.map((beat) => beat.key))];
+
+export const BPM_RANGES = [
+  { id: "under-100", label: "Under 100", min: 0, max: 99 },
+  { id: "100-129", label: "100–129", min: 100, max: 129 },
+  { id: "130-149", label: "130–149", min: 130, max: 149 },
+  { id: "150-plus", label: "150+", min: 150, max: 400 },
+] as const;
+
+export const LICENSES: Array<{
+  id: LicenseId;
+  name: string;
+  detail: string;
+  price: number;
+  blurb: string;
+}> = [
+  {
+    id: "basic",
+    name: "Basic Lease",
+    detail: "MP3",
+    price: 29.99,
+    blurb: "Untagged MP3 for one song, with a smaller release cap.",
+  },
+  {
+    id: "premium",
+    name: "Premium Lease",
+    detail: "WAV + Stems",
+    price: 99.99,
+    blurb: "WAV, tracked stems, and room for a wider release.",
+  },
+  {
+    id: "exclusive",
+    name: "Exclusive Rights",
+    detail: "Full buyout",
+    price: 499,
+    blurb: "The beat leaves the store. You get the exclusive instrumental license.",
+  },
+];
+
+export const PACKAGES: MixPackage[] = [
+  {
+    id: "stereo",
+    name: "Stereo Mastering",
+    price: 50,
+    days: 2,
+    rush: 35,
+    summary: "Loudness, tone, and a clean master on a finished stereo mix.",
+    includes: ["Stereo WAV in", "Mastered WAV out", "One revision"],
+  },
+  {
+    id: "vocal",
+    name: "Vocal Mix & Master",
+    price: 120,
+    days: 4,
+    rush: 50,
+    summary: "Lead vocal production over your beat, then a finished master.",
+    includes: ["Vocal balance and effects", "Mastered stereo file", "Two revisions"],
+  },
+  {
+    id: "stem",
+    name: "Full Stem Mix & Master",
+    price: 220,
+    days: 7,
+    rush: 75,
+    summary: "A full mix from stems, printed and mastered for release.",
+    includes: ["Stem session mix", "Master print", "Two revisions"],
+  },
+];
+
+export const ARTISTS: MapArtist[] = [
+  {
+    id: "nova",
+    name: "Nova Kane",
+    city: "Atlanta",
+    region: "GA",
+    lat: 33.749,
+    lng: -84.388,
+    bio: "Melodic trap writer cutting late-night records out of a spare bedroom.",
+    platform: "Instagram",
+    handle: "@10kdemo_nova",
+    track: "Violet Exit",
+    status: "Scheduled",
+  },
+  {
+    id: "milo",
+    name: "Milo Voss",
+    city: "Houston",
+    region: "TX",
+    lat: 29.7604,
+    lng: -95.3698,
+    bio: "Slow-roll hooks and talk-box adlibs. Wants notes on the pocket.",
+    platform: "TikTok",
+    handle: "@10kdemo_milo",
+    track: "Trunk Psalm",
+    status: "In Queue",
+  },
+  {
+    id: "sable",
+    name: "Sable Reed",
+    city: "Chicago",
+    region: "IL",
+    lat: 41.8781,
+    lng: -87.6298,
+    bio: "Drill cadences with a sung chorus. Asking for arrangement notes.",
+    platform: "X",
+    handle: "@10kdemo_sable",
+    track: "Lake Effect",
+    status: "Reacted",
+  },
+  {
+    id: "juni",
+    name: "Juni Park",
+    city: "Los Angeles",
+    region: "CA",
+    lat: 34.0522,
+    lng: -118.2437,
+    bio: "Alt R&B sessions with stacked harmonies and a soft lead.",
+    platform: "YouTube",
+    handle: "@10kdemo_juni",
+    track: "After the Take",
+    status: "Premiered",
+  },
+  {
+    id: "ari",
+    name: "Ari Quinn",
+    city: "Brooklyn",
+    region: "NY",
+    lat: 40.6782,
+    lng: -73.9442,
+    bio: "Sample-flip boom bap with a short verse and a long hook.",
+    platform: "Instagram",
+    handle: "@10kdemo_ari",
+    track: "Crown Heights, 2am",
+    status: "Scheduled",
+  },
+  {
+    id: "tess",
+    name: "Tess Morrow",
+    city: "Miami",
+    region: "FL",
+    lat: 25.7617,
+    lng: -80.1918,
+    bio: "Club records aimed at a Friday react. Wants mix-balance notes.",
+    platform: "TikTok",
+    handle: "@10kdemo_tess",
+    track: "Ocean Drive Demo",
+    status: "In Queue",
+  },
+  {
+    id: "caleb",
+    name: "Caleb Ortiz",
+    city: "Phoenix",
+    region: "AZ",
+    lat: 33.4484,
+    lng: -112.074,
+    bio: "Guitar-trap hybrid. Looking for a read on the chorus lift.",
+    platform: "YouTube",
+    handle: "@10kdemo_caleb",
+    track: "Heat Waiver",
+    status: "Reacted",
+  },
+  {
+    id: "nia",
+    name: "Nia Brooks",
+    city: "Detroit",
+    region: "MI",
+    lat: 42.3314,
+    lng: -83.0458,
+    bio: "Soulful rap with a live bass line under the 808.",
+    platform: "X",
+    handle: "@10kdemo_nia",
+    track: "Woodward Lights",
+    status: "Premiered",
+  },
+];
+
+export const MEMBER_TIERS: MemberTier[] = [
+  {
+    id: "insider",
+    name: "Insider",
+    price: 10,
+    discordRole: "Insider",
+    tagline: "Early beats, a lease discount, and the Insider Discord role.",
+    perks: [
+      "Discord role: Insider",
+      "48-hour early access to new beats",
+      "10% off beat leases",
+      "Monthly members-only loop kit",
+      "Tagged vault drops",
+    ],
+  },
+  {
+    id: "vip",
+    name: "VIP",
+    price: 25,
+    best: true,
+    discordRole: "VIP",
+    tagline: "The studio seat. Bigger discounts, untagged files, and priority mixes.",
+    perks: [
+      "Discord role: VIP",
+      "Everything in Insider",
+      "20% off beat leases",
+      "One stereo mastering credit each month",
+      "Priority queue on mix bookings",
+      "Untagged vault downloads",
+      "A monthly beat that stays off the public store",
+    ],
+  },
+];
+
+export const VAULT_FILES: VaultFile[] = [
+  {
+    id: "vault-night",
+    name: "Night Shift (untagged)",
+    tier: "Insider",
+    detail: "Tagged-free MP3 preview of the member edit.",
+    href: "/audio/night-shift.wav",
+  },
+  {
+    id: "vault-gold",
+    name: "Gold Hour (untagged)",
+    tier: "Insider",
+    detail: "Smooth R&B loop from the monthly kit.",
+    href: "/audio/gold-hour.wav",
+  },
+  {
+    id: "vault-quiet",
+    name: "Quiet Money (member edit)",
+    tier: "Insider",
+    detail: "Lo-fi edit held for the vault.",
+    href: "/audio/quiet-money.wav",
+  },
+  {
+    id: "vault-cold",
+    name: "Cold Block stem preview",
+    tier: "VIP",
+    detail: "Preview bounce of the stem folder.",
+    href: "/audio/cold-block.wav",
+  },
+  {
+    id: "vault-red",
+    name: "Red Alert (exclusive drop)",
+    tier: "VIP",
+    detail: "Monthly beat that does not hit the public store.",
+    href: "/audio/red-alert.wav",
+  },
+  {
+    id: "vault-sun",
+    name: "Sun Circuit loop kit",
+    tier: "VIP",
+    detail: "Percussion loops from the VIP kit.",
+    href: "/audio/sun-circuit.wav",
+  },
+];
+
+export const FEEDBACK_FOCUSES = [
+  "Mix balance",
+  "Hook and arrangement",
+  "Vocal performance",
+  "Lyrics",
+  "Overall vibe",
+  "Release readiness",
+] as const;
+
+export const SHOUTOUT_PLATFORMS: SocialPlatform[] = [
+  "Instagram",
+  "TikTok",
+  "X",
+  "YouTube",
+];
+
+export function socialHref(platform: string, handle: string) {
+  const name = handle.replace(/^@/, "");
+  switch (platform) {
+    case "TikTok":
+      return `https://www.tiktok.com/@${name}`;
+    case "X":
+      return `https://x.com/${name}`;
+    case "YouTube":
+      return `https://www.youtube.com/@${name}`;
+    default:
+      return `https://instagram.com/${name}`;
+  }
+}
+
+export function licenseById(id: LicenseId) {
+  const license = LICENSES.find((item) => item.id === id);
+  if (!license) throw new Error(`Unknown license: ${id}`);
+  return license;
+}
+
+export function packageById(id: string) {
+  return PACKAGES.find((item) => item.id === id) ?? null;
+}

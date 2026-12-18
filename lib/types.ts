@@ -1,0 +1,75 @@
+export type LicenseId = "basic" | "premium" | "exclusive";
+
+export type BeatSection = {
+  id: "intro" | "hook" | "verse";
+  label: string;
+  start: number;
+  end: number;
+};
+
+export type Beat = {
+  id: string;
+  title: string;
+  style: string;
+  genre: string;
+  mood: string;
+  bpm: number;
+  key: string;
+  tags: string[];
+  audio: string;
+  gradient: string;
+};
+
+export type CartItem = {
+  beatId: string;
+  title: string;
+  gradient: string;
+  license: LicenseId;
+  price: number;
+};
+
+export type MixPackage = {
+  id: "stereo" | "vocal" | "stem";
+  name: string;
+  price: number;
+  days: number;
+  rush: number;
+  summary: string;
+  includes: string[];
+};
+
+export type MapStatus = "In Queue" | "Scheduled" | "Reacted" | "Premiered";
+
+export type SocialPlatform = "Instagram" | "TikTok" | "X" | "YouTube";
+
+export type MapArtist = {
+  id: string;
+  name: string;
+  city: string;
+  region: string;
+  lat: number;
+  lng: number;
+  bio: string;
+  platform: SocialPlatform;
+  handle: string;
+  track: string;
+  status: MapStatus;
+};
+
+export type MemberTier = {
+  id: "insider" | "vip";
+  name: string;
+  price: number;
+  best?: boolean;
+  discordRole: string;
+  tagline: string;
+  perks: string[];
+};
+
+export type VaultFile = {
+  id: string;
+  name: string;
+  tier: "Insider" | "VIP";
+  detail: string;
+  href: string;
+};

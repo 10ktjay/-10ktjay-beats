@@ -1,0 +1,270 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
+import { usePathname } from "next/navigation";
+import { AUDIO_EVENT, claimAudio, type AudioSource } from "@/lib/audio-bus";
+import { licenseById } from "@/lib/catalog";
+import type { Beat, BeatSection, CartItem, LicenseId } from "@/lib/types";
+import { AudioDock } from "@/components/audio-dock";
+import { CartDrawer } from "@/components/cart-drawer";
+import { ExitIntent } from "@/components/exit-intent";
+import { LicenseModal } from "@/components/license-modal";
+
+type StudioContextValue = {
+  track: Beat | null;
+  playing: boolean;
+  volume: number;
+  loop: BeatSection | null;
+  playTrack: (beat: Beat) => void;
+  togglePlay: () => void;
+  setVolume: (volume: number) => void;
+  seek: (time: number) => void;
+  loopSection: (section: BeatSection) => void;
+  clearLoop: () => void;
+  audioRef: RefObject<HTMLAudioElement | null>;
+  items: CartItem[];
+  cartOpen: boolean;
+  setCartOpen: (open: boolean) => void;
+  mastering: boolean;
+  setMastering: (on: boolean) => void;
+  addToCart: (beat: Beat, license: LicenseId) => void;
+  removeFromCart: (beatId: string) => void;
+  licenseBeat: Beat | null;
+  openLicense: (beat: Beat) => void;
+  closeLicense: () => void;
+};
+
+const StudioContext = createContext<StudioContextValue | null>(null);
+
+export function useStudio() {
+  const value = useContext(StudioContext);
+  if (!value) throw new Error("useStudio must be used within StudioProvider");
+  return value;
+}
+
+export function StudioProvider({ children }: { children: ReactNode }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  const pathname = usePathname();
+  const [route, setRoute] = useState(pathname);
+  const [track, setTrack] = useState<Beat | null>(null);
+  const [playing, setPlaying] = useState(false);
+  const [volume, setVolumeState] = useState(0.85);
+  const [loop, setLoop] = useState<BeatSection | null>(null);
+  const [items, setItems] = useState<CartItem[]>([]);
+  const [cartOpen, setCartOpen] = useState(false);
+  const [mastering, setMastering] = useState(false);
+  const [licenseBeat, setLicenseBeat] = useState<Beat | null>(null);
+
+  if (route !== pathname) {
+    setRoute(pathname);
+    setCartOpen(false);
+    setLicenseBeat(null);
+  }
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.volume = volume;
+  }, [volume]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    if (!track) {
+      audio.pause();
+      audio.removeAttribute("src");
+      delete audio.dataset.track;
+      return;
+    }
+
+    if (audio.dataset.track !== track.id) {
+      audio.dataset.track = track.id;
+      audio.src = track.audio;
+    }
+
+    if (!playing) {
+      audio.pause();
+      return;
+    }
+
+    void audio.play().catch(() => setPlaying(false));
+  }, [track, playing]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onEnded = () => {
+      if (loop) {
+        audio.currentTime = loop.start;
+        void audio.play().catch(() => setPlaying(false));
+        return;
+      }
+      setPlaying(false);
+    };
+    audio.addEventListener("ended", onEnded);
+    return () => audio.removeEventListener("ended", onEnded);
+  }, [loop]);
+
+  useEffect(() => {
+    if (!playing || !loop) return;
+    let frame = 0;
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio && audio.currentTime >= loop.end) {
+        audio.currentTime = loop.start;
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, loop]);
+
+  useEffect(() => {
+    const onClaim = (event: Event) => {
+      const source = (event as CustomEvent<AudioSource>).detail;
+      if (source === "store") return;
+      audioRef.current?.pause();
+      setPlaying(false);
+    };
+    window.addEventListener(AUDIO_EVENT, onClaim);
+    return () => window.removeEventListener(AUDIO_EVENT, onClaim);
+  }, []);
+
+  const playTrack = useCallback((beat: Beat) => {
+    if (track?.id === beat.id) {
+      setPlaying((on) => {
+        const next = !on;
+        if (next) claimAudio("store");
+        return next;
+      });
+      return;
+    }
+    setLoop(null);
+    setTrack(beat);
+    claimAudio("store");
+    setPlaying(true);
+  }, [track]);
+
+  const togglePlay = useCallback(() => {
+    if (!track) return;
+    setPlaying((on) => {
+      const next = !on;
+      if (next) claimAudio("store");
+      return next;
+    });
+  }, [track]);
+
+  const setVolume = useCallback((next: number) => {
+    setVolumeState(Math.min(1, Math.max(0, next)));
+  }, []);
+
+  const seek = useCallback((time: number) => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    audio.currentTime = time;
+  }, []);
+
+  const loopSection = useCallback(
+    (section: BeatSection) => {
+      if (!track) return;
+      setLoop(section);
+      const audio = audioRef.current;
+      if (audio && audio.dataset.track === track.id) audio.currentTime = section.start;
+      claimAudio("store");
+      setPlaying(true);
+    },
+    [track],
+  );
+
+  const clearLoop = useCallback(() => setLoop(null), []);
+
+  const addToCart = useCallback((beat: Beat, license: LicenseId) => {
+    const tier = licenseById(license);
+    setItems((prev) => [
+      ...prev.filter((item) => item.beatId !== beat.id),
+      {
+        beatId: beat.id,
+        title: beat.title,
+        gradient: beat.gradient,
+        license,
+        price: tier.price,
+      },
+    ]);
+    setLicenseBeat(null);
+    setCartOpen(true);
+  }, []);
+
+  const removeFromCart = useCallback((beatId: string) => {
+    setItems((prev) => prev.filter((item) => item.beatId !== beatId));
+  }, []);
+
+  const openLicense = useCallback((beat: Beat) => setLicenseBeat(beat), []);
+  const closeLicense = useCallback(() => setLicenseBeat(null), []);
+
+  const value = useMemo<StudioContextValue>(
+    () => ({
+      track,
+      playing,
+      volume,
+      loop,
+      playTrack,
+      togglePlay,
+      setVolume,
+      seek,
+      loopSection,
+      clearLoop,
+      audioRef,
+      items,
+      cartOpen,
+      setCartOpen,
+      mastering,
+      setMastering,
+      addToCart,
+      removeFromCart,
+      licenseBeat,
+      openLicense,
+      closeLicense,
+    }),
+    [
+      track,
+      playing,
+      volume,
+      loop,
+      playTrack,
+      togglePlay,
+      setVolume,
+      seek,
+      loopSection,
+      clearLoop,
+      items,
+      cartOpen,
+      mastering,
+      addToCart,
+      removeFromCart,
+      licenseBeat,
+      openLicense,
+      closeLicense,
+    ],
+  );
+
+  return (
+    <StudioContext.Provider value={value}>
+      {children}
+      <CartDrawer />
+      <LicenseModal />
+      <ExitIntent />
+      <AudioDock />
+      <audio ref={audioRef} preload="none" className="pointer-events-none absolute h-px w-px opacity-0" />
+    </StudioContext.Provider>
+  );
+}

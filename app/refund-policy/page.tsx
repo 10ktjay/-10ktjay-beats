@@ -1,0 +1,55 @@
+import type { Metadata } from "next";
+import { STUDIO_EMAIL } from "@/lib/catalog";
+import { LegalBlock, LegalShell } from "@/components/legal-shell";
+
+export const metadata: Metadata = {
+  title: "Refund Policy",
+  description: "Refund policy for beats, mixes, and memberships at 10KTJay Beats & Studio.",
+};
+
+export default function RefundPolicyPage() {
+  return (
+    <LegalShell
+      eyebrow="Legal"
+      title="Refund policy"
+      lede="Digital files leave the building quickly, so the windows below are short and specific. Last updated December 17, 2026."
+    >
+      <LegalBlock title="Beat leases">
+        <p>
+          Basic and Premium leases are final once the files are delivered, because a copy can be kept. If a file is
+          corrupt or not the beat you bought, email {STUDIO_EMAIL} within 24 hours and the studio will replace the
+          file or refund that lease.
+        </p>
+      </LegalBlock>
+      <LegalBlock title="Exclusive Rights">
+        <p>
+          An exclusive can be refunded only before the beat is marked sold and the files are sent. After delivery, the
+          beat has been pulled from the store and the sale stands, aside from a corrupt-file replacement.
+        </p>
+      </LegalBlock>
+      <LegalBlock title="Mixing and mastering">
+        <p>
+          A 50% deposit holds the session date. The deposit is refundable if you cancel at least 72 hours before the
+          booked date. Inside that window the deposit covers the held time. Pay-in-full follows the same cancel
+          window, and the unearned half is returned if the session has not started. Rush fees are refundable when the
+          studio misses the rush window.
+        </p>
+      </LegalBlock>
+      <LegalBlock title="Memberships">
+        <p>
+          Insider and VIP can be canceled anytime. The current month is not prorated. Discord roles are removed when
+          the paid period ends.
+        </p>
+      </LegalBlock>
+      <LegalBlock title="How to ask">
+        <p>
+          Write{" "}
+          <a className="text-accent" href={`mailto:${STUDIO_EMAIL}`}>
+            {STUDIO_EMAIL}
+          </a>{" "}
+          with the project title, the email you booked with, and what you need replaced or refunded.
+        </p>
+      </LegalBlock>
+    </LegalShell>
+  );
+}
