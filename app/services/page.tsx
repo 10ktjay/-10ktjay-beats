@@ -3,7 +3,7 @@ import { ServicesStudio } from "@/components/services-studio";
 
 export const metadata: Metadata = {
   title: "Mixing & Mastering",
-  description: "Stereo mastering, vocal mix, and full stem mix packages from 10KTJay Beats & Studio.",
+  description: "Stereo mastering, vocal mix, and full stem mix packages from 10K UNDERGROUNDMIX.",
 };
 
 export default function ServicesPage() {

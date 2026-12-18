@@ -57,7 +57,7 @@ export type MapArtist = {
 };
 
 export type MemberTier = {
-  id: "insider" | "vip";
+  id: "free" | "insider" | "vip";
   name: string;
   price: number;
   best?: boolean;

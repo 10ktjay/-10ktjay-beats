@@ -81,8 +81,19 @@ export function ServicesStudio() {
       <p className="text-xs font-semibold tracking-wide text-muted uppercase">Studio</p>
       <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Mixing & Mastering</h1>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
-        Flat rates, rush options, and a 50% deposit or pay-in-full. Hear the difference before you book.
+        Flat rates, rush options, and a 50% deposit or pay-in-full. Hear the difference before you book. Sessions are
+        Pro Tools–ready — send 24-bit WAV stems when you can.
       </p>
+
+      <div className="mt-6 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+        <h2 className="font-display text-lg font-semibold text-foreground">Prep checklist</h2>
+        <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
+          <li>Export tracked-out stems or a stereo bounce as 24-bit WAV (48 kHz preferred) from Avid Pro Tools, FL Studio, Ableton Live, Logic Pro, Studio One, or Cubase.</li>
+          <li>Name files clearly (Lead Vox, Adlibs, Kick, 808, etc.) and zip them, or share a Google Drive / Dropbox / WeTransfer link.</li>
+          <li>Turnaround: Stereo Mastering 2 days (+$35 rush), Vocal Mix & Master 4 days (+$50 rush), Full Stem Mix & Master 7 days (+$75 rush).</li>
+          <li>Finished masters return as downloadable WAV from Your studio → Submissions once the booking is Delivered.</li>
+        </ul>
+      </div>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <ABPlayer />
@@ -188,7 +199,11 @@ export function ServicesStudio() {
             />
           </Field>
           <div className="space-y-4">
-            <Field label="Stem upload" htmlFor="stem-upload" hint="WAV, MP3, AIFF, FLAC, or ZIP up to 30 MB.">
+            <Field
+              label="Stem upload"
+              htmlFor="stem-upload"
+              hint="Prefer 24-bit WAV / ZIP from Pro Tools or your DAW. MP3, AIFF, and FLAC also accepted up to 30 MB."
+            >
               <input
                 id="stem-upload"
                 type="file"

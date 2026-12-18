@@ -1,13 +1,13 @@
 import type { ReactNode } from "react";
 
 export const inputClass =
-  "w-full rounded-md border border-line bg-background px-3 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-gold";
+  "w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-gold";
 
 export const primaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-md bg-gold px-4 py-2 text-sm font-semibold text-ink transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
 
 export const ghostButton =
-  "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-panel px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-full border border-line bg-panel px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40";
 
 export const playButton =
   "grid place-items-center rounded-full bg-studio text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
@@ -46,8 +46,8 @@ export function Banner({
       role={tone === "error" ? "alert" : "status"}
       className={
         tone === "ok"
-          ? "rounded-md border border-gold/40 bg-panel px-3 py-2 text-sm text-secondary"
-          : "rounded-md border border-studio/50 bg-panel px-3 py-2 text-sm text-secondary"
+          ? "rounded-xl border border-gold/40 bg-panel px-3 py-2 text-sm text-secondary"
+          : "rounded-xl border border-studio/50 bg-panel px-3 py-2 text-sm text-secondary"
       }
     >
       {children}

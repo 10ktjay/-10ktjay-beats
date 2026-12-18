@@ -4,7 +4,7 @@ import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
   title: "Refund Policy",
-  description: "Refund policy for beats, mixes, and memberships at 10KTJay Beats & Studio.",
+  description: "Refund policy for beats, mixes, and memberships at 10K UNDERGROUNDMIX.",
 };
 
 export default function RefundPolicyPage() {

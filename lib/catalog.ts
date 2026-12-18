@@ -9,7 +9,7 @@ import type {
   VaultFile,
 } from "@/lib/types";
 
-export const STUDIO_EMAIL = "10ktjaybooking@gmail.com";
+export { STUDIO_EMAIL, BRAND_NAME, BRAND_SHORT } from "@/lib/brand";
 
 export const SOCIALS = [
   { label: "Discord", href: "https://discord.gg/cZxTJV4Vf" },
@@ -28,9 +28,10 @@ export const SOCIALS = [
 
 export const NAV = [
   { href: "/", label: "Beats" },
+  { href: "/members/vault", label: "Vault", vaultDot: true },
   { href: "/services", label: "Mixing" },
   { href: "/react", label: "React" },
-  { href: "/members", label: "Members" },
+  { href: "/#contact", label: "Contact" },
 ] as const;
 
 export const SECTIONS: BeatSection[] = [
@@ -200,13 +201,13 @@ export const LICENSES: Array<{
     name: "Premium Lease",
     detail: "WAV + Stems",
     price: 99.99,
-    blurb: "WAV, tracked stems, and room for a wider release.",
+    blurb: "24-bit WAV, tracked stems for Pro Tools and other DAWs, and room for a wider release.",
     specs: [
       { label: "Streams", value: "500,000" },
       { label: "Sales", value: "10,000" },
       { label: "Videos", value: "2" },
       { label: "Radio", value: "Yes" },
-      { label: "Files", value: "WAV + Stems" },
+      { label: "Files", value: "24-bit WAV + Stems" },
     ],
   },
   {
@@ -214,13 +215,13 @@ export const LICENSES: Array<{
     name: "Exclusive Rights",
     detail: "Full buyout",
     price: 499,
-    blurb: "The beat leaves the store. You get the exclusive instrumental license.",
+    blurb: "The beat leaves the store. You get the exclusive 24-bit WAV + stems instrumental license.",
     specs: [
       { label: "Streams", value: "Unlimited" },
       { label: "Sales", value: "Unlimited" },
       { label: "Videos", value: "Unlimited" },
       { label: "Radio", value: "Unlimited" },
-      { label: "Files", value: "WAV + Stems + Exclusive" },
+      { label: "Files", value: "24-bit WAV + Stems + Exclusive" },
     ],
   },
 ];
@@ -233,7 +234,7 @@ export const PACKAGES: MixPackage[] = [
     days: 2,
     rush: 35,
     summary: "Loudness, tone, and a clean master on a finished stereo mix.",
-    includes: ["Stereo WAV in", "Mastered WAV out", "One revision"],
+    includes: ["Stereo WAV in (24-bit preferred)", "Mastered WAV out", "One revision"],
   },
   {
     id: "vocal",
@@ -242,7 +243,7 @@ export const PACKAGES: MixPackage[] = [
     days: 4,
     rush: 50,
     summary: "Lead vocal production over your beat, then a finished master.",
-    includes: ["Vocal balance and effects", "Mastered stereo file", "Two revisions"],
+    includes: ["Vocal balance and effects", "Mastered stereo WAV", "Two revisions"],
   },
   {
     id: "stem",
@@ -250,8 +251,8 @@ export const PACKAGES: MixPackage[] = [
     price: 220,
     days: 7,
     rush: 75,
-    summary: "A full mix from stems, printed and mastered for release.",
-    includes: ["Stem session mix", "Master print", "Two revisions"],
+    summary: "A full mix from stems (Pro Tools–friendly WAVs), printed and mastered for release.",
+    includes: ["Stem session mix", "Mastered WAV print", "Two revisions"],
   },
 ];
 
@@ -364,12 +365,28 @@ export const ARTISTS: MapArtist[] = [
 
 export const MEMBER_TIERS: MemberTier[] = [
   {
+    id: "free",
+    name: "Free",
+    price: 0,
+    discordRole: "Member",
+    tagline: "Your Studio order tracking, download history, submissions & activity log.",
+    perks: [
+      "Your studio dashboard at $0/mo",
+      "Order tracking and receipts",
+      "Download history",
+      "Listen & React submissions log",
+      "Mixing bookings status",
+      "Full activity history tab",
+    ],
+  },
+  {
     id: "insider",
     name: "Insider",
     price: 10,
     discordRole: "Insider",
-    tagline: "Early beats, a lease discount, and the Insider Discord role.",
+    tagline: "Monthly member perks plus the Insider Discord role.",
     perks: [
+      "Everything in Free",
       "Discord role: Insider",
       "48-hour early access to new beats",
       "10% off beat leases",
@@ -383,15 +400,16 @@ export const MEMBER_TIERS: MemberTier[] = [
     price: 25,
     best: true,
     discordRole: "VIP",
-    tagline: "The studio seat. Bigger discounts, untagged files, and priority mixes.",
+    tagline: "Full vault access, priority reactions, and mix discount.",
     perks: [
-      "Discord role: VIP",
       "Everything in Insider",
+      "Discord role: VIP",
+      "Full untagged vault access",
+      "Priority Listen & React queue",
       "20% off beat leases",
+      "Mix booking discount + priority queue",
       "One stereo mastering credit each month",
-      "Priority queue on mix bookings",
-      "Untagged vault downloads",
-      "A monthly beat that stays off the public store",
+      "A monthly beat held off the public store",
     ],
   },
 ];

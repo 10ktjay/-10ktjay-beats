@@ -1,10 +1,11 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0a0a0a;
-  --panel: #121212;
-  --panel-hover: #1a1a1a;
-  --row-hover: #181818;
+  --background: #09090b;
+  --canvas: #000000;
+  --panel: #111114;
+  --panel-hover: #1a1a1f;
+  --row-hover: #16161a;
   --border: #262626;
   --border-soft: #1f1f1f;
   --gold: #d4af37;
@@ -17,10 +18,11 @@
 }
 
 @theme inline {
-  --color-background: #0a0a0a;
-  --color-panel: #121212;
-  --color-panel-hover: #1a1a1a;
-  --color-row-hover: #181818;
+  --color-background: #09090b;
+  --color-canvas: #000000;
+  --color-panel: #111114;
+  --color-panel-hover: #1a1a1f;
+  --color-row-hover: #16161a;
   --color-line: #262626;
   --color-line-soft: #1f1f1f;
   --color-accent: #d4af37;
@@ -111,7 +113,7 @@ input:-webkit-autofill {
 }
 
 .leaflet-container {
-  background: #0a0a0a;
+  background: #09090b;
   font-family: inherit;
 }
 
@@ -121,7 +123,7 @@ input:-webkit-autofill {
 
 .leaflet-control-attribution {
   max-width: 70%;
-  background: rgba(10, 10, 10, 0.9) !important;
+  background: rgba(9, 9, 11, 0.9) !important;
   color: #71717a !important;
 }
 
@@ -132,7 +134,7 @@ input:-webkit-autofill {
 .leaflet-bar a,
 .leaflet-bar a:hover {
   border-bottom-color: #262626;
-  background: #121212;
+  background: #111114;
   color: #ffffff;
 }
 

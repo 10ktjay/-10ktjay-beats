@@ -124,7 +124,7 @@ function LicenseDialog({
             >
               {selected.name} terms
             </a>
-            . Non-exclusive leases require a Prod. 10KTJay credit. Exclusive Rights pull this beat from the store
+            . Non-exclusive leases require a Prod. 10K Undergroundmix credit. Exclusive Rights pull this beat from the store
             after the order is confirmed.
           </span>
         </label>

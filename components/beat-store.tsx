@@ -55,22 +55,20 @@ export function BeatStore() {
   return (
     <div>
       <section className="border-b border-line bg-panel">
-        <div className="mx-auto flex max-w-7xl flex-col justify-center px-4 py-6" style={{ minHeight: 140, maxHeight: 160 }}>
-          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+        <div className="mx-auto flex max-h-[120px] min-h-[100px] max-w-7xl flex-col justify-center gap-2 px-4 py-4">
+          <h1 className="font-display text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             Buy <span className="headline-swap text-gold">{styles[styleIndex]}</span> Type Beats
           </h1>
-          <p className="mt-2 max-w-2xl text-sm text-secondary">
+          <p className="max-w-2xl text-sm text-secondary">
             Untagged leases, instant previews, and a studio desk when the record needs a real mix.
           </p>
-          <label htmlFor="mobile-beat-search" className="mt-3 block text-xs font-semibold text-muted md:hidden">
-            Search
-          </label>
           <input
             id="mobile-beat-search"
             value={catalogQuery}
             onChange={(event) => setCatalogQuery(event.target.value)}
             placeholder="Search beats, tags, keys…"
-            className="mt-1 h-9 w-full rounded-md border border-line bg-[#161616] px-3 text-sm outline-none placeholder:text-muted focus:border-gold md:hidden"
+            aria-label="Search beats"
+            className="h-8 w-full rounded-md border border-line bg-[#161616] px-3 text-sm outline-none placeholder:text-muted focus:border-gold md:hidden"
           />
         </div>
       </section>

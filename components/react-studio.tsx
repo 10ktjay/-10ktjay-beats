@@ -163,7 +163,7 @@ export function ReactStudio() {
           </Field>
           <Field label="Feedback focus" htmlFor="focus">
             <select id="focus" value={focus} onChange={(event) => setFocus(event.target.value)} className={inputClass}>
-              <option value="">What should 10KTJay listen for?</option>
+              <option value="">What should 10K listen for?</option>
               {FEEDBACK_FOCUSES.map((item) => (
                 <option key={item} value={item}>
                   {item}

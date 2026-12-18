@@ -4,7 +4,7 @@ import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "Privacy policy for 10KTJay Beats & Studio.",
+  description: "Privacy policy for 10K UNDERGROUNDMIX.",
 };
 
 export default function PrivacyPage() {
