@@ -25,6 +25,10 @@ export const metadata: Metadata = {
   },
   description:
     "Type beats, mixing and mastering, and listen-and-react sessions from 10KTJay Beats & Studio.",
+  icons: {
+    icon: "/brand/10ktjay-logo.jpg",
+    apple: "/brand/10ktjay-logo.jpg",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

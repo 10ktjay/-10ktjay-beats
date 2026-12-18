@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { NAV } from "@/lib/catalog";
@@ -14,8 +15,16 @@ export function SiteHeader() {
   return (
     <header className="sticky top-0 z-30 h-14 border-b border-line bg-background">
       <div className="mx-auto flex h-full max-w-7xl items-center gap-4 px-4">
-        <Link href="/" className="shrink-0 font-display text-lg font-bold tracking-tight text-foreground">
-          10KTJAY
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
+          <Image
+            src="/brand/10ktjay-logo.jpg"
+            alt="10KTJay"
+            width={72}
+            height={90}
+            priority
+            className="h-9 w-9 rounded-md object-cover object-[50%_18%] border border-line"
+          />
+          <span className="font-display text-lg font-bold tracking-tight text-foreground">10KTJAY</span>
         </Link>
 
         <div className="mx-auto hidden min-w-0 flex-1 max-w-md md:block">

@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import { SOCIALS, STUDIO_EMAIL } from "@/lib/catalog";
 
@@ -13,9 +14,18 @@ export function SiteFooter() {
     <footer className="border-t border-line bg-panel">
       <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8">
         <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
-          <div>
-            <p className="font-display text-lg font-semibold text-foreground">10KTJay Beats & Studio</p>
-            <p className="mt-1 text-sm text-muted">Type beats, mixes, and live reactions.</p>
+          <div className="flex items-start gap-3">
+            <Image
+              src="/brand/10ktjay-logo.jpg"
+              alt=""
+              width={96}
+              height={120}
+              className="h-14 w-11 rounded-md border border-line object-cover object-top"
+            />
+            <div>
+              <p className="font-display text-lg font-semibold text-foreground">10KTJay Beats & Studio</p>
+              <p className="mt-1 text-sm text-muted">Type beats, mixes, and live reactions.</p>
+            </div>
           </div>
           <a href={`mailto:${STUDIO_EMAIL}`} className="text-sm text-gold hover:underline">
             {STUDIO_EMAIL}
