@@ -15,7 +15,7 @@ export function MembersView() {
   const { user, openAuth, setTier } = useAuth();
   const [note, setNote] = useState("");
 
-  function onSelect(tierId: AccountTierId) {
+  async function onSelect(tierId: AccountTierId) {
     if (!user) {
       openAuth("signup", tierId);
       return;
@@ -24,15 +24,19 @@ export function MembersView() {
       setNote(`${tierId === "vip" ? "VIP" : tierId === "insider" ? "Insider" : "Free"} is already your current plan.`);
       return;
     }
-    const { stubCheckout } = setTier(tierId);
-    if (stubCheckout) {
-      setNote(
-        `${tierId === "vip" ? "VIP" : "Insider"} switch saved on your profile. Stripe checkout is stubbed — add price IDs from .env.example before charging. Discord role updates when payment connects. Support: ${STUDIO_EMAIL}.`,
-      );
-    } else {
-      setNote("Switched to Free. Paid Discord roles drop when the billed period ends (stubbed).");
+    try {
+      const { stubCheckout } = await setTier(tierId);
+      if (stubCheckout) {
+        setNote(
+          `${tierId === "vip" ? "VIP" : "Insider"} switch saved on your profile. Stripe checkout is stubbed — add price IDs from .env.example before charging. Discord role updates when payment connects. Support: ${STUDIO_EMAIL}.`,
+        );
+      } else {
+        setNote("Switched to Free. Paid Discord roles drop when the billed period ends (stubbed).");
+      }
+      router.push("/account");
+    } catch (err) {
+      setNote(err instanceof Error ? err.message : "Could not update membership.");
     }
-    router.push("/account");
   }
 
   return (

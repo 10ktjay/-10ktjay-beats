@@ -77,24 +77,32 @@ function AccountForm({ welcome }: { welcome: boolean }) {
 
   if (!user) return null;
 
-  function onSave(event: FormEvent) {
+  async function onSave(event: FormEvent) {
     event.preventDefault();
-    updateProfile({ displayName, artistName, daw, email, notifications });
-    setSaved("Profile & settings saved. Logged to Your studio History.");
+    try {
+      await updateProfile({ displayName, artistName, daw, email, notifications });
+      setSaved("Profile & settings saved. Logged to Your studio History.");
+    } catch (err) {
+      setSaved(err instanceof Error ? err.message : "Could not save profile.");
+    }
   }
 
-  function onTier(tier: AccountTierId) {
+  async function onTier(tier: AccountTierId) {
     if (!user) return;
     if (user.tier === tier) {
       setTierNote("That is already your current plan.");
       return;
     }
-    const { stubCheckout } = setTier(tier);
-    setTierNote(
-      stubCheckout
-        ? `${tier === "vip" ? "VIP" : "Insider"} selected. Stripe checkout stubbed — profile updated and logged to History.`
-        : "Switched to Free. Change logged to Your studio History.",
-    );
+    try {
+      const { stubCheckout } = await setTier(tier);
+      setTierNote(
+        stubCheckout
+          ? `${tier === "vip" ? "VIP" : "Insider"} selected. Stripe checkout stubbed — profile updated and logged to History.`
+          : "Switched to Free. Change logged to Your studio History.",
+      );
+    } catch (err) {
+      setTierNote(err instanceof Error ? err.message : "Could not update tier.");
+    }
   }
 
   return (
@@ -113,7 +121,7 @@ function AccountForm({ welcome }: { welcome: boolean }) {
           <Link href="/studio" className="text-secondary hover:text-foreground">
             Your studio
           </Link>
-          <button type="button" className="text-secondary hover:text-foreground" onClick={signOut}>
+          <button type="button" className="text-secondary hover:text-foreground" onClick={() => void signOut()}>
             Sign out
           </button>
         </div>

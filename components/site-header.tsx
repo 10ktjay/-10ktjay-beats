@@ -128,7 +128,7 @@ export function SiteHeader() {
                     className="block w-full px-4 py-2.5 text-left text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
                     onClick={() => {
                       setMenuOpen(false);
-                      signOut();
+                      void signOut();
                     }}
                   >
                     Sign out

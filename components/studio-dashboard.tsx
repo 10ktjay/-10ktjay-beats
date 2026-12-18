@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ACCOUNT_TIERS,
   MOCK_HISTORY,
@@ -11,11 +11,16 @@ import {
   MOCK_ORDERS,
   MOCK_REACT_SUBMISSIONS,
   type HistoryKind,
+  type MixBooking,
+  type OrderRecord,
+  type ReactSubmission,
 } from "@/lib/account-data";
 import { cx, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { CoverArt } from "@/components/cover-art";
 import { Banner, ghostButton, primaryButton } from "@/components/ui";
+import { fetchBookings, fetchOrders, fetchReactions } from "@/lib/supabase/studio";
+import { createClientOrNull } from "@/utils/supabase/client";
 
 const TABS = [
   { id: "library", label: "Library" },
@@ -51,6 +56,33 @@ export function StudioDashboard() {
   const [librarySort, setLibrarySort] = useState<"newest" | "az">("newest");
   const [historyQuery, setHistoryQuery] = useState("");
   const [historyFilter, setHistoryFilter] = useState<"all" | HistoryKind>("all");
+  const [orders, setOrders] = useState<OrderRecord[]>(MOCK_ORDERS);
+  const [bookings, setBookings] = useState<MixBooking[]>(MOCK_MIX_BOOKINGS);
+  const [reactions, setReactions] = useState<ReactSubmission[]>(MOCK_REACT_SUBMISSIONS);
+
+  useEffect(() => {
+    const client = createClientOrNull();
+    if (!client || !user?.id) {
+      setOrders(MOCK_ORDERS);
+      setBookings(MOCK_MIX_BOOKINGS);
+      setReactions(MOCK_REACT_SUBMISSIONS);
+      return;
+    }
+    let active = true;
+    Promise.all([
+      fetchOrders(client, user.id).catch(() => MOCK_ORDERS),
+      fetchBookings(client, user.id).catch(() => MOCK_MIX_BOOKINGS),
+      fetchReactions(client, user.id).catch(() => MOCK_REACT_SUBMISSIONS),
+    ]).then(([nextOrders, nextBookings, nextReactions]) => {
+      if (!active) return;
+      setOrders(nextOrders.length ? nextOrders : MOCK_ORDERS);
+      setBookings(nextBookings.length ? nextBookings : MOCK_MIX_BOOKINGS);
+      setReactions(nextReactions.length ? nextReactions : MOCK_REACT_SUBMISSIONS);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
 
   function setTab(next: TabId) {
     const params = new URLSearchParams(searchParams.toString());
@@ -76,7 +108,8 @@ export function StudioDashboard() {
 
   const history = useMemo(() => {
     const needle = historyQuery.trim().toLowerCase();
-    return [...activityLog, ...MOCK_HISTORY]
+    const source = activityLog.length > 0 ? activityLog : MOCK_HISTORY;
+    return [...source]
       .sort((a, b) => b.at.localeCompare(a.at))
       .filter((event) => {
         if (historyFilter !== "all" && event.kind !== historyFilter) return false;
@@ -121,7 +154,7 @@ export function StudioDashboard() {
           <Link href="/account" className="text-secondary hover:text-foreground">
             Account details
           </Link>
-          <button type="button" className="text-secondary hover:text-foreground" onClick={signOut}>
+          <button type="button" className="text-secondary hover:text-foreground" onClick={() => void signOut()}>
             Sign out
           </button>
         </div>
@@ -225,7 +258,7 @@ export function StudioDashboard() {
             Stripe/R2; live orders include email delivery).
           </p>
           <ul className="space-y-3">
-            {MOCK_ORDERS.map((order) => (
+            {orders.map((order) => (
               <li
                 key={order.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel px-4 py-4"
@@ -252,7 +285,7 @@ export function StudioDashboard() {
           <section>
             <h2 className="font-display text-xl font-semibold text-foreground">Listen & React Submissions</h2>
             <ul className="mt-4 space-y-3">
-              {MOCK_REACT_SUBMISSIONS.map((item) => (
+              {reactions.map((item) => (
                 <li key={item.id} className="rounded-2xl border border-line bg-panel p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -286,7 +319,7 @@ export function StudioDashboard() {
               WAV.
             </p>
             <ul className="mt-4 space-y-3">
-              {MOCK_MIX_BOOKINGS.map((item) => (
+              {bookings.map((item) => (
                 <li key={item.id} className="rounded-2xl border border-line bg-panel p-4">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
@@ -402,12 +435,13 @@ function StudioAccountPanel() {
                 type="button"
                 disabled={user.tier === tier.id}
                 onClick={() => {
-                  const { stubCheckout } = setTier(tier.id);
-                  setTierNote(
-                    stubCheckout
-                      ? `${tier.name} selected — Stripe stubbed; change logged to History.`
-                      : "Switched to Free — logged to History.",
-                  );
+                  void setTier(tier.id).then(({ stubCheckout }) => {
+                    setTierNote(
+                      stubCheckout
+                        ? `${tier.name} selected — Stripe stubbed; change logged to History.`
+                        : "Switched to Free — logged to History.",
+                    );
+                  });
                 }}
                 className={cx(
                   "flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left text-sm disabled:opacity-80",

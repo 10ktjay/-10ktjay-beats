@@ -10,14 +10,25 @@ import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
 export function AuthModal() {
   const router = useRouter();
-  const { authOpen, closeAuth, authMode, setAuthMode, signupTier, setSignupTier, signIn } = useAuth();
+  const {
+    authOpen,
+    closeAuth,
+    authMode,
+    setAuthMode,
+    signupTier,
+    setSignupTier,
+    signIn,
+    supabaseReady,
+  } = useAuth();
   const [artistName, setArtistName] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [pending, setPending] = useState(false);
 
   if (!authOpen) return null;
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
     if (authMode === "signup" && artistName.trim().length < 2) {
@@ -28,30 +39,45 @@ export function AuthModal() {
       setError("Add a valid email.");
       return;
     }
-
-    if (authMode === "signup") {
-      const tier: AccountTierId = signupTier;
-      signIn({
-        artistName: artistName.trim() || email.split("@")[0] || "Producer",
-        email,
-        tier,
-        daw: "Avid Pro Tools",
-      });
-      setArtistName("");
-      setEmail("");
-      setSignupTier("free");
-      router.push("/account?welcome=1");
+    if (supabaseReady && password.trim().length < 6) {
+      setError("Password must be at least 6 characters for Supabase Auth.");
       return;
     }
 
-    signIn({
-      artistName: artistName.trim() || email.split("@")[0] || "Producer",
-      email,
-      tier: "free",
-    });
-    setArtistName("");
-    setEmail("");
-    router.push("/studio");
+    setPending(true);
+    try {
+      if (authMode === "signup") {
+        const tier: AccountTierId = signupTier;
+        await signIn({
+          artistName: artistName.trim() || email.split("@")[0] || "Producer",
+          email,
+          password,
+          tier,
+          daw: "Avid Pro Tools",
+        });
+        setArtistName("");
+        setEmail("");
+        setPassword("");
+        setSignupTier("free");
+        router.push("/account?welcome=1");
+        return;
+      }
+
+      await signIn({
+        artistName: artistName.trim() || email.split("@")[0] || "Producer",
+        email,
+        password,
+        tier: "free",
+      });
+      setArtistName("");
+      setEmail("");
+      setPassword("");
+      router.push("/studio");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not authenticate.");
+    } finally {
+      setPending(false);
+    }
   }
 
   return (
@@ -73,9 +99,16 @@ export function AuthModal() {
         </div>
         <p className="mt-2 text-sm text-secondary">
           {authMode === "signin"
-            ? "Pick up Your studio, downloads, submissions, and membership tier."
+            ? supabaseReady
+              ? "Sign in with your Supabase email and password to open Your studio."
+              : "Pick up Your studio, downloads, submissions, and membership tier (local mock)."
             : "Choose Free, Insider, or VIP to start. Free needs no card. Paid tiers create your profile with Stripe-ready checkout stubbed."}
         </p>
+        {supabaseReady ? (
+          <p className="mt-2 text-xs text-gold">Supabase Auth connected · profiles sync to your project.</p>
+        ) : (
+          <p className="mt-2 text-xs text-muted">Supabase env missing — using local mock auth fallback.</p>
+        )}
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4">
           {authMode === "signup" ? (
@@ -122,8 +155,8 @@ export function AuthModal() {
                 </div>
                 {signupTier !== "free" ? (
                   <p className="mt-2 rounded-xl border border-gold/30 bg-canvas px-3 py-2 text-xs leading-5 text-secondary">
-                    Stripe checkout is stubbed in this local build. Your {signupTier === "vip" ? "VIP" : "Insider"}{" "}
-                    profile still saves — connect price IDs from .env.example before charging. Support:{" "}
+                    Stripe checkout is stubbed. Your {signupTier === "vip" ? "VIP" : "Insider"} profile still saves.
+                    Support:{" "}
                     <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
                       {STUDIO_EMAIL}
                     </a>
@@ -145,14 +178,29 @@ export function AuthModal() {
             />
           </Field>
 
+          {supabaseReady ? (
+            <Field label="Password" htmlFor="auth-password" hint="Required for Supabase Auth (min 6 characters).">
+              <input
+                id="auth-password"
+                type="password"
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className={inputClass}
+                autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+              />
+            </Field>
+          ) : null}
+
           {error ? <Banner tone="error">{error}</Banner> : null}
 
-          <button type="submit" className={primaryButton}>
-            {authMode === "signin"
-              ? "Sign in"
-              : signupTier === "free"
-                ? "Create free account"
-                : `Create ${signupTier === "vip" ? "VIP" : "Insider"} account`}
+          <button type="submit" className={primaryButton} disabled={pending}>
+            {pending
+              ? "Working…"
+              : authMode === "signin"
+                ? "Sign in"
+                : signupTier === "free"
+                  ? "Create free account"
+                  : `Create ${signupTier === "vip" ? "VIP" : "Insider"} account`}
           </button>
         </form>
 

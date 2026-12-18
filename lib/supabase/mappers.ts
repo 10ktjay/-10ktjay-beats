@@ -1,0 +1,154 @@
+import type {
+  HistoryEvent,
+  MixBooking,
+  OrderRecord,
+  ReactSubmission,
+} from "@/lib/account-data";
+import type { AccountTierId, DawOption } from "@/lib/account-data";
+import { DAW_OPTIONS, DEFAULT_NOTIFICATIONS } from "@/lib/account-data";
+import type { Beat } from "@/lib/types";
+import type { AuthUser } from "@/lib/auth-types";
+import {
+  activityKindFromCategory,
+  boolToNotifications,
+  type ActivityRow,
+  type BeatRow,
+  type BookingRow,
+  type OrderRow,
+  type ProfileRow,
+  type ReactionRow,
+} from "@/lib/supabase/types";
+
+const DEFAULT_GRADIENT =
+  "linear-gradient(145deg, #1a1208 0%, #7c4a12 55%, #d4af37 140%)";
+
+export function mapBeatRow(row: BeatRow): Beat {
+  const id = row.slug?.trim() || row.id;
+  return {
+    id,
+    title: row.title?.trim() || "Untitled Beat",
+    style: row.genre?.trim() || "Type Beat",
+    genre: row.genre?.trim() || "Trap",
+    mood: row.mood?.trim() || "Dark",
+    bpm: Number(row.bpm) || 140,
+    key: row.key?.trim() || "Am",
+    tags: [row.genre, row.mood].filter((value): value is string => Boolean(value?.trim())),
+    audio: row.preview_url?.trim() || "/audio/night-shift.wav",
+    gradient: row.cover_url?.startsWith("linear-gradient")
+      ? row.cover_url
+      : DEFAULT_GRADIENT,
+  };
+}
+
+export function mapProfileToUser(row: ProfileRow): AuthUser {
+  const displayName = row.display_name?.trim() || row.email?.split("@")[0] || "Producer";
+  const daw = normalizeDaw(row.daw);
+  const tier = normalizeTier(row.membership_tier);
+  const year = row.created_at ? new Date(row.created_at).getFullYear() : 2026;
+  return {
+    id: row.id,
+    displayName,
+    artistName: displayName,
+    daw,
+    email: (row.email ?? "").toLowerCase(),
+    tier,
+    sinceYear: Number.isFinite(year) ? year : 2026,
+    initial: displayName.slice(0, 1).toUpperCase(),
+    notifications: boolToNotifications(row.email_notifications),
+  };
+}
+
+export function mapOrderRow(row: OrderRow): OrderRecord {
+  const items = normalizeItems(row.items);
+  return {
+    id: row.order_number?.trim() || `#10K-${row.id.slice(0, 6).toUpperCase()}`,
+    date: (row.created_at ?? "").slice(0, 10),
+    itemCount: items.length || 1,
+    total: Number(row.total_amount) || 0,
+    items,
+  };
+}
+
+export function mapBookingRow(row: BookingRow): MixBooking {
+  const payment =
+    row.payment_option === "full" || row.payment_option === "paid_in_full" ? "full" : "deposit";
+  return {
+    id: row.id,
+    projectTitle: row.project_title?.trim() || "Untitled project",
+    packageName: row.package_name?.trim() || "Mixing",
+    rush: Boolean(row.rush),
+    payment,
+    status: normalizeBookingStatus(row.status),
+    notes: row.mix_notes ?? undefined,
+    masterHref: undefined,
+  };
+}
+
+export function mapReactionRow(row: ReactionRow): ReactSubmission {
+  return {
+    id: row.id,
+    trackTitle: row.track_title?.trim() || "Untitled track",
+    submittedAt: (row.created_at ?? "").slice(0, 10),
+    consent: row.consent_public ? "public" : "private",
+    status: normalizeReactStatus(row.status),
+    feedback: undefined,
+  };
+}
+
+export function mapActivityRow(row: ActivityRow): HistoryEvent {
+  return {
+    id: row.id,
+    kind: activityKindFromCategory(row.category),
+    title: row.title?.trim() || "Activity",
+    detail: row.details?.trim() || "",
+    at: row.created_at ?? new Date().toISOString(),
+  };
+}
+
+function normalizeTier(value: string | null | undefined): AccountTierId {
+  const tier = (value ?? "free").toLowerCase();
+  if (tier === "insider" || tier === "vip" || tier === "free") return tier;
+  return "free";
+}
+
+function normalizeDaw(value: string | null | undefined): DawOption | "" {
+  if (!value) return "Avid Pro Tools";
+  const match = DAW_OPTIONS.find((option) => option.toLowerCase() === value.toLowerCase());
+  return match ?? (DAW_OPTIONS.includes(value as DawOption) ? (value as DawOption) : "Avid Pro Tools");
+}
+
+function normalizeItems(value: unknown): string[] {
+  if (Array.isArray(value)) {
+    return value.map((item) => {
+      if (typeof item === "string") return item;
+      if (item && typeof item === "object") {
+        const record = item as Record<string, unknown>;
+        const title = typeof record.title === "string" ? record.title : "Item";
+        const license = typeof record.license === "string" ? record.license : "";
+        return license ? `${title} · ${license}` : title;
+      }
+      return String(item);
+    });
+  }
+  if (typeof value === "string" && value.trim()) return [value.trim()];
+  return [];
+}
+
+function normalizeBookingStatus(value: string | null | undefined): MixBooking["status"] {
+  const status = (value ?? "").toLowerCase();
+  if (status.includes("await")) return "Awaiting Stems";
+  if (status.includes("revision")) return "Revision";
+  if (status.includes("deliver")) return "Delivered";
+  return "In Progress";
+}
+
+function normalizeReactStatus(value: string | null | undefined): ReactSubmission["status"] {
+  const status = (value ?? "").toLowerCase();
+  if (status.includes("live") || status.includes("premiere")) return "Live";
+  if (status.includes("review")) return "Reviewed";
+  return "Queued";
+}
+
+export function emptyNotifications() {
+  return { ...DEFAULT_NOTIFICATIONS };
+}

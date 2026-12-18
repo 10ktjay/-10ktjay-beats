@@ -1,5 +1,7 @@
 import { STUDIO_EMAIL, packageById } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { insertActivity, insertBooking } from "@/lib/supabase/studio";
+import { createClientOrNull } from "@/utils/supabase/server";
 
 const MAX_FILE = 30 * 1024 * 1024;
 
@@ -36,9 +38,40 @@ export async function POST(request: Request) {
   const total = pack.price + rushFee;
   const dueToday = payment === "full" ? total : total / 2;
 
-  // Notify 10ktjaybooking@gmail.com when Resend is configured. The upload is acknowledged and not stored.
+  let persisted = false;
+  const supabase = await createClientOrNull();
+  if (supabase) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    try {
+      await insertBooking(supabase, {
+        userId: user?.id ?? null,
+        clientName: name,
+        email,
+        projectTitle,
+        packageName: pack.name,
+        rush,
+        payment: payment as "deposit" | "full",
+        notes,
+        stemLink,
+        referenceUrl,
+      });
+      persisted = true;
+      if (user?.id) {
+        await insertActivity(supabase, user.id, {
+          kind: "booking",
+          title: "Mix booking submitted",
+          detail: `${projectTitle} · ${pack.name} · ${payment === "full" ? "Paid in Full" : "50% Deposit"}`,
+        }).catch(() => undefined);
+      }
+    } catch (err) {
+      console.info("Booking Supabase insert skipped:", err instanceof Error ? err.message : err);
+    }
+  }
+
   console.info(
-    `Booking for ${STUDIO_EMAIL}: ${projectTitle} / ${pack.name} / ${email} / file ${file?.name ?? "none"}`,
+    `Booking for ${STUDIO_EMAIL}: ${projectTitle} / ${pack.name} / ${email} / file ${file?.name ?? "none"} / supabase=${persisted}`,
   );
 
   return Response.json({
@@ -46,8 +79,11 @@ export async function POST(request: Request) {
     notify: STUDIO_EMAIL,
     total,
     dueToday,
+    persisted,
     notesReceived: notes.length > 0,
-    message: `Booking request received for ${projectTitle}. A confirmation would go to ${email}, and a studio notice to ${STUDIO_EMAIL}, once Resend is connected. Due today: $${dueToday.toFixed(2)}. No charge was placed.`,
+    message: persisted
+      ? `Booking saved for ${projectTitle}. Due today: $${dueToday.toFixed(2)}. Track it in Your studio → Submissions when signed in.`
+      : `Booking request received for ${projectTitle}. A confirmation would go to ${email}, and a studio notice to ${STUDIO_EMAIL}, once Resend is connected. Due today: $${dueToday.toFixed(2)}. No charge was placed.`,
   });
 }
 

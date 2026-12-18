@@ -1,5 +1,7 @@
 import { FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { insertActivity, insertReaction } from "@/lib/supabase/studio";
+import { createClientOrNull } from "@/utils/supabase/server";
 
 const MAX_FILE = 30 * 1024 * 1024;
 
@@ -37,8 +39,44 @@ export async function POST(request: Request) {
   if (consent !== "public" && consent !== "private") return error("Choose a consent option.");
   if (consent === "private" && !isEmail(email)) return error("Private feedback needs an email.");
 
-  const message =
-    consent === "public"
+  let persisted = false;
+  const supabase = await createClientOrNull();
+  if (supabase) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    try {
+      await insertReaction(supabase, {
+        userId: user?.id ?? null,
+        artistName,
+        trackTitle,
+        genre,
+        location,
+        bio,
+        handle: `${platform}:${handle}`,
+        focus,
+        trackUrl,
+        consentPublic: consent === "public",
+        email,
+      });
+      persisted = true;
+      if (user?.id) {
+        await insertActivity(supabase, user.id, {
+          kind: "submission",
+          title: "Listen & React submitted",
+          detail: `${trackTitle} · ${consent === "public" ? "Public / Map Pin" : "Private Email"} · Queued`,
+        }).catch(() => undefined);
+      }
+    } catch (err) {
+      console.info("Reaction Supabase insert skipped:", err instanceof Error ? err.message : err);
+    }
+  }
+
+  const message = persisted
+    ? consent === "public"
+      ? `${trackTitle} is saved to the react queue with public consent. After review it can be featured on the map. Track it in Your studio → Submissions.`
+      : `${trackTitle} is saved as private. It will not get a map pin. Feedback stays off the map.`
+    : consent === "public"
       ? `${trackTitle} is in the react queue. After review it can be featured, and a map pin can be added. The file was not stored in this local build.`
       : `${trackTitle} is marked private. It will not get a map pin. Feedback would go only to ${email}. The file was not stored in this local build.`;
 
@@ -46,6 +84,7 @@ export async function POST(request: Request) {
     ok: true,
     consent,
     mapPin: consent === "public",
+    persisted,
     message,
   });
 }

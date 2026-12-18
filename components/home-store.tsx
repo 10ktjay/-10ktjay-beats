@@ -1,13 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BEATS, GENRES, LICENSES } from "@/lib/catalog";
 import { BRAND_NAME, licenseById } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
+import type { Beat } from "@/lib/types";
 import { CoverArt } from "@/components/cover-art";
 import { useStudio } from "@/components/studio-provider";
 import { playButton, primaryButton } from "@/components/ui";
+import { fetchBeats } from "@/lib/supabase/studio";
+import { createClientOrNull } from "@/utils/supabase/client";
 
 const FAQS = [
   {
@@ -37,21 +40,38 @@ export function HomeStore() {
     useStudio();
   const [genre, setGenre] = useState("All");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [catalog, setCatalog] = useState<Beat[]>(BEATS);
   const basic = LICENSES[0];
   const premium = LICENSES[1];
   const exclusive = LICENSES[2];
 
+  useEffect(() => {
+    const client = createClientOrNull();
+    if (!client) return;
+    let active = true;
+    fetchBeats(client)
+      .then((rows) => {
+        if (active && rows.length) setCatalog(rows);
+      })
+      .catch(() => {
+        /* keep local BEATS mock */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const results = useMemo(() => {
     const needle = catalogQuery.trim().toLowerCase();
-    return BEATS.filter((beat) => {
+    return catalog.filter((beat) => {
       if (genre !== "All" && beat.genre !== genre) return false;
       if (!needle) return true;
       const haystack = [beat.title, beat.style, beat.genre, beat.mood, beat.key, ...beat.tags].join(" ").toLowerCase();
       return haystack.includes(needle);
     });
-  }, [catalogQuery, genre]);
+  }, [catalog, catalogQuery, genre]);
 
-  const featured = BEATS.slice(0, 3);
+  const featured = catalog.slice(0, 3);
 
   return (
     <div>

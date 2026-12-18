@@ -1,0 +1,128 @@
+import type { AccountTierId, HistoryKind, NotificationPrefs } from "@/lib/account-data";
+
+export type ProfileRow = {
+  id: string;
+  display_name: string | null;
+  email: string | null;
+  daw: string | null;
+  membership_tier: AccountTierId | string | null;
+  email_notifications: boolean | null;
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export type BeatRow = {
+  id: string;
+  title: string | null;
+  slug: string | null;
+  genre: string | null;
+  mood: string | null;
+  bpm: number | null;
+  key: string | null;
+  created_at: string | null;
+  price_basic: number | null;
+  price_premium: number | null;
+  price_exclusive: number | null;
+  cover_url: string | null;
+  preview_url: string | null;
+};
+
+export type OrderRow = {
+  id: string;
+  user_id: string | null;
+  order_number: string | null;
+  items: unknown;
+  created_at: string | null;
+  status: string | null;
+  total_amount: number | null;
+};
+
+export type BookingRow = {
+  id: string;
+  user_id: string | null;
+  client_name: string | null;
+  project_title: string | null;
+  package_name: string | null;
+  rush: boolean | null;
+  status: string | null;
+  created_at: string | null;
+  reference_url: string | null;
+  stems_url: string | null;
+  mix_notes: string | null;
+  client_email: string | null;
+  payment_option: string | null;
+};
+
+export type ReactionRow = {
+  id: string;
+  user_id: string | null;
+  artist_name: string | null;
+  track_title: string | null;
+  genre: string | null;
+  location: string | null;
+  bio: string | null;
+  track_url: string | null;
+  status: string | null;
+  created_at: string | null;
+  social_handle: string | null;
+  consent_public: boolean | null;
+  feedback_focus: string | null;
+};
+
+export type ActivityRow = {
+  id: string;
+  user_id: string | null;
+  title: string | null;
+  created_at: string | null;
+  details: string | null;
+  category: string | null;
+};
+
+export type ProfilePatch = {
+  display_name?: string;
+  email?: string;
+  daw?: string;
+  membership_tier?: AccountTierId;
+  email_notifications?: boolean;
+};
+
+export type NotificationsToBool = NotificationPrefs | boolean;
+
+export function notificationsEnabled(prefs: NotificationPrefs) {
+  return prefs.drops || prefs.orderUpdates || prefs.reactFeedback || prefs.mixStatus;
+}
+
+export function boolToNotifications(value: boolean | null | undefined): NotificationPrefs {
+  const on = value !== false;
+  return {
+    drops: on,
+    orderUpdates: on,
+    reactFeedback: on,
+    mixStatus: on,
+  };
+}
+
+export function mapActivityCategory(kind: HistoryKind | string | null | undefined): string {
+  if (!kind) return "account";
+  return kind;
+}
+
+export function activityKindFromCategory(category: string | null | undefined): HistoryKind {
+  const value = (category ?? "account").toLowerCase();
+  if (
+    value === "order" ||
+    value === "download" ||
+    value === "submission" ||
+    value === "booking" ||
+    value === "account" ||
+    value === "contact"
+  ) {
+    return value;
+  }
+  if (value.includes("order")) return "order";
+  if (value.includes("download")) return "download";
+  if (value.includes("react") || value.includes("submission")) return "submission";
+  if (value.includes("book") || value.includes("mix")) return "booking";
+  if (value.includes("contact")) return "contact";
+  return "account";
+}

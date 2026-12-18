@@ -4,6 +4,7 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useState,
   type ReactNode,
@@ -16,21 +17,24 @@ import {
   type HistoryEvent,
   type NotificationPrefs,
 } from "@/lib/account-data";
+import type { AuthUser } from "@/lib/auth-types";
+import { isSupabaseConfigured } from "@/lib/supabase/config";
+import {
+  fetchActivity,
+  fetchProfile,
+  insertActivity,
+  prefsToEmailFlag,
+  updateProfileRow,
+  upsertProfile,
+} from "@/lib/supabase/studio";
+import { createClientOrNull } from "@/utils/supabase/client";
 
-export type AuthUser = {
-  displayName: string;
-  artistName: string;
-  daw: DawOption | "";
-  email: string;
-  tier: AccountTierId;
-  sinceYear: number;
-  initial: string;
-  notifications: NotificationPrefs;
-};
+export type { AuthUser };
 
 type SignInInput = {
   artistName: string;
   email: string;
+  password?: string;
   displayName?: string;
   daw?: DawOption | "";
   tier?: AccountTierId;
@@ -48,18 +52,21 @@ type AuthContextValue = {
   user: AuthUser | null;
   activityLog: HistoryEvent[];
   authOpen: boolean;
+  supabaseReady: boolean;
+  loading: boolean;
   openAuth: (mode?: "signin" | "signup", tier?: AccountTierId) => void;
   closeAuth: () => void;
   authMode: "signin" | "signup";
   setAuthMode: (mode: "signin" | "signup") => void;
   signupTier: AccountTierId;
   setSignupTier: (tier: AccountTierId) => void;
-  signIn: (input: SignInInput) => AuthUser;
-  signOut: () => void;
-  updateProfile: (input: UpdateProfileInput) => void;
-  setTier: (tier: AccountTierId) => { stubCheckout: boolean };
+  signIn: (input: SignInInput) => Promise<AuthUser>;
+  signOut: () => Promise<void>;
+  updateProfile: (input: UpdateProfileInput) => Promise<void>;
+  setTier: (tier: AccountTierId) => Promise<{ stubCheckout: boolean }>;
   justSignedUp: boolean;
   clearJustSignedUp: () => void;
+  refreshStudioData: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -78,15 +85,32 @@ function stamp() {
   return new Date().toISOString();
 }
 
+function mockUser(input: SignInInput): AuthUser {
+  const name = input.artistName.trim() || input.email.split("@")[0] || "Producer";
+  const displayName = input.displayName?.trim() || name;
+  return {
+    displayName,
+    artistName: name,
+    daw: input.daw ?? "Avid Pro Tools",
+    email: input.email.trim().toLowerCase(),
+    tier: input.tier ?? "free",
+    sinceYear: 2026,
+    initial: displayName.slice(0, 1).toUpperCase(),
+    notifications: { ...DEFAULT_NOTIFICATIONS },
+  };
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const supabaseReady = isSupabaseConfigured();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [activityLog, setActivityLog] = useState<HistoryEvent[]>([]);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"signin" | "signup">("signin");
   const [signupTier, setSignupTier] = useState<AccountTierId>("free");
   const [justSignedUp, setJustSignedUp] = useState(false);
+  const [loading, setLoading] = useState(supabaseReady);
 
-  const pushLog = useCallback((event: Omit<HistoryEvent, "id"> & { id?: string }) => {
+  const pushLocalLog = useCallback((event: Omit<HistoryEvent, "id"> & { id?: string }) => {
     setActivityLog((prev) => [
       {
         id: event.id ?? `live-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -99,6 +123,65 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     ]);
   }, []);
 
+  const refreshStudioData = useCallback(async () => {
+    const client = createClientOrNull();
+    if (!client || !user?.id) return;
+    try {
+      const remote = await fetchActivity(client, user.id);
+      setActivityLog(remote);
+    } catch {
+      /* keep local log */
+    }
+  }, [user?.id]);
+
+  useEffect(() => {
+    const client = createClientOrNull();
+    if (!client) {
+      setLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    async function hydrate(userId: string) {
+      try {
+        const profile = await fetchProfile(client!, userId);
+        if (!active) return;
+        if (profile) {
+          setUser(profile);
+          const remote = await fetchActivity(client!, userId);
+          if (active) setActivityLog(remote);
+        }
+      } catch {
+        /* mock / offline */
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    client.auth.getSession().then(({ data }) => {
+      const sessionUser = data.session?.user;
+      if (sessionUser) void hydrate(sessionUser.id);
+      else if (active) setLoading(false);
+    });
+
+    const {
+      data: { subscription },
+    } = client.auth.onAuthStateChange((_event, session) => {
+      if (!session?.user) {
+        setUser(null);
+        setLoading(false);
+        return;
+      }
+      void hydrate(session.user.id);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
   const openAuth = useCallback((mode: "signin" | "signup" = "signin", tier?: AccountTierId) => {
     setAuthMode(mode);
     if (tier) setSignupTier(tier);
@@ -107,48 +190,157 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const closeAuth = useCallback(() => setAuthOpen(false), []);
-
   const clearJustSignedUp = useCallback(() => setJustSignedUp(false), []);
 
   const signIn = useCallback(
-    (input: SignInInput) => {
-      const name = input.artistName.trim() || input.email.split("@")[0] || "Producer";
-      const displayName = input.displayName?.trim() || name;
+    async (input: SignInInput) => {
+      const client = createClientOrNull();
+      if (!client) {
+        const next = mockUser(input);
+        setUser(next);
+        setAuthOpen(false);
+        setJustSignedUp(true);
+        pushLocalLog({
+          kind: "account",
+          title: `Account created · ${tierName(next.tier)}`,
+          detail:
+            next.tier === "free"
+              ? "Free plan activated for Your studio tracking (local mock)"
+              : `${tierName(next.tier)} selected — Stripe checkout stubbed; profile created locally`,
+          at: stamp(),
+        });
+        return next;
+      }
+
+      const email = input.email.trim().toLowerCase();
+      const password = input.password?.trim() ?? "";
+      if (password.length < 6) {
+        throw new Error("Password must be at least 6 characters.");
+      }
+
+      const displayName =
+        input.displayName?.trim() || input.artistName.trim() || email.split("@")[0] || "Producer";
       const tier = input.tier ?? "free";
-      const next: AuthUser = {
-        displayName,
-        artistName: name,
-        daw: input.daw ?? "",
-        email: input.email.trim().toLowerCase(),
-        tier,
-        sinceYear: 2026,
-        initial: displayName.slice(0, 1).toUpperCase(),
-        notifications: { ...DEFAULT_NOTIFICATIONS },
-      };
-      setUser(next);
+      const daw = input.daw || "Avid Pro Tools";
+
+      if (authMode === "signup") {
+        const { data, error } = await client.auth.signUp({
+          email,
+          password,
+          options: {
+            data: {
+              display_name: displayName,
+              membership_tier: tier,
+              daw,
+            },
+          },
+        });
+        if (error) throw error;
+        const userId = data.user?.id;
+        if (!userId) throw new Error("Signup succeeded but no user was returned. Confirm email if required.");
+
+        const profile = await upsertProfile(client, userId, {
+          display_name: displayName,
+          email,
+          daw,
+          membership_tier: tier,
+          email_notifications: true,
+        });
+
+        try {
+          await insertActivity(client, userId, {
+            kind: "account",
+            title: `Account created · ${tierName(tier)}`,
+            detail:
+              tier === "free"
+                ? "Free plan activated for Your studio tracking"
+                : `${tierName(tier)} selected — Stripe checkout stubbed; profile saved to Supabase`,
+          });
+        } catch {
+          /* activity insert may be RLS-limited until policies allow */
+        }
+
+        setUser(profile);
+        setAuthOpen(false);
+        setJustSignedUp(true);
+        const remote = await fetchActivity(client, userId).catch(() => [] as HistoryEvent[]);
+        setActivityLog(remote);
+        return profile;
+      }
+
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      const userId = data.user?.id;
+      if (!userId) throw new Error("Sign in failed.");
+
+      let profile = await fetchProfile(client, userId);
+      if (!profile) {
+        profile = await upsertProfile(client, userId, {
+          display_name: displayName,
+          email,
+          daw,
+          membership_tier: "free",
+          email_notifications: true,
+        });
+      }
+
+      setUser(profile);
       setAuthOpen(false);
-      setJustSignedUp(true);
-      pushLog({
-        kind: "account",
-        title: `Account created · ${tierName(tier)}`,
-        detail:
-          tier === "free"
-            ? "Free plan activated for Your studio tracking"
-            : `${tierName(tier)} selected — Stripe checkout stubbed; profile created`,
-        at: stamp(),
-      });
-      return next;
+      const remote = await fetchActivity(client, userId).catch(() => [] as HistoryEvent[]);
+      setActivityLog(remote);
+      return profile;
     },
-    [pushLog, signupTier],
+    [authMode, pushLocalLog, refreshStudioData],
   );
 
-  const signOut = useCallback(() => {
+  const signOut = useCallback(async () => {
+    const client = createClientOrNull();
+    if (client) await client.auth.signOut();
     setUser(null);
     setJustSignedUp(false);
+    setActivityLog([]);
   }, []);
 
   const updateProfile = useCallback(
-    (input: UpdateProfileInput) => {
+    async (input: UpdateProfileInput) => {
+      const bits: string[] = [];
+      if (input.displayName !== undefined) bits.push("display name");
+      if (input.artistName !== undefined) bits.push("artist name");
+      if (input.daw !== undefined) bits.push(`DAW (${input.daw || "unset"})`);
+      if (input.email !== undefined) bits.push("email");
+      if (input.notifications) bits.push("notification prefs");
+
+      const client = createClientOrNull();
+      if (client && user?.id) {
+        const nextNotifications = input.notifications
+          ? { ...user.notifications, ...input.notifications }
+          : user.notifications;
+        const profile = await updateProfileRow(client, user.id, {
+          display_name: input.displayName?.trim() || input.artistName?.trim() || user.displayName,
+          email: input.email?.trim().toLowerCase() || user.email,
+          daw: input.daw === undefined ? user.daw || "Avid Pro Tools" : input.daw || "Avid Pro Tools",
+          email_notifications: prefsToEmailFlag(nextNotifications),
+        });
+        setUser({ ...profile, notifications: nextNotifications, artistName: input.artistName?.trim() || profile.artistName });
+        try {
+          await insertActivity(client, user.id, {
+            kind: "account",
+            title: "Profile updated",
+            detail: bits.length ? bits.join(" · ") : "Profile saved",
+          });
+          const remote = await fetchActivity(client, user.id);
+          setActivityLog(remote);
+        } catch {
+          pushLocalLog({
+            kind: "account",
+            title: "Profile updated",
+            detail: bits.length ? bits.join(" · ") : "Profile saved",
+            at: stamp(),
+          });
+        }
+        return;
+      }
+
       setUser((prev) => {
         if (!prev) return prev;
         const displayName = input.displayName?.trim() || prev.displayName;
@@ -168,28 +360,48 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           initial: displayName.slice(0, 1).toUpperCase(),
         };
       });
-      const bits: string[] = [];
-      if (input.displayName !== undefined) bits.push("display name");
-      if (input.artistName !== undefined) bits.push("artist name");
-      if (input.daw !== undefined) bits.push(`DAW (${input.daw || "unset"})`);
-      if (input.email !== undefined) bits.push("email");
-      if (input.notifications) bits.push("notification prefs");
-      pushLog({
+      pushLocalLog({
         kind: "account",
         title: "Profile updated",
         detail: bits.length ? bits.join(" · ") : "Profile saved",
         at: stamp(),
       });
     },
-    [pushLog],
+    [pushLocalLog, user],
   );
 
   const setTier = useCallback(
-    (tier: AccountTierId) => {
+    async (tier: AccountTierId) => {
       const previous = user?.tier ?? "free";
-      setUser((prev) => (prev ? { ...prev, tier } : prev));
       const stubCheckout = tier !== "free";
-      pushLog({
+      const client = createClientOrNull();
+
+      if (client && user?.id) {
+        const profile = await updateProfileRow(client, user.id, { membership_tier: tier });
+        setUser(profile);
+        try {
+          await insertActivity(client, user.id, {
+            kind: "account",
+            title: previous === tier ? "Tier confirmed" : "Tier changed",
+            detail: `${tierName(previous)} → ${tierName(tier)}${
+              stubCheckout ? " · Stripe checkout stubbed" : ""
+            }`,
+          });
+          const remote = await fetchActivity(client, user.id);
+          setActivityLog(remote);
+        } catch {
+          pushLocalLog({
+            kind: "account",
+            title: previous === tier ? "Tier confirmed" : "Tier changed",
+            detail: `${tierName(previous)} → ${tierName(tier)}`,
+            at: stamp(),
+          });
+        }
+        return { stubCheckout };
+      }
+
+      setUser((prev) => (prev ? { ...prev, tier } : prev));
+      pushLocalLog({
         kind: "account",
         title: previous === tier ? "Tier confirmed" : "Tier changed",
         detail: `${tierName(previous)} → ${tierName(tier)}${
@@ -199,7 +411,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       });
       return { stubCheckout };
     },
-    [pushLog, user?.tier],
+    [pushLocalLog, user],
   );
 
   const value = useMemo(
@@ -207,6 +419,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       activityLog,
       authOpen,
+      supabaseReady,
+      loading,
       openAuth,
       closeAuth,
       authMode,
@@ -219,11 +433,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setTier,
       justSignedUp,
       clearJustSignedUp,
+      refreshStudioData,
     }),
     [
       user,
       activityLog,
       authOpen,
+      supabaseReady,
+      loading,
       openAuth,
       closeAuth,
       authMode,
@@ -234,6 +451,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setTier,
       justSignedUp,
       clearJustSignedUp,
+      refreshStudioData,
     ],
   );
 

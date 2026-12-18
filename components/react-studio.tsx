@@ -1,11 +1,14 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { ARTISTS, FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS, socialHref } from "@/lib/catalog";
+import type { ReactSubmission } from "@/lib/account-data";
 import { cx, isEmail, isHttpUrl } from "@/lib/format";
 import type { MapStatus } from "@/lib/types";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
+import { fetchPublicReactions } from "@/lib/supabase/studio";
+import { createClientOrNull } from "@/utils/supabase/client";
 
 const LiveMap = dynamic(() => import("@/components/live-map"), {
   ssr: false,
@@ -34,6 +37,23 @@ export function ReactStudio() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [pending, setPending] = useState(false);
+  const [publicPins, setPublicPins] = useState<ReactSubmission[]>([]);
+
+  useEffect(() => {
+    const client = createClientOrNull();
+    if (!client) return;
+    let active = true;
+    fetchPublicReactions(client)
+      .then((rows) => {
+        if (active) setPublicPins(rows);
+      })
+      .catch(() => {
+        /* keep mock map artists */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -98,6 +118,22 @@ export function ReactStudio() {
         </div>
         <ArtistCard artist={selected} />
       </div>
+
+      {publicPins.length ? (
+        <div className="mt-4 rounded-2xl border border-line bg-panel p-4">
+          <p className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">Public consented queue</p>
+          <ul className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {publicPins.slice(0, 9).map((item) => (
+              <li key={item.id} className="rounded-xl border border-line bg-canvas px-3 py-2 text-sm">
+                <p className="font-semibold text-foreground">{item.trackTitle}</p>
+                <p className="text-xs text-muted">
+                  {item.submittedAt} · {item.status}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className="mt-3 flex gap-2 overflow-x-auto border-b border-line pb-3">
         {ARTISTS.map((artist) => (
