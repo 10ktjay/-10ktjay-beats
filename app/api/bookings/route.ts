@@ -1,5 +1,6 @@
 import { packageById } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { uploadToR2 } from "@/lib/r2";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 import { insertActivity, insertBooking } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
@@ -41,6 +42,21 @@ export async function POST(request: Request) {
   const dueToday = payment === "full" ? total : total / 2;
   const paymentLabel = payment === "full" ? "Paid in Full" : "50% Deposit";
 
+  let r2Key: string | null = null;
+  let r2Url: string | null = null;
+  let r2Stubbed = false;
+  if (file) {
+    const uploaded = await uploadToR2(file, "bookings");
+    if (!uploaded.ok) {
+      return error(`Could not store stems upload: ${uploaded.error}`, 502);
+    }
+    r2Key = uploaded.key;
+    r2Url = uploaded.url;
+    r2Stubbed = uploaded.stubbed;
+  }
+
+  const stemsStored = r2Url || (r2Key ? `r2://${r2Key}` : "") || stemLink;
+
   let persisted = false;
   const supabase = await createClientOrNull();
   if (supabase) {
@@ -57,7 +73,7 @@ export async function POST(request: Request) {
         rush,
         payment: payment as "deposit" | "full",
         notes,
-        stemLink,
+        stemLink: stemsStored,
         referenceUrl,
       });
       persisted = true;
@@ -92,6 +108,8 @@ export async function POST(request: Request) {
       `Reference: ${referenceUrl || "—"}`,
       `Stems link: ${stemLink || "—"}`,
       `Upload: ${file?.name ?? "none"}`,
+      `R2 key: ${r2Key || "—"}`,
+      `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
       `Mix notes: ${notes || "—"}`,
       `Saved to Supabase: ${persisted ? "yes" : "no"}`,
     ].join("\n"),
@@ -119,6 +137,14 @@ export async function POST(request: Request) {
   const stubbed = studioMail.ok && studioMail.stubbed;
   const mailed = studioMail.ok && !studioMail.stubbed;
 
+  const r2Note = file
+    ? r2Stubbed
+      ? " Stem upload stubbed (R2 env incomplete)."
+      : r2Key
+        ? ` Stem upload stored in R2 (${r2Key}).`
+        : ""
+    : "";
+
   return Response.json({
     ok: true,
     notify: inbox,
@@ -127,12 +153,13 @@ export async function POST(request: Request) {
     persisted,
     emailed: mailed,
     stubbed,
+    r2Key,
     notesReceived: notes.length > 0,
     message: mailed
-      ? `Booking received for ${projectTitle}. Confirmation emailed to ${email}; studio notice sent to ${inbox}. Due today: $${dueToday.toFixed(2)}.`
+      ? `Booking received for ${projectTitle}. Confirmation emailed to ${email}; studio notice sent to ${inbox}. Due today: $${dueToday.toFixed(2)}.${r2Note}`
       : mailFailed
-        ? `Booking received, but email failed. Due today: $${dueToday.toFixed(2)}.`
-        : `Booking received for ${projectTitle}. Due today: $${dueToday.toFixed(2)}.${stubbed ? " (email stubbed — Resend key missing)" : ""}`,
+        ? `Booking received, but email failed. Due today: $${dueToday.toFixed(2)}.${r2Note}`
+        : `Booking received for ${projectTitle}. Due today: $${dueToday.toFixed(2)}.${stubbed ? " (email stubbed — Resend key missing)" : ""}${r2Note}`,
   });
 }
 

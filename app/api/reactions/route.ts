@@ -1,5 +1,6 @@
 import { FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { uploadToR2 } from "@/lib/r2";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 import { insertActivity, insertReaction } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
@@ -43,6 +44,21 @@ export async function POST(request: Request) {
 
   const consentLabel = consent === "public" ? "Public / Map" : "Private Email Feedback";
 
+  let r2Key: string | null = null;
+  let r2Url: string | null = null;
+  let r2Stubbed = false;
+  if (file) {
+    const uploaded = await uploadToR2(file, "reactions");
+    if (!uploaded.ok) {
+      return error(`Could not store track upload: ${uploaded.error}`, 502);
+    }
+    r2Key = uploaded.key;
+    r2Url = uploaded.url;
+    r2Stubbed = uploaded.stubbed;
+  }
+
+  const storedTrackUrl = trackUrl || r2Url || (r2Key ? `r2://${r2Key}` : "");
+
   let persisted = false;
   const supabase = await createClientOrNull();
   if (supabase) {
@@ -59,7 +75,7 @@ export async function POST(request: Request) {
         bio,
         handle: `${platform}:${handle}`,
         focus,
-        trackUrl,
+        trackUrl: storedTrackUrl,
         consentPublic: consent === "public",
         email,
       });
@@ -91,6 +107,8 @@ export async function POST(request: Request) {
       `Feedback focus: ${focus}`,
       `Track link: ${trackUrl || "—"}`,
       `Upload: ${file?.name ?? "none"}`,
+      `R2 key: ${r2Key || "—"}`,
+      `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
       `Consent: ${consentLabel}`,
       `Private email: ${consent === "private" ? email : "—"}`,
       ``,
@@ -106,8 +124,8 @@ export async function POST(request: Request) {
       ? `${trackTitle} is saved to the react queue with public consent. After review it can be featured on the map. Track it in Your studio → Submissions.`
       : `${trackTitle} is saved as private. It will not get a map pin. Feedback stays off the map.`
     : consent === "public"
-      ? `${trackTitle} is in the react queue. After review it can be featured, and a map pin can be added. The file was not stored in this local build.`
-      : `${trackTitle} is marked private. It will not get a map pin. Feedback would go only to ${email}. The file was not stored in this local build.`;
+      ? `${trackTitle} is in the react queue. After review it can be featured, and a map pin can be added.`
+      : `${trackTitle} is marked private. It will not get a map pin. Feedback would go only to ${email}.`;
 
   const mailNote = mail.ok
     ? mail.stubbed
@@ -115,13 +133,22 @@ export async function POST(request: Request) {
       : ` Studio notified at ${inbox}.`
     : ` Studio email failed (${mail.error}).`;
 
+  const r2Note = file
+    ? r2Stubbed
+      ? " Track upload stubbed (R2 env incomplete)."
+      : r2Key
+        ? ` Track stored in R2 (${r2Key}).`
+        : ""
+    : "";
+
   return Response.json({
     ok: true,
     consent,
     mapPin: consent === "public",
     persisted,
     emailed: mail.ok && !mail.stubbed,
-    message: `${baseMessage}${mailNote}`,
+    r2Key,
+    message: `${baseMessage}${mailNote}${r2Note}`,
   });
 }
 

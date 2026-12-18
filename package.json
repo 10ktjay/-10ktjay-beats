@@ -10,6 +10,7 @@
     "generate:audio": "node scripts/generate-audio.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1193.0",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "leaflet": "^1.9.4",
