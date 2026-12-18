@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { BEATS, SECTIONS } from "@/lib/catalog";
-import { clock, cx } from "@/lib/format";
+import { cx } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
 import { useStudio } from "@/components/studio-provider";
 
@@ -15,6 +15,8 @@ const EQ_GAINS: Record<EqPreset, { low: number; mid: number; high: number }> = {
 };
 
 const FAVORITES_KEY = "10k-walkman-favorites";
+const RING_R = 18;
+const RING_C = 2 * Math.PI * RING_R;
 
 export function AudioDock() {
   const {
@@ -23,6 +25,7 @@ export function AudioDock() {
     volume,
     loop,
     togglePlay,
+    stopTrack,
     setVolume,
     seek,
     loopSection,
@@ -37,8 +40,8 @@ export function AudioDock() {
   const [expanded, setExpanded] = useState(false);
   const [favorites, setFavorites] = useState<string[]>([]);
   const [repeatTrack, setRepeatTrack] = useState(false);
+  const [shuffle, setShuffle] = useState(false);
   const [eqPreset, setEqPreset] = useState<EqPreset>("flat");
-  const panelRef = useRef<HTMLDivElement | null>(null);
   const graphRef = useRef<{
     ctx: AudioContext;
     source: MediaElementAudioSourceNode;
@@ -48,14 +51,18 @@ export function AudioDock() {
   } | null>(null);
 
   const time = timeState.id === (track?.id ?? "") ? timeState.time : 0;
-  const progress = duration > 0 ? Math.min(100, (time / duration) * 100) : 0;
+  const progress = duration > 0 ? Math.min(1, time / duration) : 0;
+  const progressPct = progress * 100;
   const queueIndex = track ? BEATS.findIndex((beat) => beat.id === track.id) : -1;
-  const queueLabel = queueIndex >= 0 ? `${queueIndex + 1}/${BEATS.length}` : `0/${BEATS.length}`;
   const queuePad =
     queueIndex >= 0
       ? `${String(queueIndex + 1).padStart(2, "0")} / ${String(BEATS.length).padStart(2, "0")}`
       : `00 / ${String(BEATS.length).padStart(2, "0")}`;
   const favorited = track ? favorites.includes(track.id) : false;
+
+  useEffect(() => {
+    if (!track) setExpanded(false);
+  }, [track]);
 
   useEffect(() => {
     try {
@@ -149,6 +156,15 @@ export function AudioDock() {
     if (!track) return;
     const index = BEATS.findIndex((beat) => beat.id === track.id);
     if (index < 0) return;
+
+    if (shuffle && delta !== 0) {
+      if (BEATS.length < 2) return;
+      let next = index;
+      while (next === index) next = Math.floor(Math.random() * BEATS.length);
+      playTrack(BEATS[next]);
+      return;
+    }
+
     playTrack(BEATS[(index + delta + BEATS.length) % BEATS.length]);
   }
 
@@ -181,332 +197,244 @@ export function AudioDock() {
     setTimeState({ id: track?.id ?? "", time: next });
   }
 
+  function onClose() {
+    setExpanded(false);
+    stopTrack();
+  }
+
+  if (!track) return null;
+
   return (
     <>
       {expanded ? (
         <button
           type="button"
-          className="fixed inset-0 z-[45] cursor-default bg-black/70 backdrop-blur-[2px]"
-          aria-label="Collapse Walkman deck"
+          className="fixed inset-0 z-[39] cursor-default bg-black/45 backdrop-blur-[1px] transition-opacity duration-200"
+          aria-label="Collapse player"
           onClick={() => setExpanded(false)}
         />
       ) : null}
 
-      {expanded ? (
-        <div className="pointer-events-none fixed inset-x-0 bottom-[92px] z-[50] flex justify-center px-3 sm:bottom-[100px] sm:px-4">
-          <div
-            ref={panelRef}
-            role="dialog"
-            aria-modal="true"
-            aria-label="Walkman deck"
-            className="pointer-events-auto w-full max-w-md overflow-hidden rounded-[1.75rem] border-2 border-[#D4AF37] bg-[#09090B] shadow-[0_0_0_1px_rgba(212,175,55,0.35),0_24px_80px_rgba(0,0,0,0.75),0_0_40px_rgba(212,175,55,0.18)]"
-          >
-            <div className="flex items-center justify-between border-b border-[#262626] px-4 py-2.5 text-[11px] tracking-wide text-secondary">
-              <span className="font-semibold text-gold">10K OS</span>
-              <span className="inline-flex items-center gap-1.5">
-                <span className="rounded-full border border-gold/50 px-2 py-0.5 text-[10px] font-semibold text-gold">
-                  WAV 24-BIT / 96kHz
-                </span>
-                <span className="rounded-full border border-gold/40 px-1.5 py-0.5 text-[9px] font-bold text-gold">HR</span>
-              </span>
-              <button
-                type="button"
-                className="text-secondary transition hover:text-foreground"
-                onClick={() => setExpanded(false)}
-              >
-                Dock
-              </button>
-            </div>
-
-            <div className="relative px-6 pt-5 pb-2">
-              <div
-                className="pointer-events-none absolute inset-x-8 top-8 h-44 rounded-full opacity-60 blur-3xl"
-                style={{
-                  background: track
-                    ? "radial-gradient(circle, rgba(212,175,55,0.45) 0%, rgba(220,38,38,0.12) 45%, transparent 70%)"
-                    : "radial-gradient(circle, rgba(212,175,55,0.2), transparent 70%)",
-                }}
-              />
-              <div className="relative mx-auto aspect-square w-[72%] max-w-[240px] overflow-hidden rounded-2xl border border-[#262626] shadow-2xl">
-                {track ? (
-                  <CoverArt title={track.title} gradient={track.gradient} className="h-full w-full" />
-                ) : (
-                  <div className="grid h-full place-items-center bg-[#111114] text-sm text-muted">No track</div>
-                )}
-              </div>
-            </div>
-
-            <div className="px-6 pt-3 text-center">
-              <p className="truncate font-display text-2xl font-semibold text-foreground">
-                {track?.title ?? "Nothing queued"}
-              </p>
-              <p className="mt-1 text-sm text-secondary">
-                {track ? `${track.bpm} BPM · ${track.key} · Premium ready` : "Play a beat from the catalog"}
-              </p>
-              <div className="mt-2 flex items-center justify-center gap-3">
-                <button
-                  type="button"
-                  disabled={!track}
-                  aria-pressed={favorited}
-                  aria-label={favorited ? "Remove favorite" : "Favorite"}
-                  onClick={toggleFavorite}
-                  className={cx("text-lg transition disabled:opacity-40", favorited ? "text-gold" : "text-muted hover:text-gold")}
-                >
-                  {favorited ? "★" : "☆"}
-                </button>
-                <span className="text-xs tabular-nums text-muted">{queuePad}</span>
-              </div>
-            </div>
-
-            <div className="px-6 pt-4">
-              <div className="mb-1 flex items-center justify-between text-[11px] tabular-nums text-muted">
-                <span>{padClock(time)}</span>
-                <span>{padClock(duration)}</span>
-              </div>
-              <ScrubBar
-                time={time}
-                duration={duration}
-                progress={progress}
-                disabled={!track}
-                onSeek={onSeek}
-                tall
-              />
-            </div>
-
-            <div className="flex items-center justify-center gap-4 px-6 py-5">
-              <TransportIconButton
-                label={repeatTrack ? "Disable repeat" : "Repeat track"}
-                pressed={repeatTrack}
-                disabled={!track}
-                onClick={() => setRepeatTrack((on) => !on)}
-              >
-                <RepeatIcon />
-              </TransportIconButton>
-              <TransportIconButton label="Previous" disabled={!track} onClick={() => skip(-1)}>
-                <SkipIcon flip />
-              </TransportIconButton>
-              <button
-                type="button"
-                className="grid h-14 w-14 place-items-center rounded-full border border-[#D4AF37]/60 bg-studio text-white shadow-[0_0_24px_rgba(220,38,38,0.35)] transition hover:brightness-110 disabled:opacity-40"
-                onClick={togglePlay}
-                disabled={!track}
-                aria-label={playing ? "Pause" : "Play"}
-              >
-                {playing ? <PauseIcon className="h-5 w-5" /> : <PlayIcon className="h-5 w-5" />}
-              </button>
-              <TransportIconButton label="Next" disabled={!track} onClick={() => skip(1)}>
-                <SkipIcon />
-              </TransportIconButton>
-              <TransportIconButton
-                label={loop ? "Clear section loop" : "Loop section"}
-                pressed={Boolean(loop)}
-                disabled={!track}
-                onClick={toggleSectionLoop}
-              >
-                <SectionLoopIcon />
-              </TransportIconButton>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-center gap-2 px-6 pb-2">
-              {SECTIONS.map((section) => (
-                <button
-                  key={section.id}
-                  type="button"
-                  disabled={!track}
-                  aria-pressed={loop?.id === section.id}
-                  onClick={() => loopSection(section)}
-                  className={cx(
-                    "rounded-full border px-3 py-1 text-xs font-semibold transition disabled:opacity-40",
-                    loop?.id === section.id
-                      ? "border-gold bg-gold text-ink"
-                      : "border-line bg-[#111114] text-secondary hover:text-foreground",
-                  )}
-                >
-                  {section.label}
-                </button>
-              ))}
-            </div>
-
-            <div className="border-t border-[#262626] px-6 py-4">
-              <p className="mb-2 text-center text-[10px] font-semibold tracking-[0.18em] text-muted uppercase">
-                EQ / A-B Preset
-              </p>
-              <div className="flex gap-2">
-                {(
-                  [
-                    { id: "flat", label: "Flat" },
-                    { id: "club", label: "Club" },
-                    { id: "vocal", label: "Vocal Ref" },
-                  ] as const
-                ).map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => setEqPreset(preset.id)}
-                    className={cx(
-                      "flex-1 rounded-full border px-2 py-2 text-xs font-semibold transition",
-                      eqPreset === preset.id
-                        ? "border-gold bg-gold text-ink"
-                        : "border-line bg-[#111114] text-secondary hover:text-foreground",
-                    )}
-                  >
-                    {preset.label}
-                  </button>
-                ))}
-              </div>
-              <button
-                type="button"
-                className="mt-3 w-full rounded-full bg-[#D4AF37] py-2.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:opacity-40"
-                disabled={!track}
-                onClick={() => track && openLicense(track)}
-              >
-                Buy license
-              </button>
-              <button
-                type="button"
-                className="mt-2 w-full py-1.5 text-xs font-semibold text-muted hover:text-foreground"
-                onClick={() => setExpanded(false)}
-              >
-                Minimize
-              </button>
-            </div>
+      <div
+        className={cx(
+          "pointer-events-none fixed right-3 bottom-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 sm:right-5 sm:bottom-5",
+          "animate-[headline-rise_0.28s_ease-out]",
+        )}
+      >
+      <div
+        className={cx(
+          "pointer-events-auto w-[min(100%,22rem)] origin-bottom-right overflow-hidden rounded-2xl border border-[#D4AF37]/55 bg-[#09090B] shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(212,175,55,0.12)] transition duration-300 ease-out",
+          expanded
+            ? "translate-y-0 scale-100 opacity-100"
+            : "pointer-events-none absolute bottom-0 max-h-0 translate-y-2 scale-95 overflow-hidden opacity-0",
+        )}
+        aria-hidden={!expanded}
+      >
+        <div className="flex items-center justify-between border-b border-[#262626] px-3 py-2">
+          <span className="text-[10px] font-semibold tracking-[0.16em] text-gold uppercase">Now playing</span>
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              className="rounded-full px-2 py-1 text-[11px] font-semibold text-secondary transition hover:text-foreground"
+              onClick={() => setExpanded(false)}
+            >
+              Minimize
+            </button>
+            <button
+              type="button"
+              className="grid h-7 w-7 place-items-center rounded-full text-secondary transition hover:bg-[#111114] hover:text-foreground"
+              aria-label="Close player"
+              onClick={onClose}
+            >
+              ×
+            </button>
           </div>
         </div>
-      ) : null}
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t-2 border-[#D4AF37] bg-[#09090B] shadow-[0_-8px_32px_rgba(0,0,0,0.55),0_0_24px_rgba(212,175,55,0.12)]">
-        <div className="mx-auto max-w-7xl px-3 py-2 sm:px-4">
-          <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-4">
-            <div className="flex min-w-0 items-center gap-3 lg:w-[26%]">
-              {track ? (
-                <CoverArt title={track.title} gradient={track.gradient} className="h-12 w-12 shrink-0 rounded-lg border border-[#262626]" />
-              ) : (
-                <div className="h-12 w-12 shrink-0 rounded-lg border border-[#262626] bg-[#111114]" />
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-foreground">{track ? track.title : "Nothing queued"}</p>
-                <p className="truncate text-[11px] text-muted">
-                  {track ? `10K · ${track.bpm} BPM · ${track.key}` : "Play a beat to start"}
-                </p>
-                <span className="mt-0.5 inline-flex items-center gap-1 rounded-full border border-gold/40 px-1.5 py-0.5 text-[9px] font-semibold tracking-wide text-gold uppercase">
-                  WAV 24-BIT
-                  <span className="text-muted">·</span>
-                  96kHz
-                </span>
-              </div>
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <div className="flex items-center justify-center gap-1.5 sm:gap-2">
-                <DockIconButton label="Previous" disabled={!track} onClick={() => skip(-1)}>
-                  <SkipIcon flip />
-                </DockIconButton>
-                <button
-                  type="button"
-                  className="grid h-10 w-10 place-items-center rounded-full bg-studio text-white transition hover:brightness-110 disabled:opacity-40"
-                  onClick={togglePlay}
-                  disabled={!track}
-                  aria-label={playing ? "Pause" : "Play"}
-                >
-                  {playing ? <PauseIcon /> : <PlayIcon />}
-                </button>
-                <DockIconButton label="Next" disabled={!track} onClick={() => skip(1)}>
-                  <SkipIcon />
-                </DockIconButton>
-                <DockIconButton
-                  label={loop ? "Clear section loop" : "Loop section"}
-                  pressed={Boolean(loop)}
-                  disabled={!track}
-                  onClick={toggleSectionLoop}
-                >
-                  <SectionLoopIcon />
-                </DockIconButton>
-                <DockIconButton
-                  label={repeatTrack ? "Disable repeat" : "Repeat track"}
-                  pressed={repeatTrack}
-                  disabled={!track}
-                  onClick={() => setRepeatTrack((on) => !on)}
-                >
-                  <RepeatIcon />
-                </DockIconButton>
-              </div>
-              <div className="mt-1.5 px-1">
-                <ScrubBar time={time} duration={duration} progress={progress} disabled={!track} onSeek={onSeek} />
-              </div>
-              <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5">
-                {SECTIONS.map((section) => (
-                  <button
-                    key={section.id}
-                    type="button"
-                    disabled={!track}
-                    aria-pressed={loop?.id === section.id}
-                    onClick={() => loopSection(section)}
-                    className={cx(
-                      "rounded-full border px-2.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-40",
-                      loop?.id === section.id
-                        ? "border-gold bg-gold text-ink"
-                        : "border-line bg-[#111114] text-muted hover:text-foreground",
-                    )}
-                  >
-                    {section.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex shrink-0 items-center justify-between gap-2 lg:w-[30%] lg:justify-end">
-              <span className="hidden text-xs tabular-nums text-muted sm:inline">{queueLabel}</span>
+        <div className="flex gap-3 px-3 pt-3">
+          <CoverArt title={track.title} gradient={track.gradient} className="h-16 w-16 shrink-0 rounded-xl border border-[#262626]" />
+          <div className="min-w-0 flex-1">
+            <p className="truncate font-display text-lg font-semibold text-foreground">{track.title}</p>
+            <p className="mt-0.5 truncate text-xs text-secondary">
+              {track.bpm} BPM · {track.key} · WAV 24-bit
+            </p>
+            <div className="mt-1.5 flex items-center gap-2">
               <button
                 type="button"
-                disabled={!track}
                 aria-pressed={favorited}
                 aria-label={favorited ? "Remove favorite" : "Favorite"}
                 onClick={toggleFavorite}
-                className={cx(
-                  "grid h-9 w-9 place-items-center rounded-full border border-line bg-[#111114] text-sm transition disabled:opacity-40",
-                  favorited ? "text-gold" : "text-muted hover:text-gold",
-                )}
+                className={cx("text-sm transition", favorited ? "text-gold" : "text-muted hover:text-gold")}
               >
                 {favorited ? "★" : "☆"}
               </button>
-              <label className="hidden items-center gap-1.5 md:flex">
-                <span className="sr-only">Volume</span>
-                <VolumeIcon />
-                <input
-                  type="range"
-                  min={0}
-                  max={1}
-                  step={0.01}
-                  value={volume}
-                  aria-label="Volume"
-                  onChange={(event) => setVolume(Number(event.target.value))}
-                  className="h-1 w-16 cursor-pointer accent-gold lg:w-20"
-                />
-              </label>
-              <button
-                type="button"
-                className="inline-flex h-9 shrink-0 items-center rounded-full bg-[#D4AF37] px-3.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40"
-                disabled={!track}
-                onClick={() => track && openLicense(track)}
-              >
-                Buy
-              </button>
-              <button
-                type="button"
-                className="grid h-9 w-9 place-items-center rounded-full border border-[#D4AF37]/50 bg-[#111114] text-gold transition hover:bg-panel-hover"
-                aria-expanded={expanded}
-                aria-label={expanded ? "Collapse Walkman deck" : "Expand Walkman deck"}
-                onClick={() => setExpanded((open) => !open)}
-              >
-                {expanded ? "v" : "^"}
-              </button>
+              <span className="text-[11px] tabular-nums text-muted">{queuePad}</span>
             </div>
           </div>
-          <div className="mt-1 flex justify-between text-[10px] tabular-nums text-muted sm:hidden">
-            <span>{clock(time)}</span>
-            <span>{clock(duration)}</span>
-          </div>
         </div>
+
+        <div className="px-3 pt-3">
+          <div className="mb-1 flex items-center justify-between text-[11px] tabular-nums text-muted">
+            <span>{padClock(time)}</span>
+            <span>{padClock(duration)}</span>
+          </div>
+          <ScrubBar time={time} duration={duration} progress={progressPct} onSeek={onSeek} tall />
+        </div>
+
+        <div className="flex items-center justify-center gap-2 px-3 py-3">
+          <TransportIconButton
+            label={shuffle ? "Disable shuffle" : "Shuffle"}
+            pressed={shuffle}
+            onClick={() => setShuffle((on) => !on)}
+          >
+            <ShuffleIcon />
+          </TransportIconButton>
+          <TransportIconButton label="Previous" onClick={() => skip(-1)}>
+            <SkipIcon flip />
+          </TransportIconButton>
+          <button
+            type="button"
+            className="grid h-11 w-11 place-items-center rounded-full border border-[#D4AF37]/55 bg-studio text-white shadow-[0_0_18px_rgba(220,38,38,0.28)] transition hover:brightness-110"
+            onClick={togglePlay}
+            aria-label={playing ? "Pause" : "Play"}
+          >
+            {playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
+          </button>
+          <TransportIconButton label="Next" onClick={() => skip(1)}>
+            <SkipIcon />
+          </TransportIconButton>
+          <TransportIconButton
+            label={repeatTrack ? "Disable repeat" : "Repeat track"}
+            pressed={repeatTrack}
+            onClick={() => setRepeatTrack((on) => !on)}
+          >
+            <RepeatIcon />
+          </TransportIconButton>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-center gap-1.5 px-3 pb-2">
+          <TransportIconButton
+            label={loop ? "Clear section loop" : "Loop section"}
+            pressed={Boolean(loop)}
+            onClick={toggleSectionLoop}
+          >
+            <SectionLoopIcon />
+          </TransportIconButton>
+          {SECTIONS.map((section) => (
+            <button
+              key={section.id}
+              type="button"
+              aria-pressed={loop?.id === section.id}
+              onClick={() => loopSection(section)}
+              className={cx(
+                "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
+                loop?.id === section.id
+                  ? "border-gold bg-gold text-ink"
+                  : "border-line bg-[#111114] text-secondary hover:text-foreground",
+              )}
+            >
+              {section.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="border-t border-[#262626] px-3 py-3">
+          <div className="mb-3 flex items-center gap-2">
+            <VolumeIcon />
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.01}
+              value={volume}
+              aria-label="Volume"
+              onChange={(event) => setVolume(Number(event.target.value))}
+              className="h-1 min-w-0 flex-1 cursor-pointer accent-gold"
+            />
+          </div>
+          <div className="mb-3 flex gap-1.5">
+            {(
+              [
+                { id: "flat", label: "Flat" },
+                { id: "club", label: "Club" },
+                { id: "vocal", label: "Vocal" },
+              ] as const
+            ).map((preset) => (
+              <button
+                key={preset.id}
+                type="button"
+                onClick={() => setEqPreset(preset.id)}
+                className={cx(
+                  "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-semibold transition",
+                  eqPreset === preset.id
+                    ? "border-gold bg-gold text-ink"
+                    : "border-line bg-[#111114] text-secondary hover:text-foreground",
+                )}
+              >
+                {preset.label}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="w-full rounded-full bg-[#D4AF37] py-2.5 text-sm font-semibold text-ink transition hover:brightness-110"
+            onClick={() => openLicense(track)}
+          >
+            Buy
+          </button>
+        </div>
+      </div>
+
+      <div
+        className={cx(
+          "pointer-events-auto flex max-w-[min(100vw-1.5rem,20rem)] items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#09090B]/95 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(212,175,55,0.1)] backdrop-blur-md transition duration-300 ease-out",
+          "hover:border-gold/70 hover:shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(212,175,55,0.16)]",
+          expanded ? "opacity-90" : "opacity-100",
+        )}
+      >
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-label={expanded ? "Player expanded" : `Open player for ${track.title}`}
+          onClick={() => setExpanded(true)}
+          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full text-left"
+        >
+          <span className="relative grid h-11 w-11 shrink-0 place-items-center">
+            <svg className="absolute inset-0 h-11 w-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+              <circle cx="22" cy="22" r={RING_R} fill="none" stroke="#262626" strokeWidth="2.5" />
+              <circle
+                cx="22"
+                cy="22"
+                r={RING_R}
+                fill="none"
+                stroke="#D4AF37"
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeDasharray={RING_C}
+                strokeDashoffset={RING_C * (1 - progress)}
+                className="transition-[stroke-dashoffset] duration-150 ease-linear"
+              />
+            </svg>
+            <CoverArt title={track.title} gradient={track.gradient} className="h-8 w-8 rounded-full" />
+          </span>
+
+          <span className="min-w-0 flex-1 pr-1">
+            <span className="block truncate text-sm font-semibold text-foreground">{track.title}</span>
+            <span className="block truncate text-[11px] text-muted">
+              {playing ? "Playing" : "Paused"} · {padClock(time)}
+            </span>
+          </span>
+        </button>
+
+        <button
+          type="button"
+          aria-label={playing ? "Pause" : "Play"}
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-studio text-white transition hover:brightness-110"
+          onClick={togglePlay}
+        >
+          {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
+        </button>
+      </div>
       </div>
     </>
   );
@@ -516,14 +444,12 @@ function ScrubBar({
   time,
   duration,
   progress,
-  disabled,
   onSeek,
   tall,
 }: {
   time: number;
   duration: number;
   progress: number;
-  disabled: boolean;
   onSeek: (next: number) => void;
   tall?: boolean;
 }) {
@@ -540,55 +466,22 @@ function ScrubBar({
         max={duration || 12}
         step={0.01}
         value={Math.min(time, duration || 12)}
-        disabled={disabled}
         aria-label="Playback position"
         onChange={(event) => onSeek(Number(event.target.value))}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0 disabled:cursor-default"
+        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
       />
     </div>
-  );
-}
-
-function DockIconButton({
-  label,
-  onClick,
-  disabled,
-  pressed,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  pressed?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={pressed}
-      disabled={disabled}
-      onClick={onClick}
-      className={cx(
-        "grid h-8 w-8 place-items-center rounded-full text-secondary transition hover:text-foreground disabled:opacity-40",
-        pressed && "text-gold",
-      )}
-    >
-      {children}
-    </button>
   );
 }
 
 function TransportIconButton({
   label,
   onClick,
-  disabled,
   pressed,
   children,
 }: {
   label: string;
   onClick: () => void;
-  disabled?: boolean;
   pressed?: boolean;
   children: ReactNode;
 }) {
@@ -597,10 +490,9 @@ function TransportIconButton({
       type="button"
       aria-label={label}
       aria-pressed={pressed}
-      disabled={disabled}
       onClick={onClick}
       className={cx(
-        "grid h-10 w-10 place-items-center rounded-full border border-[#262626] bg-[#111114] text-secondary transition hover:border-gold/40 hover:text-foreground disabled:opacity-40",
+        "grid h-9 w-9 place-items-center rounded-full border border-[#262626] bg-[#111114] text-secondary transition hover:border-gold/40 hover:text-foreground",
         pressed && "border-gold text-gold",
       )}
     >
@@ -663,9 +555,20 @@ function SectionLoopIcon() {
   );
 }
 
+function ShuffleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M14.5 4h4.2v4.2l-1.5-1.5-3.2 3.2-1.4-1.4 3.2-3.2L14.5 4zM5 7h4.8l1.8 1.8-1.4 1.4L8.4 9H5V7zm0 8h3.4l7.2-7.2 1.4 1.4L9.8 16.4H5V15zm14.7 2.1-1.5 1.5H14.5l1.3-1.3-1.5-1.5L12.8 17H18.7l1.5 1.5-1.5 1.5z"
+      />
+    </svg>
+  );
+}
+
 function VolumeIcon() {
   return (
-    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-muted" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0 text-muted" aria-hidden="true">
       <path
         fill="currentColor"
         d="M4 9h3.2L12 5.5v13L7.2 15H4V9zm11.2 1.2a2.8 2.8 0 0 1 0 3.6l-1.2-1.2a1.2 1.2 0 0 0 0-1.2l1.2-1.2zm2.1-2.2a5.8 5.8 0 0 1 0 8l-1.3-1.3a4 4 0 0 0 0-5.4l1.3-1.3z"

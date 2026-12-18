@@ -39,7 +39,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full bg-background font-sans text-foreground">
         <AuthProvider>
           <StudioProvider>
-            <div className="flex min-h-full flex-col pb-[118px] sm:pb-[108px]">
+            <div className="flex min-h-full flex-col">
               <a
                 href="#content"
                 className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-ink"

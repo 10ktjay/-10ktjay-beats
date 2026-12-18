@@ -27,6 +27,7 @@ type StudioContextValue = {
   loop: BeatSection | null;
   playTrack: (beat: Beat) => void;
   togglePlay: () => void;
+  stopTrack: () => void;
   setVolume: (volume: number) => void;
   seek: (time: number) => void;
   loopSection: (section: BeatSection) => void;
@@ -167,6 +168,12 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     });
   }, [track]);
 
+  const stopTrack = useCallback(() => {
+    setPlaying(false);
+    setLoop(null);
+    setTrack(null);
+  }, []);
+
   const setVolume = useCallback((next: number) => {
     setVolumeState(Math.min(1, Math.max(0, next)));
   }, []);
@@ -222,6 +229,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       loop,
       playTrack,
       togglePlay,
+      stopTrack,
       setVolume,
       seek,
       loopSection,
@@ -247,6 +255,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       loop,
       playTrack,
       togglePlay,
+      stopTrack,
       setVolume,
       seek,
       loopSection,
