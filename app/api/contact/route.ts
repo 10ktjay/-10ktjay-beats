@@ -1,5 +1,5 @@
-import { STUDIO_EMAIL } from "@/lib/catalog";
 import { isEmail } from "@/lib/format";
+import { getBookingInbox, sendEmail } from "@/lib/resend";
 
 const SUBJECTS = new Set([
   "Beat Licensing",
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
   const subject = typeof body?.subject === "string" ? body.subject.trim() : "";
   const message = typeof body?.message === "string" ? body.message.trim() : "";
+  const inbox = getBookingInbox();
 
   if (name.length < 2) {
     return Response.json({ ok: false, error: "Add your name." }, { status: 400 });
@@ -35,10 +36,22 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Add a short message." }, { status: 400 });
   }
 
-  console.info("[contact]", { name, email, subject, notify: STUDIO_EMAIL, messageLength: message.length });
+  const result = await sendEmail({
+    to: inbox,
+    replyTo: email,
+    subject: `Contact · ${subject} · ${name}`,
+    text: [`From: ${name} <${email}>`, `Subject: ${subject}`, ``, message].join("\n"),
+  });
+
+  if (!result.ok) {
+    return Response.json({ ok: false, error: `Could not send email: ${result.error}` }, { status: 502 });
+  }
 
   return Response.json({
     ok: true,
-    message: `Message received. A notice would go to ${STUDIO_EMAIL} once Resend is connected.`,
+    emailed: !result.stubbed,
+    message: result.stubbed
+      ? `Message received for ${inbox} (email stubbed — add RESEND_API_KEY to send).`
+      : `Message sent to ${inbox}. We'll reply to ${email}.`,
   });
 }

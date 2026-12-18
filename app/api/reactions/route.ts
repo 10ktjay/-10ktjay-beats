@@ -1,5 +1,6 @@
 import { FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { getBookingInbox, sendEmail } from "@/lib/resend";
 import { insertActivity, insertReaction } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   const email = text(form, "email").toLowerCase();
   const upload = form.get("track");
   const file = upload instanceof File && upload.size > 0 ? upload : null;
+  const inbox = getBookingInbox();
 
   if (artistName.length < 2) return error("Add the artist name.");
   if (trackTitle.length < 2) return error("Add the track title.");
@@ -38,6 +40,8 @@ export async function POST(request: Request) {
   if (file && file.size > MAX_FILE) return error("File is over 30 MB. Paste a link instead.", 413);
   if (consent !== "public" && consent !== "private") return error("Choose a consent option.");
   if (consent === "private" && !isEmail(email)) return error("Private feedback needs an email.");
+
+  const consentLabel = consent === "public" ? "Public / Map" : "Private Email Feedback";
 
   let persisted = false;
   const supabase = await createClientOrNull();
@@ -64,7 +68,7 @@ export async function POST(request: Request) {
         await insertActivity(supabase, user.id, {
           kind: "submission",
           title: "Listen & React submitted",
-          detail: `${trackTitle} · ${consent === "public" ? "Public / Map Pin" : "Private Email"} · Queued`,
+          detail: `${trackTitle} · ${consentLabel} · Queued`,
         }).catch(() => undefined);
       }
     } catch (err) {
@@ -72,7 +76,32 @@ export async function POST(request: Request) {
     }
   }
 
-  const message = persisted
+  const mail = await sendEmail({
+    to: inbox,
+    replyTo: consent === "private" && email ? email : undefined,
+    subject: `Listen & React · ${trackTitle} · ${consentLabel}`,
+    text: [
+      `New Listen & React submission`,
+      ``,
+      `Artist: ${artistName}`,
+      `Track: ${trackTitle}`,
+      `Genre: ${genre}`,
+      `Location: ${location}`,
+      `Social: ${platform} ${handle}`,
+      `Feedback focus: ${focus}`,
+      `Track link: ${trackUrl || "—"}`,
+      `Upload: ${file?.name ?? "none"}`,
+      `Consent: ${consentLabel}`,
+      `Private email: ${consent === "private" ? email : "—"}`,
+      ``,
+      `Bio:`,
+      bio,
+      ``,
+      `Saved to Supabase: ${persisted ? "yes" : "no"}`,
+    ].join("\n"),
+  });
+
+  const baseMessage = persisted
     ? consent === "public"
       ? `${trackTitle} is saved to the react queue with public consent. After review it can be featured on the map. Track it in Your studio → Submissions.`
       : `${trackTitle} is saved as private. It will not get a map pin. Feedback stays off the map.`
@@ -80,12 +109,19 @@ export async function POST(request: Request) {
       ? `${trackTitle} is in the react queue. After review it can be featured, and a map pin can be added. The file was not stored in this local build.`
       : `${trackTitle} is marked private. It will not get a map pin. Feedback would go only to ${email}. The file was not stored in this local build.`;
 
+  const mailNote = mail.ok
+    ? mail.stubbed
+      ? " Studio email stubbed (Resend key missing)."
+      : ` Studio notified at ${inbox}.`
+    : ` Studio email failed (${mail.error}).`;
+
   return Response.json({
     ok: true,
     consent,
     mapPin: consent === "public",
     persisted,
-    message,
+    emailed: mail.ok && !mail.stubbed,
+    message: `${baseMessage}${mailNote}`,
   });
 }
 

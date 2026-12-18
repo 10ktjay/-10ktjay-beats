@@ -1,5 +1,6 @@
-import { STUDIO_EMAIL, packageById } from "@/lib/catalog";
+import { packageById } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { getBookingInbox, sendEmail } from "@/lib/resend";
 import { insertActivity, insertBooking } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   const upload = form.get("stems");
   const file = upload instanceof File && upload.size > 0 ? upload : null;
   const pack = packageById(packageId);
+  const inbox = getBookingInbox();
 
   if (name.length < 2) return error("Add the client name.");
   if (!isEmail(email)) return error("Add a valid email.");
@@ -37,6 +39,7 @@ export async function POST(request: Request) {
   const rushFee = rush ? pack.rush : 0;
   const total = pack.price + rushFee;
   const dueToday = payment === "full" ? total : total / 2;
+  const paymentLabel = payment === "full" ? "Paid in Full" : "50% Deposit";
 
   let persisted = false;
   const supabase = await createClientOrNull();
@@ -62,7 +65,7 @@ export async function POST(request: Request) {
         await insertActivity(supabase, user.id, {
           kind: "booking",
           title: "Mix booking submitted",
-          detail: `${projectTitle} · ${pack.name} · ${payment === "full" ? "Paid in Full" : "50% Deposit"}`,
+          detail: `${projectTitle} · ${pack.name} · ${paymentLabel}`,
         }).catch(() => undefined);
       }
     } catch (err) {
@@ -70,20 +73,66 @@ export async function POST(request: Request) {
     }
   }
 
-  console.info(
-    `Booking for ${STUDIO_EMAIL}: ${projectTitle} / ${pack.name} / ${email} / file ${file?.name ?? "none"} / supabase=${persisted}`,
-  );
+  const studioMail = await sendEmail({
+    to: inbox,
+    replyTo: email,
+    subject: `New mix booking · ${projectTitle}`,
+    text: [
+      `New Mixing & Mastering request`,
+      ``,
+      `Client: ${name}`,
+      `Email: ${email}`,
+      `Project: ${projectTitle}`,
+      `Package: ${pack.name}`,
+      `Desired date: ${date}`,
+      `Rush: ${rush ? "Yes" : "No"}`,
+      `Payment: ${paymentLabel}`,
+      `Total: $${total.toFixed(2)}`,
+      `Due today: $${dueToday.toFixed(2)}`,
+      `Reference: ${referenceUrl || "—"}`,
+      `Stems link: ${stemLink || "—"}`,
+      `Upload: ${file?.name ?? "none"}`,
+      `Mix notes: ${notes || "—"}`,
+      `Saved to Supabase: ${persisted ? "yes" : "no"}`,
+    ].join("\n"),
+  });
+
+  const clientMail = email
+    ? await sendEmail({
+        to: email,
+        subject: `We got your booking · ${projectTitle}`,
+        text: [
+          `Thanks ${name},`,
+          ``,
+          `10K UNDERGROUNDMIX received your ${pack.name} request for ${projectTitle}.`,
+          `Due today (stubbed checkout): $${dueToday.toFixed(2)}.`,
+          `Desired return date: ${date}${rush ? " (rush)" : ""}.`,
+          ``,
+          `The studio inbox (${inbox}) has a copy of your mix notes and stem link.`,
+          `Reply if you need to update files.`,
+        ].join("\n"),
+      })
+    : null;
+
+  const mailFailed =
+    (!studioMail.ok && !studioMail.stubbed) || (clientMail && !clientMail.ok && !clientMail.stubbed);
+  const stubbed = studioMail.ok && studioMail.stubbed;
+  const mailed = studioMail.ok && !studioMail.stubbed;
 
   return Response.json({
     ok: true,
-    notify: STUDIO_EMAIL,
+    notify: inbox,
     total,
     dueToday,
     persisted,
+    emailed: mailed,
+    stubbed,
     notesReceived: notes.length > 0,
-    message: persisted
-      ? `Booking saved for ${projectTitle}. Due today: $${dueToday.toFixed(2)}. Track it in Your studio → Submissions when signed in.`
-      : `Booking request received for ${projectTitle}. A confirmation would go to ${email}, and a studio notice to ${STUDIO_EMAIL}, once Resend is connected. Due today: $${dueToday.toFixed(2)}. No charge was placed.`,
+    message: mailed
+      ? `Booking received for ${projectTitle}. Confirmation emailed to ${email}; studio notice sent to ${inbox}. Due today: $${dueToday.toFixed(2)}.`
+      : mailFailed
+        ? `Booking received, but email failed. Due today: $${dueToday.toFixed(2)}.`
+        : `Booking received for ${projectTitle}. Due today: $${dueToday.toFixed(2)}.${stubbed ? " (email stubbed — Resend key missing)" : ""}`,
   });
 }
 
