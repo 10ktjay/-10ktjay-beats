@@ -8,6 +8,23 @@ import { cx, isEmail, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
+async function startMembershipCheckout(tier: "insider" | "vip") {
+  const response = await fetch("/api/checkout/membership", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ tier }),
+  });
+  const data = (await response.json().catch(() => null)) as {
+    ok?: boolean;
+    url?: string;
+    error?: string;
+  } | null;
+  if (!response.ok || !data?.ok || !data.url) {
+    throw new Error(data?.error ?? "Membership checkout failed.");
+  }
+  window.location.href = data.url;
+}
+
 export function AuthModal() {
   const router = useRouter();
   const {
@@ -59,6 +76,13 @@ export function AuthModal() {
         setEmail("");
         setPassword("");
         setSignupTier("free");
+
+        if (tier === "insider" || tier === "vip") {
+          await startMembershipCheckout(tier);
+          return;
+        }
+
+        closeAuth();
         router.push("/account?welcome=1");
         return;
       }
@@ -72,6 +96,7 @@ export function AuthModal() {
       setArtistName("");
       setEmail("");
       setPassword("");
+      closeAuth();
       router.push("/studio");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not authenticate.");
@@ -102,7 +127,7 @@ export function AuthModal() {
             ? supabaseReady
               ? "Sign in with your Supabase email and password to open Your studio."
               : "Pick up Your studio, downloads, submissions, and membership tier (local mock)."
-            : "Choose Free, Insider, or VIP to start. Free needs no card. Paid tiers create your profile with Stripe-ready checkout stubbed."}
+            : "Choose Free, Insider, or VIP to start. Free needs no card. Paid tiers create your profile, then open Stripe Checkout."}
         </p>
         {supabaseReady ? (
           <p className="mt-2 text-xs text-gold">Supabase Auth connected · profiles sync to your project.</p>
@@ -155,8 +180,8 @@ export function AuthModal() {
                 </div>
                 {signupTier !== "free" ? (
                   <p className="mt-2 rounded-xl border border-gold/30 bg-canvas px-3 py-2 text-xs leading-5 text-secondary">
-                    Stripe checkout is stubbed. Your {signupTier === "vip" ? "VIP" : "Insider"} profile still saves.
-                    Support:{" "}
+                    After your account is created, you’ll continue to Stripe Checkout for{" "}
+                    {signupTier === "vip" ? "VIP" : "Insider"}. Support:{" "}
                     <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
                       {STUDIO_EMAIL}
                     </a>
@@ -195,12 +220,14 @@ export function AuthModal() {
 
           <button type="submit" className={primaryButton} disabled={pending}>
             {pending
-              ? "Working…"
+              ? signupTier !== "free" && authMode === "signup"
+                ? "Creating account…"
+                : "Working…"
               : authMode === "signin"
                 ? "Sign in"
                 : signupTier === "free"
                   ? "Create free account"
-                  : `Create ${signupTier === "vip" ? "VIP" : "Insider"} account`}
+                  : `Create ${signupTier === "vip" ? "VIP" : "Insider"} & checkout`}
           </button>
         </form>
 
