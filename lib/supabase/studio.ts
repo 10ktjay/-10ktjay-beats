@@ -155,6 +155,31 @@ export async function insertActivity(
   return mapActivityRow(data);
 }
 
+export async function insertOrder(
+  client: SupabaseClient,
+  input: {
+    userId: string;
+    orderNumber: string;
+    items: Array<Record<string, unknown>> | string[];
+    totalAmount: number;
+    status?: string;
+  },
+) {
+  const { data, error } = await client
+    .from("orders")
+    .insert({
+      user_id: input.userId,
+      order_number: input.orderNumber,
+      items: input.items,
+      total_amount: input.totalAmount,
+      status: input.status ?? "paid",
+    })
+    .select("id,user_id,order_number,items,created_at,status,total_amount")
+    .single();
+  if (error) throw error;
+  return mapOrderRow(data);
+}
+
 export async function insertBooking(
   client: SupabaseClient,
   input: {

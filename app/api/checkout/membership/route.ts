@@ -1,0 +1,75 @@
+import { getMembershipPriceId, getSiteUrl, getStripe, isStripeConfigured } from "@/lib/stripe";
+import { createClientOrNull } from "@/utils/supabase/server";
+
+export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as { tier?: unknown } | null;
+  const tier = body?.tier === "vip" ? "vip" : body?.tier === "insider" ? "insider" : null;
+  if (!tier) {
+    return Response.json({ ok: false, error: "Pick Insider or VIP." }, { status: 400 });
+  }
+
+  const siteUrl = getSiteUrl(request);
+  const successUrl = `${siteUrl}/studio?tab=account&checkout=success&tier=${tier}`;
+  const cancelUrl = `${siteUrl}/members?checkout=cancel`;
+
+  const supabase = await createClientOrNull();
+  const {
+    data: { user },
+  } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+
+  if (!user) {
+    return Response.json({ ok: false, error: "Sign in before starting a membership checkout." }, { status: 401 });
+  }
+
+  if (!isStripeConfigured()) {
+    console.info("[stripe:stub] membership checkout", { tier, userId: user.id });
+    return Response.json({
+      ok: true,
+      stubbed: true,
+      url: successUrl,
+      message: "Stripe secret key missing — stubbed membership checkout.",
+    });
+  }
+
+  const priceId = getMembershipPriceId(tier);
+  if (!priceId) {
+    return Response.json(
+      {
+        ok: false,
+        error: `Missing ${tier === "vip" ? "STRIPE_VIP_PRICE_ID" : "STRIPE_INSIDER_PRICE_ID"} in .env.local.`,
+      },
+      { status: 400 },
+    );
+  }
+
+  const stripe = getStripe();
+  if (!stripe) {
+    return Response.json({ ok: false, error: "Stripe is not available." }, { status: 500 });
+  }
+
+  const session = await stripe.checkout.sessions.create({
+    mode: "subscription",
+    line_items: [{ price: priceId, quantity: 1 }],
+    success_url: successUrl,
+    cancel_url: cancelUrl,
+    customer_email: user.email ?? undefined,
+    client_reference_id: user.id,
+    metadata: {
+      kind: "membership",
+      userId: user.id,
+      tier,
+    },
+    subscription_data: {
+      metadata: {
+        userId: user.id,
+        tier,
+      },
+    },
+  });
+
+  if (!session.url) {
+    return Response.json({ ok: false, error: "Stripe did not return a checkout URL." }, { status: 502 });
+  }
+
+  return Response.json({ ok: true, stubbed: false, url: session.url, sessionId: session.id });
+}

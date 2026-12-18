@@ -5,17 +5,59 @@ import Link from "next/link";
 import { licenseById } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
+import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
 import { ghostButton, primaryButton } from "@/components/ui";
 
 export function CartDrawer() {
   const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering } = useStudio();
-  const [receiptFor, setReceiptFor] = useState<string | null>(null);
+  const { user } = useAuth();
+  const [pending, setPending] = useState(false);
+  const [note, setNote] = useState("");
   const beatTotal = items.reduce((sum, item) => sum + item.price, 0);
   const upsell = mastering && items.length > 0 ? 5 : 0;
   const total = beatTotal + upsell;
-  const signature = `${items.map((item) => `${item.beatId}:${item.license}`).join("|")}:${mastering}`;
-  const receipt = receiptFor === signature;
+
+  async function onCheckout() {
+    if (items.length === 0 || pending) return;
+    setPending(true);
+    setNote("");
+    try {
+      const response = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          items: items.map((item) => ({
+            beatId: item.beatId,
+            title: item.title,
+            license: item.license,
+            price: item.price,
+          })),
+          mastering,
+          email: user?.email,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        url?: string;
+        stubbed?: boolean;
+        error?: string;
+        message?: string;
+      } | null;
+      if (!response.ok || !data?.ok || !data.url) {
+        setNote(data?.error ?? "Checkout failed. Try again.");
+        return;
+      }
+      if (data.stubbed) {
+        setNote(data.message ?? "Stripe stubbed — redirecting to Your studio orders.");
+      }
+      window.location.href = data.url;
+    } catch {
+      setNote("Could not reach checkout. Try again in a moment.");
+    } finally {
+      setPending(false);
+    }
+  }
 
   return (
     <div className={cx("fixed inset-0 z-50", cartOpen ? "" : "pointer-events-none")} aria-hidden={!cartOpen}>
@@ -119,19 +161,16 @@ export function CartDrawer() {
             <span>Total</span>
             <span className="text-gold">{money(total)}</span>
           </div>
-          {receipt ? (
-            <p className="border border-line bg-background px-3 py-2 text-sm leading-6 text-secondary">
-              No card was charged. This local build keeps the cart in the browser until Stripe keys from .env.example
-              are connected.
-            </p>
+          {note ? (
+            <p className="border border-line bg-background px-3 py-2 text-sm leading-6 text-secondary">{note}</p>
           ) : null}
           <button
             type="button"
             className={cx(primaryButton, "w-full")}
-            disabled={items.length === 0}
-            onClick={() => setReceiptFor(signature)}
+            disabled={items.length === 0 || pending}
+            onClick={() => void onCheckout()}
           >
-            Checkout · {money(total)}
+            {pending ? "Starting checkout…" : `Checkout · ${money(total)}`}
           </button>
         </div>
       </aside>

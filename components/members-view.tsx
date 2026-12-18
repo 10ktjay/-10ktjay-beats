@@ -14,6 +14,30 @@ export function MembersView() {
   const router = useRouter();
   const { user, openAuth, setTier } = useAuth();
   const [note, setNote] = useState("");
+  const [pendingTier, setPendingTier] = useState<AccountTierId | null>(null);
+
+  async function startMembershipCheckout(tierId: "insider" | "vip") {
+    const response = await fetch("/api/checkout/membership", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tier: tierId }),
+    });
+    const data = (await response.json().catch(() => null)) as {
+      ok?: boolean;
+      url?: string;
+      stubbed?: boolean;
+      error?: string;
+      message?: string;
+    } | null;
+    if (!response.ok || !data?.ok || !data.url) {
+      throw new Error(data?.error ?? "Membership checkout failed.");
+    }
+    if (data.stubbed) {
+      await setTier(tierId);
+      setNote(data.message ?? "Stripe stubbed — membership saved locally.");
+    }
+    window.location.href = data.url;
+  }
 
   async function onSelect(tierId: AccountTierId) {
     if (!user) {
@@ -24,18 +48,22 @@ export function MembersView() {
       setNote(`${tierId === "vip" ? "VIP" : tierId === "insider" ? "Insider" : "Free"} is already your current plan.`);
       return;
     }
+
+    setPendingTier(tierId);
+    setNote("");
     try {
-      const { stubCheckout } = await setTier(tierId);
-      if (stubCheckout) {
-        setNote(
-          `${tierId === "vip" ? "VIP" : "Insider"} switch saved on your profile. Stripe checkout is stubbed — add price IDs from .env.example before charging. Discord role updates when payment connects. Support: ${STUDIO_EMAIL}.`,
-        );
-      } else {
-        setNote("Switched to Free. Paid Discord roles drop when the billed period ends (stubbed).");
+      if (tierId === "insider" || tierId === "vip") {
+        await startMembershipCheckout(tierId);
+        return;
       }
+
+      await setTier("free");
+      setNote("Switched to Free. Paid Discord roles drop when the billed period ends.");
       router.push("/account");
     } catch (err) {
       setNote(err instanceof Error ? err.message : "Could not update membership.");
+    } finally {
+      setPendingTier(null);
     }
   }
 
@@ -52,6 +80,7 @@ export function MembersView() {
         {MEMBER_TIERS.map((tier) => {
           const label = tierActionLabel(user?.tier, tier.id);
           const isCurrent = user?.tier === tier.id;
+          const busy = pendingTier === tier.id;
           return (
             <article
               key={tier.id}
@@ -87,11 +116,11 @@ export function MembersView() {
               <div className="px-5 pb-5">
                 <button
                   type="button"
-                  disabled={isCurrent}
+                  disabled={isCurrent || pendingTier !== null}
                   className={cx(tier.best || !isCurrent ? primaryButton : ghostButton, "w-full disabled:opacity-60")}
-                  onClick={() => onSelect(tier.id)}
+                  onClick={() => void onSelect(tier.id)}
                 >
-                  {label}
+                  {busy ? "Starting Stripe…" : label}
                 </button>
                 <p className="mt-2 text-center text-[11px] text-muted">Discord role: {tier.discordRole}</p>
               </div>
@@ -101,6 +130,13 @@ export function MembersView() {
       </div>
 
       {note ? <p className="mt-4 border border-line bg-panel px-4 py-3 text-sm leading-6 text-secondary">{note}</p> : null}
+      <p className="mt-3 text-xs text-muted">
+        Paid plans open Stripe Checkout. Support:{" "}
+        <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
+          {STUDIO_EMAIL}
+        </a>
+        .
+      </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
         <Link href="/members/vault" className={ghostButton}>

@@ -94,12 +94,32 @@ function AccountForm({ welcome }: { welcome: boolean }) {
       return;
     }
     try {
-      const { stubCheckout } = await setTier(tier);
-      setTierNote(
-        stubCheckout
-          ? `${tier === "vip" ? "VIP" : "Insider"} selected. Stripe checkout stubbed — profile updated and logged to History.`
-          : "Switched to Free. Change logged to Your studio History.",
-      );
+      if (tier === "insider" || tier === "vip") {
+        const response = await fetch("/api/checkout/membership", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tier }),
+        });
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          url?: string;
+          stubbed?: boolean;
+          error?: string;
+          message?: string;
+        } | null;
+        if (!response.ok || !data?.ok || !data.url) {
+          throw new Error(data?.error ?? "Membership checkout failed.");
+        }
+        if (data.stubbed) {
+          await setTier(tier);
+          setTierNote(data.message ?? "Stripe stubbed — membership saved.");
+        }
+        window.location.href = data.url;
+        return;
+      }
+
+      await setTier("free");
+      setTierNote("Switched to Free. Change logged to Your studio History.");
     } catch (err) {
       setTierNote(err instanceof Error ? err.message : "Could not update tier.");
     }
