@@ -10,14 +10,14 @@ const LEGAL = [
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-white/[0.08]">
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+    <footer className="border-t border-line bg-panel">
+      <div className="mx-auto flex max-w-7xl flex-col gap-5 px-4 py-8">
+        <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
           <div>
-            <p className="font-display text-xl font-semibold text-foreground">10KTJay Beats & Studio</p>
+            <p className="font-display text-lg font-semibold text-foreground">10KTJay Beats & Studio</p>
             <p className="mt-1 text-sm text-muted">Type beats, mixes, and live reactions.</p>
           </div>
-          <a href={`mailto:${STUDIO_EMAIL}`} className="text-sm text-accent transition hover:text-amber">
+          <a href={`mailto:${STUDIO_EMAIL}`} className="text-sm text-gold hover:underline">
             {STUDIO_EMAIL}
           </a>
         </div>
@@ -28,7 +28,7 @@ export function SiteFooter() {
                 href={social.href}
                 target="_blank"
                 rel="noreferrer"
-                className="inline-flex rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-1.5 text-sm text-foreground transition-all duration-200 hover:border-accent/70 active:scale-[0.98]"
+                className="inline-flex rounded-md border border-line bg-background px-3 py-1.5 text-sm text-secondary transition hover:text-foreground"
               >
                 {social.label}
               </a>
@@ -36,6 +36,11 @@ export function SiteFooter() {
           ))}
         </ul>
         <ul className="flex flex-wrap gap-x-4 gap-y-2 text-sm text-muted">
+          <li>
+            <a href="#contact" className="transition hover:text-foreground">
+              Contact Us
+            </a>
+          </li>
           {LEGAL.map((item) => (
             <li key={item.href}>
               <Link href={item.href} className="transition hover:text-foreground">

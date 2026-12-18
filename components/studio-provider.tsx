@@ -42,6 +42,8 @@ type StudioContextValue = {
   licenseBeat: Beat | null;
   openLicense: (beat: Beat) => void;
   closeLicense: () => void;
+  catalogQuery: string;
+  setCatalogQuery: (query: string) => void;
 };
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -64,6 +66,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [cartOpen, setCartOpen] = useState(false);
   const [mastering, setMastering] = useState(false);
   const [licenseBeat, setLicenseBeat] = useState<Beat | null>(null);
+  const [catalogQuery, setCatalogQuery] = useState("");
 
   if (route !== pathname) {
     setRoute(pathname);
@@ -234,6 +237,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       licenseBeat,
       openLicense,
       closeLicense,
+      catalogQuery,
+      setCatalogQuery,
     }),
     [
       track,
@@ -254,6 +259,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       licenseBeat,
       openLicense,
       closeLicense,
+      catalogQuery,
     ],
   );
 

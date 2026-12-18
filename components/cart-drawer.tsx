@@ -22,7 +22,7 @@ export function CartDrawer() {
       <button
         type="button"
         tabIndex={cartOpen ? 0 : -1}
-        className={cx("absolute inset-0 bg-black/60 transition duration-300", cartOpen ? "opacity-100" : "opacity-0")}
+        className={cx("absolute inset-0 bg-black/60 transition duration-200", cartOpen ? "opacity-100" : "opacity-0")}
         aria-label="Close cart"
         onClick={() => setCartOpen(false)}
       />
@@ -32,22 +32,22 @@ export function CartDrawer() {
         aria-labelledby="cart-title"
         inert={cartOpen ? undefined : true}
         className={cx(
-          "absolute top-0 right-0 flex h-full w-full max-w-md flex-col border-l border-white/[0.08] bg-background/95 shadow-2xl backdrop-blur-xl transition duration-300",
+          "absolute top-0 right-0 flex h-full w-full max-w-md flex-col border-l border-line bg-panel transition duration-200",
           cartOpen ? "translate-x-0" : "translate-x-full",
         )}
       >
-        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
-          <h2 id="cart-title" className="font-display text-xl font-semibold text-foreground">
+        <div className="flex h-14 items-center justify-between border-b border-line px-4">
+          <h2 id="cart-title" className="font-display text-lg font-semibold text-foreground">
             Cart
           </h2>
-          <button type="button" onClick={() => setCartOpen(false)} className="text-sm text-white/50 transition hover:text-foreground">
+          <button type="button" onClick={() => setCartOpen(false)} className="text-sm text-secondary hover:text-foreground">
             Close
           </button>
         </div>
 
-        <div className="flex-1 space-y-3 overflow-y-auto px-5 py-4">
+        <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
           {items.length === 0 ? (
-            <div className="rounded-2xl border border-dashed border-white/15 p-5 text-sm leading-6 text-muted">
+            <div className="border border-line bg-background p-4 text-sm leading-6 text-muted">
               <p>Your cart is empty.</p>
               <p className="mt-2">Pick a lease from the beat store, or book a session if the record needs a mix.</p>
             </div>
@@ -55,14 +55,14 @@ export function CartDrawer() {
             items.map((item) => {
               const license = licenseById(item.license);
               return (
-                <article key={item.beatId} className="flex gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
-                  <CoverArt title={item.title} gradient={item.gradient} className="h-14 w-14 shrink-0 rounded-lg" />
+                <article key={item.beatId} className="flex gap-3 border border-line bg-background p-3">
+                  <CoverArt title={item.title} gradient={item.gradient} className="h-12 w-12 shrink-0 rounded-md" />
                   <div className="min-w-0 flex-1">
                     <p className="truncate font-semibold text-foreground">{item.title}</p>
                     <p className="text-xs text-muted">
                       {license.name} · {license.detail}
                     </p>
-                    <p className="mt-1 text-sm text-accent">{money(item.price)}</p>
+                    <p className="mt-1 text-sm font-semibold text-gold">{money(item.price)}</p>
                   </div>
                   <button
                     type="button"
@@ -70,7 +70,7 @@ export function CartDrawer() {
                       if (items.length === 1) setMastering(false);
                       removeFromCart(item.beatId);
                     }}
-                    className="self-start text-xs text-white/40 transition-all hover:text-studio-hover active:scale-[0.98]"
+                    className="self-start text-xs text-muted transition hover:text-studio"
                   >
                     Remove
                   </button>
@@ -81,48 +81,48 @@ export function CartDrawer() {
 
           <label
             className={cx(
-              "flex items-start gap-3 rounded-2xl border p-3 text-sm transition duration-200",
-              items.length === 0 ? "border-white/5 opacity-50" : "border-white/[0.08] bg-white/[0.04]",
+              "flex items-start gap-3 border p-3 text-sm",
+              items.length === 0 ? "border-line opacity-50" : "border-line bg-background",
             )}
           >
             <input
               type="checkbox"
-              className="mt-1 h-4 w-4 accent-accent"
+              className="mt-1 h-4 w-4 accent-gold"
               checked={mastering && items.length > 0}
               disabled={items.length === 0}
               onChange={(event) => setMastering(event.target.checked)}
             />
             <span>
               <span className="font-semibold text-foreground">Instant AI Mastering</span>
-              <span className="text-accent"> · $5.00</span>
+              <span className="text-gold"> · $5.00</span>
               <span className="mt-1 block text-xs leading-5 text-muted">
-                Optional loudness pass on the leased files. It is a quick preview, not a replacement for a studio mix.
+                Optional loudness pass on the leased files. Not a replacement for a studio mix.
               </span>
             </span>
           </label>
 
           <Link href="/services" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
-            Need a real mix? Book Mixing & Mastering
+            Need a real mix? Book Mixing
           </Link>
         </div>
 
-        <div className="space-y-3 border-t border-white/[0.08] px-5 py-4">
-          <div className="flex items-center justify-between text-sm text-white/50">
+        <div className="space-y-3 border-t border-line px-4 py-4">
+          <div className="flex items-center justify-between text-sm text-secondary">
             <span>Leases</span>
             <span>{money(beatTotal)}</span>
           </div>
-          <div className="flex items-center justify-between text-sm text-white/50">
+          <div className="flex items-center justify-between text-sm text-secondary">
             <span>AI mastering</span>
             <span>{money(upsell)}</span>
           </div>
           <div className="flex items-center justify-between text-base font-semibold text-foreground">
             <span>Total</span>
-            <span>{money(total)}</span>
+            <span className="text-gold">{money(total)}</span>
           </div>
           {receipt ? (
-            <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-sm leading-6 text-[#F8E7B0]">
-              No card was charged. This local build keeps the cart in the browser session until Stripe keys from
-              .env.example are connected.
+            <p className="border border-line bg-background px-3 py-2 text-sm leading-6 text-secondary">
+              No card was charged. This local build keeps the cart in the browser until Stripe keys from .env.example
+              are connected.
             </p>
           ) : null}
           <button

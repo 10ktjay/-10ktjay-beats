@@ -42,7 +42,7 @@ export default function TermsPage() {
       <LegalBlock title="Contact">
         <p>
           Questions about these terms go to{" "}
-          <a className="text-accent" href={`mailto:${STUDIO_EMAIL}`}>
+          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
             {STUDIO_EMAIL}
           </a>
           .

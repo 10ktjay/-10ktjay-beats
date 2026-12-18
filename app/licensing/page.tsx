@@ -47,7 +47,7 @@ export default function LicensingPage() {
       <LegalBlock title="Questions">
         <p>
           License questions go to{" "}
-          <a className="text-accent" href={`mailto:${STUDIO_EMAIL}`}>
+          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
             {STUDIO_EMAIL}
           </a>
           .

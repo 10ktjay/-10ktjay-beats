@@ -1,19 +1,16 @@
 import type { ReactNode } from "react";
 
-export const surfacePanel =
-  "surface-panel rounded-2xl";
-
 export const inputClass =
-  "w-full rounded-xl border border-white/[0.08] bg-black/40 px-3 py-2.5 text-sm text-foreground outline-none transition-all duration-200 placeholder:text-white/40 focus:border-accent active:scale-[0.99]";
+  "w-full rounded-md border border-line bg-background px-3 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-gold";
 
 export const primaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-accent px-4 py-2.5 text-sm font-semibold text-ink transition-all duration-200 hover:bg-amber hover:shadow-[0_0_24px_rgba(212,175,55,0.28)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-md bg-gold px-4 py-2 text-sm font-semibold text-ink transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
 
 export const ghostButton =
-  "inline-flex items-center justify-center gap-2 rounded-full border border-accent/45 bg-white/[0.03] px-4 py-2.5 text-sm font-semibold text-foreground transition-all duration-200 hover:border-amber hover:bg-accent/10 hover:shadow-[0_0_20px_rgba(212,175,55,0.18)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex items-center justify-center gap-2 rounded-md border border-line bg-panel px-4 py-2 text-sm font-semibold text-foreground transition hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40";
 
 export const playButton =
-  "grid place-items-center rounded-full bg-studio text-white transition-all duration-200 hover:bg-studio-hover hover:shadow-[0_0_22px_rgba(239,68,68,0.45)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
+  "grid place-items-center rounded-full bg-studio text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Field({
   label,
@@ -28,7 +25,7 @@ export function Field({
 }) {
   return (
     <div>
-      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold tracking-wide text-white/50">
+      <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold tracking-wide text-secondary uppercase">
         {label}
       </label>
       {children}
@@ -49,8 +46,8 @@ export function Banner({
       role={tone === "error" ? "alert" : "status"}
       className={
         tone === "ok"
-          ? "rounded-xl border border-accent/40 bg-accent/10 px-3 py-2 text-sm text-[#F8E7B0]"
-          : "rounded-xl border border-studio/40 bg-studio/10 px-3 py-2 text-sm text-red-100"
+          ? "rounded-md border border-gold/40 bg-panel px-3 py-2 text-sm text-secondary"
+          : "rounded-md border border-studio/50 bg-panel px-3 py-2 text-sm text-secondary"
       }
     >
       {children}

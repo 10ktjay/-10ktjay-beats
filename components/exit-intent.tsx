@@ -78,13 +78,13 @@ export function ExitIntent() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="exit-title"
-        className="relative z-10 w-full max-w-md rounded-2xl border border-accent/40 bg-background/95 p-6 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_25px_50px_rgba(0,0,0,0.55)] backdrop-blur-xl"
+        className="relative z-10 w-full max-w-md rounded-lg border border-line bg-panel p-5"
       >
-        <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">Before you bounce</p>
-        <h2 id="exit-title" className="mt-2 font-display text-3xl font-semibold text-foreground">
+        <p className="text-xs font-semibold tracking-wide text-muted uppercase">Before you bounce</p>
+        <h2 id="exit-title" className="mt-2 font-display text-2xl font-semibold text-foreground">
           Free untagged beat or a discount code
         </h2>
-        <p className="mt-2 text-sm leading-6 text-white/50">
+        <p className="mt-2 text-sm leading-6 text-secondary">
           Leave your email and the studio will send one free untagged beat or a lease discount code.
         </p>
         <form onSubmit={onSubmit} className="mt-5 space-y-3">
@@ -106,7 +106,7 @@ export function ExitIntent() {
             <button type="submit" className={primaryButton} disabled={pending || Boolean(success)}>
               {pending ? "Sending…" : "Send my offer"}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="px-3 text-sm text-white/50 transition hover:text-foreground">
+            <button type="button" onClick={() => setOpen(false)} className="px-3 text-sm text-secondary transition hover:text-foreground">
               No thanks
             </button>
           </div>

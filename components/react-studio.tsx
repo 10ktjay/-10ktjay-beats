@@ -85,21 +85,21 @@ export function ReactStudio() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
-      <p className="text-xs font-semibold tracking-[0.22em] text-accent uppercase">Live reactions</p>
-      <h1 className="mt-3 font-display text-4xl font-semibold tracking-tight sm:text-5xl">Listen & React</h1>
-      <p className="mt-4 max-w-2xl text-sm leading-6 text-white/50 sm:text-base">
-        Consented artists show up as gold pins. Private submissions stay off the map and come back by email.
+    <div className="mx-auto max-w-7xl px-4 py-8">
+      <p className="text-xs font-semibold tracking-wide text-muted uppercase">Live reactions</p>
+      <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Listen & React</h1>
+      <p className="mt-2 max-w-2xl text-sm text-secondary">
+        Consented artists show as gold pins. Private submissions stay off the map and come back by email.
       </p>
 
-      <div className="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
-        <div className="h-[28rem] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
+      <div className="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="h-[28rem] overflow-hidden border border-line bg-panel">
           <LiveMap artists={ARTISTS} selectedId={selectedId} onSelect={setSelectedId} />
         </div>
         <ArtistCard artist={selected} />
       </div>
 
-      <div className="mt-4 flex gap-2 overflow-x-auto pb-1">
+      <div className="mt-3 flex gap-2 overflow-x-auto border-b border-line pb-3">
         {ARTISTS.map((artist) => (
           <button
             key={artist.id}
@@ -107,10 +107,10 @@ export function ReactStudio() {
             onClick={() => setSelectedId(artist.id)}
             aria-pressed={artist.id === selectedId}
             className={cx(
-              "shrink-0 rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-200 active:scale-[0.98]",
+              "shrink-0 rounded-md border px-3 py-1 text-xs font-semibold transition",
               artist.id === selectedId
-                ? "border-accent bg-accent/15 text-accent"
-                : "border-white/[0.08] text-white/50 hover:border-white/30 hover:text-foreground",
+                ? "border-gold bg-panel text-gold"
+                : "border-line text-secondary hover:text-foreground",
             )}
           >
             {artist.city}
@@ -118,12 +118,10 @@ export function ReactStudio() {
         ))}
       </div>
 
-      <form onSubmit={onSubmit} className="mt-12 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-6">
-        <h2 className="font-display text-2xl font-semibold">Send a song</h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          City and state, or city and country. Do not include a street address.
-        </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+      <form onSubmit={onSubmit} className="mt-6 border border-line bg-panel p-4 sm:p-5">
+        <h2 className="font-display text-xl font-semibold text-foreground">Send a song</h2>
+        <p className="mt-1 text-sm text-muted">City and state, or city and country. Do not include a street address.</p>
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Artist name" htmlFor="artist-name">
             <input id="artist-name" value={artistName} onChange={(event) => setArtistName(event.target.value)} className={inputClass} />
           </Field>
@@ -146,14 +144,7 @@ export function ReactStudio() {
         </div>
         <div className="mt-4">
           <Field label="Short bio" htmlFor="bio" hint={`${bio.length} / 240`}>
-            <textarea
-              id="bio"
-              value={bio}
-              maxLength={240}
-              rows={3}
-              onChange={(event) => setBio(event.target.value)}
-              className={inputClass}
-            />
+            <textarea id="bio" value={bio} maxLength={240} rows={3} onChange={(event) => setBio(event.target.value)} className={inputClass} />
           </Field>
         </div>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -191,13 +182,13 @@ export function ReactStudio() {
               type="file"
               accept=".wav,.mp3,.aif,.aiff,.flac,audio/*"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-white/50 file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+              className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
             />
           </Field>
         </div>
 
-        <fieldset className="mt-6 space-y-3">
-          <legend className="text-sm font-semibold">Consent</legend>
+        <fieldset className="mt-5 space-y-2">
+          <legend className="mb-2 text-xs font-semibold tracking-wide text-secondary uppercase">Consent</legend>
           <ConsentOption
             checked={consent === "public"}
             onChange={() => setConsent("public")}
@@ -243,29 +234,29 @@ export function ReactStudio() {
 function ArtistCard({ artist }: { artist: (typeof ARTISTS)[number] | null }) {
   if (!artist) {
     return (
-      <aside className="rounded-2xl border border-dashed border-white/15 bg-white/[0.04] p-5 text-sm text-muted backdrop-blur-xl">
+      <aside className="border border-dashed border-line bg-panel p-4 text-sm text-muted">
         Select a pin to read the artist card.
       </aside>
     );
   }
   return (
-    <aside className="rounded-2xl border border-white/[0.08] bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
+    <aside className="border border-line bg-panel p-4">
       <div className="flex items-start justify-between gap-3">
-        <h2 className="font-display text-2xl font-semibold text-foreground">{artist.name}</h2>
+        <h2 className="font-display text-xl font-semibold text-foreground">{artist.name}</h2>
         <StatusBadge status={artist.status} />
       </div>
-      <p className="mt-1 text-sm text-accent">
+      <p className="mt-1 text-sm text-gold">
         {artist.city}, {artist.region}
       </p>
-      <p className="mt-3 text-sm leading-6 text-white/50">{artist.bio}</p>
-      <p className="mt-4 text-xs font-semibold tracking-[0.16em] text-white/40 uppercase">Track</p>
+      <p className="mt-3 text-sm leading-6 text-secondary">{artist.bio}</p>
+      <p className="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Track</p>
       <p className="mt-1 text-sm font-semibold text-foreground">{artist.track}</p>
-      <p className="mt-4 text-xs font-semibold tracking-[0.16em] text-white/40 uppercase">Shoutout</p>
+      <p className="mt-4 text-xs font-semibold tracking-wide text-muted uppercase">Shoutout</p>
       <a
         href={socialHref(artist.platform, artist.handle)}
         target="_blank"
         rel="noreferrer"
-        className="mt-1 inline-flex text-sm font-semibold text-accent transition hover:text-amber"
+        className="mt-1 inline-flex text-sm font-semibold text-gold hover:underline"
       >
         {artist.platform} {artist.handle}
       </a>
@@ -275,18 +266,15 @@ function ArtistCard({ artist }: { artist: (typeof ARTISTS)[number] | null }) {
 
 function StatusBadge({ status }: { status: MapStatus }) {
   const live = status === "In Queue";
-  const tone =
-    status === "Premiered"
-      ? "border-accent/40 bg-accent text-ink"
-      : status === "Reacted"
-        ? "border-white/10 bg-white/10 text-white/70"
-        : status === "Scheduled"
-          ? "border-accent/30 bg-accent/15 text-accent"
-          : "border-studio/40 bg-studio/15 text-red-100";
   return (
-    <span className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-1 text-[11px] font-bold tracking-wide uppercase", tone)}>
+    <span
+      className={cx(
+        "inline-flex shrink-0 items-center gap-1.5 rounded-md border px-2 py-1 text-[11px] font-bold tracking-wide uppercase",
+        live ? "border-studio/50 text-studio" : "border-line text-secondary",
+      )}
+    >
       {live ? <span className="status-live-dot" aria-hidden="true" /> : null}
-      {live ? "In Queue" : status}
+      {status}
     </span>
   );
 }
@@ -305,13 +293,13 @@ function ConsentOption({
   return (
     <label
       className={cx(
-        "flex cursor-pointer items-start gap-3 rounded-xl border p-3 transition duration-200",
-        checked ? "border-accent bg-accent/10" : "border-white/[0.08] bg-black/30 hover:border-white/25",
+        "flex cursor-pointer items-start gap-3 rounded-md border p-3 transition",
+        checked ? "border-gold bg-background" : "border-line bg-background hover:border-secondary",
       )}
     >
-      <input type="radio" name="consent" checked={checked} onChange={onChange} className="mt-1 h-4 w-4 accent-accent" />
+      <input type="radio" name="consent" checked={checked} onChange={onChange} className="mt-1 h-4 w-4 accent-gold" />
       <span>
-        <span className="block text-sm font-semibold">{title}</span>
+        <span className="block text-sm font-semibold text-foreground">{title}</span>
         <span className="mt-1 block text-xs leading-5 text-muted">{detail}</span>
       </span>
     </label>

@@ -28,8 +28,8 @@ export const SOCIALS = [
 
 export const NAV = [
   { href: "/", label: "Beats" },
-  { href: "/services", label: "Mixing & Mastering" },
-  { href: "/react", label: "Listen & React" },
+  { href: "/services", label: "Mixing" },
+  { href: "/react", label: "React" },
   { href: "/members", label: "Members" },
 ] as const;
 
@@ -179,6 +179,7 @@ export const LICENSES: Array<{
   detail: string;
   price: number;
   blurb: string;
+  specs: Array<{ label: string; value: string }>;
 }> = [
   {
     id: "basic",
@@ -186,6 +187,13 @@ export const LICENSES: Array<{
     detail: "MP3",
     price: 29.99,
     blurb: "Untagged MP3 for one song, with a smaller release cap.",
+    specs: [
+      { label: "Streams", value: "50,000" },
+      { label: "Sales", value: "2,000" },
+      { label: "Videos", value: "1" },
+      { label: "Radio", value: "None" },
+      { label: "Files", value: "MP3" },
+    ],
   },
   {
     id: "premium",
@@ -193,6 +201,13 @@ export const LICENSES: Array<{
     detail: "WAV + Stems",
     price: 99.99,
     blurb: "WAV, tracked stems, and room for a wider release.",
+    specs: [
+      { label: "Streams", value: "500,000" },
+      { label: "Sales", value: "10,000" },
+      { label: "Videos", value: "2" },
+      { label: "Radio", value: "Yes" },
+      { label: "Files", value: "WAV + Stems" },
+    ],
   },
   {
     id: "exclusive",
@@ -200,6 +215,13 @@ export const LICENSES: Array<{
     detail: "Full buyout",
     price: 499,
     blurb: "The beat leaves the store. You get the exclusive instrumental license.",
+    specs: [
+      { label: "Streams", value: "Unlimited" },
+      { label: "Sales", value: "Unlimited" },
+      { label: "Videos", value: "Unlimited" },
+      { label: "Radio", value: "Unlimited" },
+      { label: "Files", value: "WAV + Stems + Exclusive" },
+    ],
   },
 ];
 

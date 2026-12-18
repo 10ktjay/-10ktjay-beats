@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { BEATS, BPM_RANGES, GENRES, KEYS, MOODS } from "@/lib/catalog";
-import { cx } from "@/lib/format";
+import { BEATS, BPM_RANGES, GENRES, KEYS, LICENSES, MOODS } from "@/lib/catalog";
+import { cx, money } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
 import { useStudio } from "@/components/studio-provider";
 import { playButton, primaryButton } from "@/components/ui";
@@ -11,11 +11,12 @@ function toggleValue(list: string[], value: string) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
+const BASIC_PRICE = LICENSES.find((item) => item.id === "basic")?.price ?? 29.99;
+
 export function BeatStore() {
-  const { track, playing, playTrack, openLicense } = useStudio();
+  const { track, playing, playTrack, openLicense, catalogQuery, setCatalogQuery } = useStudio();
   const styles = useMemo(() => [...new Set(BEATS.map((beat) => beat.style))], []);
   const [styleIndex, setStyleIndex] = useState(0);
-  const [query, setQuery] = useState("");
   const [genres, setGenres] = useState<string[]>([]);
   const [moods, setMoods] = useState<string[]>([]);
   const [keys, setKeys] = useState<string[]>([]);
@@ -30,7 +31,7 @@ export function BeatStore() {
   }, [styles.length]);
 
   const results = useMemo(() => {
-    const needle = query.trim().toLowerCase();
+    const needle = catalogQuery.trim().toLowerCase();
     return BEATS.filter((beat) => {
       const haystack = [beat.title, beat.style, beat.genre, beat.mood, beat.key, ...beat.tags]
         .join(" ")
@@ -47,136 +48,182 @@ export function BeatStore() {
       }
       return true;
     });
-  }, [query, genres, moods, keys, bpms]);
+  }, [catalogQuery, genres, moods, keys, bpms]);
 
-  const filtersActive = genres.length + moods.length + keys.length + bpms.length > 0 || query.trim().length > 0;
+  const filtersActive = genres.length + moods.length + keys.length + bpms.length > 0 || catalogQuery.trim().length > 0;
 
   return (
     <div>
-      <section className="relative overflow-hidden border-b border-white/[0.08]">
-        <div className="pointer-events-none absolute -top-24 left-[-4rem] h-72 w-72 rounded-full bg-accent/15 blur-3xl" />
-        <div className="pointer-events-none absolute top-10 right-[-3rem] h-56 w-56 rounded-full bg-studio/10 blur-3xl" />
-        <div className="relative mx-auto max-w-6xl px-4 py-12 sm:py-16">
-          <p className="text-xs font-semibold tracking-[0.22em] text-accent uppercase">10KTJay Beats & Studio</p>
-          <h1 className="mt-3 max-w-4xl font-display text-4xl leading-[0.95] font-semibold tracking-tight text-foreground sm:text-6xl">
-            Buy <span className="headline-swap text-accent">{styles[styleIndex]}</span> Type Beats
+      <section className="border-b border-line bg-panel">
+        <div className="mx-auto flex max-w-7xl flex-col justify-center px-4 py-6" style={{ minHeight: 140, maxHeight: 160 }}>
+          <h1 className="font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+            Buy <span className="headline-swap text-gold">{styles[styleIndex]}</span> Type Beats
           </h1>
-          <p className="mt-4 max-w-2xl text-sm leading-6 text-white/50 sm:text-base">
-            Untagged leases with a written license, a player that stays with you, and a studio next door when the
-            record needs a real mix.
+          <p className="mt-2 max-w-2xl text-sm text-secondary">
+            Untagged leases, instant previews, and a studio desk when the record needs a real mix.
           </p>
-          <label htmlFor="beat-search" className="mt-8 block text-xs font-semibold tracking-wide text-white/50">
-            Search the rack
+          <label htmlFor="mobile-beat-search" className="mt-3 block text-xs font-semibold text-muted md:hidden">
+            Search
           </label>
           <input
-            id="beat-search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search titles, tags, moods, or keys"
-            className="mt-2 w-full rounded-2xl border border-white/[0.08] bg-white/[0.04] px-4 py-3 text-sm outline-none backdrop-blur-xl transition-all duration-200 placeholder:text-white/40 focus:border-accent"
+            id="mobile-beat-search"
+            value={catalogQuery}
+            onChange={(event) => setCatalogQuery(event.target.value)}
+            placeholder="Search beats, tags, keys…"
+            className="mt-1 h-9 w-full rounded-md border border-line bg-[#161616] px-3 text-sm outline-none placeholder:text-muted focus:border-gold md:hidden"
           />
-          <div className="mt-5 space-y-3">
-            <FilterRow label="Genre" options={GENRES} selected={genres} onToggle={(value) => setGenres((list) => toggleValue(list, value))} />
-            <FilterRow label="Mood" options={MOODS} selected={moods} onToggle={(value) => setMoods((list) => toggleValue(list, value))} />
-            <FilterRow
-              label="BPM range"
-              options={BPM_RANGES.map((range) => range.label)}
-              selected={BPM_RANGES.filter((range) => bpms.includes(range.id)).map((range) => range.label)}
-              onToggle={(label) => {
-                const range = BPM_RANGES.find((item) => item.label === label);
-                if (!range) return;
-                setBpms((list) => toggleValue(list, range.id));
-              }}
-            />
-            <FilterRow label="Key" options={KEYS} selected={keys} onToggle={(value) => setKeys((list) => toggleValue(list, value))} />
-          </div>
         </div>
       </section>
 
-      <section className="mx-auto max-w-6xl px-4 py-8">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-          <h2 className="font-display text-2xl font-semibold">
-            {results.length} {results.length === 1 ? "beat" : "beats"}
-          </h2>
+      <div className="border-b border-line bg-background">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-2 px-4 py-3">
+          <FilterSelect
+            label="Genre"
+            options={GENRES}
+            selected={genres}
+            onToggle={(value) => setGenres((list) => toggleValue(list, value))}
+          />
+          <FilterSelect
+            label="Mood"
+            options={MOODS}
+            selected={moods}
+            onToggle={(value) => setMoods((list) => toggleValue(list, value))}
+          />
+          <FilterSelect
+            label="BPM"
+            options={BPM_RANGES.map((range) => range.label)}
+            selected={BPM_RANGES.filter((range) => bpms.includes(range.id)).map((range) => range.label)}
+            onToggle={(label) => {
+              const range = BPM_RANGES.find((item) => item.label === label);
+              if (!range) return;
+              setBpms((list) => toggleValue(list, range.id));
+            }}
+          />
+          <FilterSelect
+            label="Key"
+            options={KEYS}
+            selected={keys}
+            onToggle={(value) => setKeys((list) => toggleValue(list, value))}
+          />
           {filtersActive ? (
             <button
               type="button"
-              className="text-sm text-muted transition hover:text-foreground"
+              className="ml-auto text-xs font-semibold text-secondary transition hover:text-foreground"
               onClick={() => {
-                setQuery("");
+                setCatalogQuery("");
                 setGenres([]);
                 setMoods([]);
                 setKeys([]);
                 setBpms([]);
               }}
             >
-              Clear filters
+              Clear
             </button>
           ) : (
-            <p className="text-sm text-muted">Multi-select any chip. Matches stay inside every group you pick.</p>
+            <p className="ml-auto hidden text-xs text-muted sm:block">{results.length} beats</p>
           )}
         </div>
+      </div>
 
+      <section className="mx-auto max-w-7xl px-4 py-4">
         {results.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-white/15 px-4 py-10 text-center text-sm text-muted">
-            No beats match that search. Clear a chip or try another word.
+          <p className="border border-line bg-panel px-4 py-8 text-center text-sm text-muted">
+            No beats match that search. Clear a filter or try another word.
           </p>
         ) : (
-          <ul className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.04] backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.08)]">
-            {results.map((beat) => {
-              const active = track?.id === beat.id;
-              const loved = favorites.includes(beat.id);
-              return (
-                <li
-                  key={beat.id}
-                  className={cx(
-                    "grid grid-cols-[auto_auto_minmax(0,1fr)_auto_auto] items-center gap-3 border-b border-white/[0.08] px-3 py-3 transition-all duration-200 last:border-b-0 hover:bg-white/[0.03] sm:px-4",
-                    active && "bg-white/[0.05]",
-                  )}
-                >
-                  <CoverArt title={beat.title} gradient={beat.gradient} className="h-12 w-12 rounded-lg sm:h-14 sm:w-14" />
-                  <button
-                    type="button"
-                    onClick={() => playTrack(beat)}
-                    aria-label={active && playing ? `Pause ${beat.title}` : `Play ${beat.title}`}
-                    className={cx(playButton, "h-9 w-9")}
-                  >
-                    {active && playing ? <PauseMark /> : <PlayMark />}
-                  </button>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-foreground">{beat.title}</p>
-                    <p className="mt-0.5 truncate text-xs text-muted">
-                      {beat.bpm} BPM · {beat.key} · {beat.tags.join(" · ")}
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    aria-label={loved ? `Unfavorite ${beat.title}` : `Favorite ${beat.title}`}
-                    aria-pressed={loved}
-                    onClick={() => setFavorites((list) => toggleValue(list, beat.id))}
-                    className={cx(
-                      "grid h-9 w-9 place-items-center rounded-full border transition-all duration-200 active:scale-[0.98]",
-                      loved
-                        ? "border-studio/50 bg-studio/15 text-studio"
-                        : "border-white/[0.08] bg-white/[0.03] text-white/40 hover:text-studio-hover",
-                    )}
-                  >
-                    <HeartMark filled={loved} />
-                  </button>
-                  <button type="button" className={cx(primaryButton, "px-3 py-2")} onClick={() => openLicense(beat)}>
-                    Buy
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+          <div className="overflow-x-auto border border-line bg-panel">
+            <table className="min-w-full border-collapse text-left text-sm">
+              <thead className="border-b border-line-soft text-xs tracking-wide text-muted uppercase">
+                <tr>
+                  <th className="px-3 py-2 font-semibold w-[72px]">Play</th>
+                  <th className="px-3 py-2 font-semibold">Title</th>
+                  <th className="hidden px-3 py-2 font-semibold sm:table-cell">Time</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">BPM</th>
+                  <th className="hidden px-3 py-2 font-semibold md:table-cell">Key</th>
+                  <th className="hidden px-3 py-2 font-semibold lg:table-cell">Tags</th>
+                  <th className="px-3 py-2 font-semibold text-right">Price</th>
+                </tr>
+              </thead>
+              <tbody>
+                {results.map((beat) => {
+                  const active = track?.id === beat.id;
+                  const loved = favorites.includes(beat.id);
+                  return (
+                    <tr
+                      key={beat.id}
+                      className={cx(
+                        "border-b border-line-soft transition last:border-b-0 hover:bg-row-hover",
+                        active && "bg-row-hover",
+                      )}
+                    >
+                      <td className="px-3 py-2">
+                        <div className="flex items-center gap-2">
+                          <CoverArt title={beat.title} gradient={beat.gradient} className="h-11 w-11 rounded-md" />
+                          <button
+                            type="button"
+                            onClick={() => playTrack(beat)}
+                            aria-label={active && playing ? `Pause ${beat.title}` : `Play ${beat.title}`}
+                            className={cx(playButton, "h-8 w-8 shrink-0")}
+                          >
+                            {active && playing ? <PauseMark /> : <PlayMark />}
+                          </button>
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-semibold text-foreground">{beat.title}</p>
+                            <p className="truncate text-xs text-muted sm:hidden">
+                              {beat.bpm} BPM · {beat.key}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            aria-label={loved ? `Unfavorite ${beat.title}` : `Favorite ${beat.title}`}
+                            aria-pressed={loved}
+                            onClick={() => setFavorites((list) => toggleValue(list, beat.id))}
+                            className={cx(
+                              "shrink-0 transition",
+                              loved ? "text-studio" : "text-muted hover:text-studio",
+                            )}
+                          >
+                            <HeartMark filled={loved} />
+                          </button>
+                        </div>
+                      </td>
+                      <td className="hidden px-3 py-2 tabular-nums text-secondary sm:table-cell">0:12</td>
+                      <td className="hidden px-3 py-2 tabular-nums text-secondary md:table-cell">{beat.bpm}</td>
+                      <td className="hidden px-3 py-2 text-secondary md:table-cell">{beat.key}</td>
+                      <td className="hidden px-3 py-2 lg:table-cell">
+                        <div className="flex gap-1">
+                          {beat.tags.slice(0, 2).map((tag) => (
+                            <span key={tag} className="rounded-md border border-line px-1.5 py-0.5 text-[11px] text-muted">
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </td>
+                      <td className="px-3 py-2">
+                        <div className="flex items-center justify-end gap-2">
+                          <span className="text-sm font-semibold text-gold">{money(BASIC_PRICE)}</span>
+                          <button type="button" className={cx(primaryButton, "h-8 px-3")} onClick={() => openLicense(beat)}>
+                            Buy
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
     </div>
   );
 }
 
-function FilterRow({
+function FilterSelect({
   label,
   options,
   selected,
@@ -188,9 +235,12 @@ function FilterRow({
   onToggle: (value: string) => void;
 }) {
   return (
-    <fieldset>
-      <legend className="mb-2 text-[11px] font-semibold tracking-[0.16em] text-white/40 uppercase">{label}</legend>
-      <div className="flex flex-wrap gap-2">
+    <details className="relative">
+      <summary className="flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-line bg-panel px-3 py-1.5 text-xs font-semibold text-secondary hover:bg-panel-hover [&::-webkit-details-marker]:hidden">
+        {label}
+        {selected.length > 0 ? <span className="text-gold">({selected.length})</span> : null}
+      </summary>
+      <div className="absolute z-20 mt-1 min-w-[10rem] border border-line bg-panel p-2">
         {options.map((option) => {
           const pressed = selected.includes(option);
           return (
@@ -200,10 +250,8 @@ function FilterRow({
               aria-pressed={pressed}
               onClick={() => onToggle(option)}
               className={cx(
-                "rounded-full border px-3 py-1 text-xs font-semibold transition-all duration-200 active:scale-[0.98]",
-                pressed
-                  ? "border-accent bg-accent/15 text-accent shadow-[0_0_16px_rgba(212,175,55,0.2)]"
-                  : "border-white/[0.08] bg-black/30 text-white/50 hover:border-white/25 hover:text-foreground",
+                "block w-full rounded-md px-2 py-1.5 text-left text-xs transition",
+                pressed ? "bg-gold text-ink" : "text-secondary hover:bg-panel-hover hover:text-foreground",
               )}
             >
               {option}
@@ -211,13 +259,13 @@ function FilterRow({
           );
         })}
       </div>
-    </fieldset>
+    </details>
   );
 }
 
 function PlayMark() {
   return (
-    <svg viewBox="0 0 24 24" className="ml-0.5 h-4 w-4" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="ml-0.5 h-3.5 w-3.5" aria-hidden="true">
       <path fill="currentColor" d="M8 5.5v13l11-6.5-11-6.5z" />
     </svg>
   );
@@ -225,7 +273,7 @@ function PlayMark() {
 
 function PauseMark() {
   return (
-    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" aria-hidden="true">
       <path fill="currentColor" d="M7 5h3.2v14H7zm6.8 0H17v14h-3.2z" />
     </svg>
   );
