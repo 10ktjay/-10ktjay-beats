@@ -34,7 +34,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <div className="flex min-h-full flex-col pb-44 md:pb-28">
             <a
               href="#content"
-              className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-accent focus:px-3 focus:py-2 focus:text-black"
+              className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-full focus:bg-accent focus:px-3 focus:py-2 focus:text-ink"
             >
               Skip to content
             </a>

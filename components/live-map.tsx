@@ -46,7 +46,7 @@ export default function LiveMap({
       zoom={4}
       scrollWheelZoom
       className="h-full w-full"
-      style={{ background: "#0B0B0F", height: "100%", width: "100%" }}
+      style={{ background: "#09090B", height: "100%", width: "100%" }}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'

@@ -32,15 +32,15 @@ export function CartDrawer() {
         aria-labelledby="cart-title"
         inert={cartOpen ? undefined : true}
         className={cx(
-          "absolute top-0 right-0 flex h-full w-full max-w-md flex-col border-l border-white/10 bg-surface shadow-2xl transition duration-300",
+          "absolute top-0 right-0 flex h-full w-full max-w-md flex-col border-l border-white/[0.08] bg-background/95 shadow-2xl backdrop-blur-xl transition duration-300",
           cartOpen ? "translate-x-0" : "translate-x-full",
         )}
       >
-        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
-          <h2 id="cart-title" className="font-display text-xl font-semibold">
+        <div className="flex items-center justify-between border-b border-white/[0.08] px-5 py-4">
+          <h2 id="cart-title" className="font-display text-xl font-semibold text-foreground">
             Cart
           </h2>
-          <button type="button" onClick={() => setCartOpen(false)} className="text-sm text-zinc-300 transition hover:text-white">
+          <button type="button" onClick={() => setCartOpen(false)} className="text-sm text-white/50 transition hover:text-foreground">
             Close
           </button>
         </div>
@@ -55,10 +55,10 @@ export function CartDrawer() {
             items.map((item) => {
               const license = licenseById(item.license);
               return (
-                <article key={item.beatId} className="flex gap-3 rounded-2xl border border-white/10 bg-black/30 p-3">
+                <article key={item.beatId} className="flex gap-3 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
                   <CoverArt title={item.title} gradient={item.gradient} className="h-14 w-14 shrink-0 rounded-lg" />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-semibold">{item.title}</p>
+                    <p className="truncate font-semibold text-foreground">{item.title}</p>
                     <p className="text-xs text-muted">
                       {license.name} · {license.detail}
                     </p>
@@ -67,10 +67,10 @@ export function CartDrawer() {
                   <button
                     type="button"
                     onClick={() => {
-                    if (items.length === 1) setMastering(false);
-                    removeFromCart(item.beatId);
-                  }}
-                    className="self-start text-xs text-zinc-400 transition hover:text-white"
+                      if (items.length === 1) setMastering(false);
+                      removeFromCart(item.beatId);
+                    }}
+                    className="self-start text-xs text-white/40 transition-all hover:text-studio-hover active:scale-[0.98]"
                   >
                     Remove
                   </button>
@@ -82,7 +82,7 @@ export function CartDrawer() {
           <label
             className={cx(
               "flex items-start gap-3 rounded-2xl border p-3 text-sm transition duration-200",
-              items.length === 0 ? "border-white/5 opacity-50" : "border-white/10 bg-black/30",
+              items.length === 0 ? "border-white/5 opacity-50" : "border-white/[0.08] bg-white/[0.04]",
             )}
           >
             <input
@@ -93,7 +93,7 @@ export function CartDrawer() {
               onChange={(event) => setMastering(event.target.checked)}
             />
             <span>
-              <span className="font-semibold text-white">Instant AI Mastering</span>
+              <span className="font-semibold text-foreground">Instant AI Mastering</span>
               <span className="text-accent"> · $5.00</span>
               <span className="mt-1 block text-xs leading-5 text-muted">
                 Optional loudness pass on the leased files. It is a quick preview, not a replacement for a studio mix.
@@ -106,21 +106,21 @@ export function CartDrawer() {
           </Link>
         </div>
 
-        <div className="space-y-3 border-t border-white/10 px-5 py-4">
-          <div className="flex items-center justify-between text-sm text-zinc-300">
+        <div className="space-y-3 border-t border-white/[0.08] px-5 py-4">
+          <div className="flex items-center justify-between text-sm text-white/50">
             <span>Leases</span>
             <span>{money(beatTotal)}</span>
           </div>
-          <div className="flex items-center justify-between text-sm text-zinc-300">
+          <div className="flex items-center justify-between text-sm text-white/50">
             <span>AI mastering</span>
             <span>{money(upsell)}</span>
           </div>
-          <div className="flex items-center justify-between text-base font-semibold">
+          <div className="flex items-center justify-between text-base font-semibold text-foreground">
             <span>Total</span>
             <span>{money(total)}</span>
           </div>
           {receipt ? (
-            <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-sm leading-6 text-amber-100">
+            <p className="rounded-xl border border-accent/30 bg-accent/10 px-3 py-2 text-sm leading-6 text-[#F8E7B0]">
               No card was charged. This local build keeps the cart in the browser session until Stripe keys from
               .env.example are connected.
             </p>

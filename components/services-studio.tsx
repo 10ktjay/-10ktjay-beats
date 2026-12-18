@@ -82,7 +82,7 @@ export function ServicesStudio() {
       <h1 className="mt-3 max-w-3xl font-display text-4xl font-semibold tracking-tight sm:text-5xl">
         Mixing & Mastering
       </h1>
-      <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-300 sm:text-base">
+      <p className="mt-4 max-w-2xl text-sm leading-6 text-white/50 sm:text-base">
         Flat rates, a rush option, and a 50% deposit or pay-in-full. Hear the difference before you book.
       </p>
 
@@ -90,10 +90,11 @@ export function ServicesStudio() {
         <ABPlayer />
       </div>
 
-      <h2 className="mt-12 font-display text-2xl font-semibold">Packages</h2>
+      <h2 className="mt-12 font-display text-2xl font-semibold text-foreground">Packages</h2>
       <div className="mt-4 grid gap-4 lg:grid-cols-3">
         {PACKAGES.map((item) => {
           const active = item.id === selected.id;
+          const popular = item.id === "vocal";
           return (
             <button
               key={item.id}
@@ -101,17 +102,26 @@ export function ServicesStudio() {
               onClick={() => setPackageId(item.id)}
               aria-pressed={active}
               className={cx(
-                "rounded-2xl border p-5 text-left transition duration-200",
-                active ? "border-accent bg-accent/10" : "border-white/10 bg-surface hover:border-white/25",
+                "relative rounded-2xl border p-5 text-left transition-all duration-200 active:scale-[0.98]",
+                popular
+                  ? "border-accent bg-accent/10 shadow-[0_0_36px_rgba(212,175,55,0.14)]"
+                  : active
+                    ? "border-accent/70 bg-accent/10"
+                    : "border-white/[0.08] bg-white/[0.04] backdrop-blur-xl hover:border-white/25",
               )}
             >
-              <p className="text-sm font-semibold">{item.name}</p>
-              <p className="mt-2 font-display text-3xl">{money(item.price)}</p>
+              {popular ? (
+                <span className="absolute top-4 right-4 rounded-full bg-accent px-2 py-1 text-[11px] font-bold tracking-wide text-ink uppercase">
+                  Most Popular
+                </span>
+              ) : null}
+              <p className="text-sm font-semibold text-foreground">{item.name}</p>
+              <p className="mt-2 font-display text-3xl text-foreground">{money(item.price)}</p>
               <p className="mt-1 text-xs font-semibold tracking-wide text-accent uppercase">
                 {item.days} days · rush +{money(item.rush)}
               </p>
-              <p className="mt-3 text-sm leading-6 text-zinc-300">{item.summary}</p>
-              <ul className="mt-3 space-y-1 text-sm text-zinc-400">
+              <p className="mt-3 text-sm leading-6 text-white/50">{item.summary}</p>
+              <ul className="mt-3 space-y-1 text-sm text-white/40">
                 {item.includes.map((point) => (
                   <li key={point}>{point}</li>
                 ))}
@@ -121,7 +131,7 @@ export function ServicesStudio() {
         })}
       </div>
 
-      <form onSubmit={onSubmit} className="mt-12 rounded-2xl border border-white/10 bg-surface p-5 sm:p-6">
+      <form onSubmit={onSubmit} className="mt-12 rounded-2xl border border-white/[0.08] bg-white/[0.04] p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl sm:p-6">
         <h2 className="font-display text-2xl font-semibold">Book a session</h2>
         <p className="mt-2 text-sm leading-6 text-muted">
           Submissions post to /api/bookings. When Resend is connected, a notice goes to {STUDIO_EMAIL}.
@@ -167,7 +177,7 @@ export function ServicesStudio() {
             </span>
           </span>
         </label>
-        {dateWarning ? <p className="mt-3 text-sm text-amber-200">{dateWarning}</p> : null}
+        {dateWarning ? <p className="mt-3 text-sm text-amber">{dateWarning}</p> : null}
 
         <div className="mt-4">
           <Field label="Mix notes" htmlFor="mix-notes" hint="Optional. Tell us what should sit forward and what should stay back.">
@@ -182,7 +192,7 @@ export function ServicesStudio() {
               type="file"
               accept=".wav,.mp3,.aif,.aiff,.flac,.zip,audio/*"
               onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-zinc-300 file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-2 file:text-sm file:font-semibold file:text-black"
+              className="block w-full text-sm text-white/50 file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
             />
             {file ? <p className="mt-2 text-xs text-muted">{file.name}</p> : null}
           </Field>
@@ -192,7 +202,7 @@ export function ServicesStudio() {
         </div>
 
         <fieldset className="mt-5">
-          <legend className="mb-2 text-xs font-semibold tracking-wide text-zinc-300">Payment</legend>
+          <legend className="mb-2 text-xs font-semibold tracking-wide text-white/50">Payment</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <PaymentCard
               active={payment === "deposit"}
@@ -232,7 +242,7 @@ export function ServicesStudio() {
           {error ? <Banner tone="error">{error}</Banner> : null}
           {success ? <Banner tone="ok">{success}</Banner> : null}
           <button type="submit" className={primaryButton} disabled={pending || Boolean(success)}>
-            {pending ? "Sending request…" : `Request booking · ${money(due)} due`}
+            {pending ? "Sending request…" : `Book Now · ${money(due)} due`}
           </button>
           <p className="text-xs leading-5 text-muted">
             No card is charged in this local build. Stripe keys in .env.example turn the deposit into a real checkout.
@@ -272,12 +282,12 @@ function PaymentCard({
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        "rounded-xl border p-4 text-left transition duration-200",
-        active ? "border-accent bg-accent/10" : "border-white/10 bg-black/30 hover:border-white/25",
+        "rounded-xl border p-4 text-left transition-all duration-200 active:scale-[0.98]",
+        active ? "border-accent bg-accent/10" : "border-white/[0.08] bg-black/30 hover:border-white/25",
       )}
     >
-      <span className="block text-sm font-semibold">{title}</span>
-      <span className="mt-1 block text-sm text-zinc-300">{detail}</span>
+      <span className="block text-sm font-semibold text-foreground">{title}</span>
+      <span className="mt-1 block text-sm text-white/50">{detail}</span>
     </button>
   );
 }

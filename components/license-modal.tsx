@@ -56,19 +56,23 @@ function LicenseDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="license-title"
-        className="relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-surface p-5 shadow-2xl sm:p-6"
+        className="relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/[0.08] bg-background/95 p-5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_25px_50px_rgba(0,0,0,0.55)] backdrop-blur-xl sm:p-6"
       >
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">Choose a license</p>
-            <h2 id="license-title" className="mt-1 font-display text-2xl font-semibold">
+            <h2 id="license-title" className="mt-1 font-display text-2xl font-semibold text-foreground">
               {beat.title}
             </h2>
             <p className="mt-1 text-sm text-muted">
               {beat.bpm} BPM · {beat.key} · {beat.style}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full px-3 py-1 text-sm text-zinc-300 transition hover:bg-white/10 hover:text-white">
+          <button
+            type="button"
+            onClick={onClose}
+            className="rounded-full px-3 py-1 text-sm text-white/50 transition-all hover:bg-white/10 hover:text-foreground active:scale-[0.98]"
+          >
             Close
           </button>
         </div>
@@ -76,6 +80,7 @@ function LicenseDialog({
         <div className="mt-5 grid gap-3 md:grid-cols-3">
           {LICENSES.map((license) => {
             const active = license.id === tier;
+            const exclusive = license.id === "exclusive";
             return (
               <button
                 key={license.id}
@@ -86,27 +91,36 @@ function LicenseDialog({
                 }}
                 aria-pressed={active}
                 className={cx(
-                  "rounded-2xl border p-4 text-left transition duration-200",
-                  active ? "border-accent bg-accent/10" : "border-white/10 bg-black/30 hover:border-white/25",
+                  "rounded-2xl border p-4 text-left transition-all duration-200 active:scale-[0.98]",
+                  exclusive
+                    ? "border-accent bg-accent/10 shadow-[0_0_28px_rgba(212,175,55,0.16)]"
+                    : active
+                      ? "border-accent/70 bg-accent/10"
+                      : "border-white/[0.08] bg-black/30 hover:border-white/25",
+                  active && exclusive && "ring-1 ring-accent/60",
                 )}
               >
                 <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">{license.name}</span>
-                  {license.id === "premium" ? (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wide text-black uppercase">
+                  <span className="text-sm font-semibold text-foreground">{license.name}</span>
+                  {exclusive ? (
+                    <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wide text-ink uppercase">
+                      Exclusive
+                    </span>
+                  ) : license.id === "premium" ? (
+                    <span className="rounded-full border border-accent/40 bg-accent/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-accent uppercase">
                       Popular
                     </span>
                   ) : null}
                 </span>
-                <span className="mt-2 block font-display text-2xl text-white">{money(license.price)}</span>
+                <span className="mt-2 block font-display text-2xl text-foreground">{money(license.price)}</span>
                 <span className="mt-1 block text-xs font-semibold tracking-wide text-accent uppercase">{license.detail}</span>
-                <span className="mt-2 block text-sm leading-5 text-zinc-300">{license.blurb}</span>
+                <span className="mt-2 block text-sm leading-5 text-white/50">{license.blurb}</span>
               </button>
             );
           })}
         </div>
 
-        <label className="mt-5 flex items-start gap-3 rounded-xl border border-white/10 bg-black/30 p-3 text-sm leading-6 text-zinc-200">
+        <label className="mt-5 flex items-start gap-3 rounded-xl border border-white/[0.08] bg-black/30 p-3 text-sm leading-6 text-white/70">
           <input
             type="checkbox"
             checked={agreed}

@@ -1,19 +1,36 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0b0f;
+  --background: #09090b;
   --foreground: #f4f4f5;
+  --accent: #d4af37;
+  --amber: #f59e0b;
+  --studio: #dc2626;
+  --studio-hover: #ef4444;
+  --ink: #09090b;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: #0b0b0f;
+  --color-background: #09090b;
   --color-foreground: #f4f4f5;
-  --color-surface: #13131a;
-  --color-accent: #f59e0b;
-  --color-muted: #a1a1aa;
+  --color-surface: rgb(255 255 255 / 0.04);
+  --color-accent: #d4af37;
+  --color-amber: #f59e0b;
+  --color-studio: #dc2626;
+  --color-studio-hover: #ef4444;
+  --color-ink: #09090b;
+  --color-muted: rgb(255 255 255 / 0.5);
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
+}
+
+@utility surface-panel {
+  border-width: 1px;
+  border-color: rgb(255 255 255 / 0.08);
+  background-color: rgb(255 255 255 / 0.04);
+  backdrop-filter: blur(24px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
 
 body {
@@ -22,8 +39,8 @@ body {
 }
 
 ::selection {
-  background: #f59e0b;
-  color: #0b0b0f;
+  background: #d4af37;
+  color: #09090b;
 }
 
 fieldset {
@@ -36,7 +53,7 @@ fieldset {
 input,
 textarea,
 select {
-  accent-color: #f59e0b;
+  accent-color: #d4af37;
 }
 
 input:-webkit-autofill {
@@ -72,18 +89,19 @@ input:-webkit-autofill {
 
 .pin-glow {
   inset: 0;
-  background: rgba(245, 158, 11, 0.45);
+  background: rgba(212, 175, 55, 0.4);
   animation: pin-pulse 2.2s ease-out infinite;
 }
 
 .pin-core {
   inset: 7px;
   background: #f59e0b;
-  box-shadow: 0 0 12px #f59e0b;
+  box-shadow: 0 0 12px #d4af37;
 }
 
 .amber-pin.is-active .pin-core {
   inset: 5px;
+  background: #d4af37;
   box-shadow: 0 0 18px #f59e0b;
 }
 
@@ -98,8 +116,30 @@ input:-webkit-autofill {
   }
 }
 
+.status-live-dot {
+  display: inline-block;
+  height: 0.5rem;
+  width: 0.5rem;
+  border-radius: 999px;
+  background: #dc2626;
+  box-shadow: 0 0 10px rgba(239, 68, 68, 0.7);
+  animation: studio-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes studio-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
 .leaflet-container {
-  background: #0b0b0f;
+  background: #09090b;
   font-family: inherit;
 }
 
@@ -109,24 +149,25 @@ input:-webkit-autofill {
 
 .leaflet-control-attribution {
   max-width: 70%;
-  background: rgba(11, 11, 15, 0.85) !important;
-  color: #a1a1aa !important;
+  background: rgba(9, 9, 11, 0.85) !important;
+  color: rgb(255 255 255 / 0.5) !important;
 }
 
 .leaflet-control-attribution a {
-  color: #f59e0b !important;
+  color: #d4af37 !important;
 }
 
 .leaflet-bar a,
 .leaflet-bar a:hover {
   border-bottom-color: rgba(255, 255, 255, 0.08);
-  background: #13131a;
+  background: rgba(255, 255, 255, 0.04);
   color: #f4f4f5;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .headline-swap,
-  .pin-glow {
+  .pin-glow,
+  .status-live-dot {
     animation: none;
   }
 }

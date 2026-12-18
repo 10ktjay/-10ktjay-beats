@@ -11,10 +11,10 @@ export function SiteHeader() {
   const { items, setCartOpen, cartOpen } = useStudio();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-background/85 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-background/80 backdrop-blur-xl shadow-[inset_0_-1px_0_rgba(255,255,255,0.04)]">
       <div className="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
         <Link href="/" className="flex min-w-0 items-center gap-2">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-black">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-accent text-ink shadow-[0_0_18px_rgba(212,175,55,0.25)]">
             <svg viewBox="0 0 24 24" className="h-5 w-5" aria-hidden="true">
               <path
                 d="M3 14c2-5 3-5 5 0s3 5 5 0 3-5 5 0"
@@ -43,13 +43,13 @@ export function SiteHeader() {
 
         <button
           type="button"
-          className="ml-auto inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-2 text-sm font-semibold transition duration-200 hover:border-accent/70"
+          className="ml-auto inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-sm font-semibold transition-all duration-200 hover:border-accent/70 active:scale-[0.98]"
           aria-expanded={cartOpen}
           aria-controls="cart-title"
           onClick={() => setCartOpen(true)}
         >
           Cart
-          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-black">
+          <span className="grid h-5 min-w-5 place-items-center rounded-full bg-accent px-1 text-xs font-bold text-ink">
             {items.length}
           </span>
         </button>
@@ -70,8 +70,8 @@ function NavLink({ href, pathname, label }: { href: string; pathname: string; la
       href={href}
       aria-current={active ? "page" : undefined}
       className={cx(
-        "shrink-0 rounded-full px-3 py-1.5 text-sm transition duration-200",
-        active ? "bg-accent text-black" : "text-zinc-300 hover:bg-white/5 hover:text-white",
+        "shrink-0 rounded-full px-3 py-1.5 text-sm transition-all duration-200 active:scale-[0.98]",
+        active ? "bg-accent text-ink" : "text-white/50 hover:bg-white/[0.04] hover:text-foreground",
       )}
     >
       {label}

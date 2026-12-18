@@ -5,7 +5,7 @@ import { SECTIONS } from "@/lib/catalog";
 import { clock, cx } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
 import { useStudio } from "@/components/studio-provider";
-import { primaryButton } from "@/components/ui";
+import { playButton, primaryButton } from "@/components/ui";
 
 export function AudioDock() {
   const {
@@ -44,16 +44,16 @@ export function AudioDock() {
   }, [audioRef, track]);
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[#0d0d13]/95 backdrop-blur-md">
+    <div className="fixed inset-x-0 bottom-0 z-40 border-t border-white/[0.08] bg-background/90 backdrop-blur-xl shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]">
       <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3 md:flex-row md:items-center">
         <div className="flex min-w-0 items-center gap-3 md:w-64">
           {track ? (
             <CoverArt title={track.title} gradient={track.gradient} className="h-12 w-12 shrink-0 rounded-lg" />
           ) : (
-            <div className="h-12 w-12 shrink-0 rounded-lg border border-dashed border-white/15 bg-surface" />
+            <div className="h-12 w-12 shrink-0 rounded-lg border border-dashed border-white/15 bg-white/[0.04]" />
           )}
           <div className="min-w-0">
-            <p className="truncate text-sm font-semibold">{track ? track.title : "Nothing queued"}</p>
+            <p className="truncate text-sm font-semibold text-foreground">{track ? track.title : "Nothing queued"}</p>
             <p className="truncate text-xs text-muted">
               {track ? `${track.bpm} BPM · ${track.key} · ${track.genre}` : "Play a beat to start the deck"}
             </p>
@@ -64,7 +64,7 @@ export function AudioDock() {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              className="grid h-9 w-9 place-items-center rounded-full bg-white text-black transition duration-200 hover:bg-accent disabled:opacity-40"
+              className={cx(playButton, "h-9 w-9")}
               onClick={togglePlay}
               disabled={!track}
               aria-label={playing ? "Pause" : "Play"}
@@ -79,17 +79,17 @@ export function AudioDock() {
                 aria-pressed={loop?.id === section.id}
                 onClick={() => loopSection(section)}
                 className={cx(
-                  "rounded-full px-3 py-1 text-xs font-semibold transition duration-200 disabled:opacity-40",
+                  "rounded-full px-3 py-1 text-xs font-semibold transition-all duration-200 active:scale-[0.98] disabled:opacity-40",
                   loop?.id === section.id
-                    ? "bg-accent text-black"
-                    : "bg-white/5 text-zinc-300 hover:bg-white/10 hover:text-white",
+                    ? "border border-accent bg-accent text-ink"
+                    : "border border-white/[0.08] bg-white/[0.04] text-white/50 hover:border-white/25 hover:text-foreground",
                 )}
               >
                 {section.label}
               </button>
             ))}
             {loop ? (
-              <button type="button" onClick={clearLoop} className="text-xs text-muted transition hover:text-white">
+              <button type="button" onClick={clearLoop} className="text-xs text-muted transition hover:text-foreground">
                 Clear loop
               </button>
             ) : null}
@@ -109,7 +109,7 @@ export function AudioDock() {
                 seek(next);
                 setTimeState({ id: track?.id ?? "", time: next });
               }}
-              className="h-1 w-full cursor-pointer accent-accent disabled:opacity-40"
+              className="h-1 w-full cursor-pointer accent-studio disabled:opacity-40"
             />
             <span className="w-9 text-right text-[11px] tabular-nums text-muted">{clock(duration || 12)}</span>
           </div>
