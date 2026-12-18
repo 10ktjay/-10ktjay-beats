@@ -77,56 +77,71 @@ export function ServicesStudio() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12">
-      <p className="text-xs font-semibold tracking-[0.22em] text-accent uppercase">Studio services</p>
-      <h1 className="mt-3 max-w-3xl font-display text-4xl font-semibold tracking-tight sm:text-5xl">
-        Mixing & Mastering
-      </h1>
-      <p className="mt-4 max-w-2xl text-sm leading-6 text-zinc-300 sm:text-base">
-        Flat rates, a rush option, and a 50% deposit or pay-in-full. Hear the difference before you book.
+    <div className="mx-auto max-w-7xl px-4 py-8">
+      <p className="text-xs font-semibold tracking-wide text-muted uppercase">Studio</p>
+      <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Mixing & Mastering</h1>
+      <p className="mt-2 max-w-2xl text-sm text-secondary">
+        Flat rates, rush options, and a 50% deposit or pay-in-full. Hear the difference before you book. Sessions are
+        Pro Tools–ready — send 24-bit WAV stems when you can.
       </p>
 
-      <div className="mt-8">
+      <div className="mt-6 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+        <h2 className="font-display text-lg font-semibold text-foreground">Prep checklist</h2>
+        <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
+          <li>Export tracked-out stems or a stereo bounce as 24-bit WAV (48 kHz preferred) from Avid Pro Tools, FL Studio, Ableton Live, Logic Pro, Studio One, or Cubase.</li>
+          <li>Name files clearly (Lead Vox, Adlibs, Kick, 808, etc.) and zip them, or share a Google Drive / Dropbox / WeTransfer link.</li>
+          <li>Turnaround: Stereo Mastering 2 days (+$35 rush), Vocal Mix & Master 4 days (+$50 rush), Full Stem Mix & Master 7 days (+$75 rush).</li>
+          <li>Finished masters return as downloadable WAV from Your studio → Submissions once the booking is Delivered.</li>
+        </ul>
+      </div>
+
+      <div className="mt-6 grid gap-4 lg:grid-cols-2">
         <ABPlayer />
+        <div className="border border-line bg-panel">
+          <div className="border-b border-line px-4 py-3">
+            <h2 className="text-sm font-semibold text-foreground">Packages</h2>
+          </div>
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="border-b border-line-soft text-left text-xs text-muted uppercase">
+                <th className="px-4 py-2 font-semibold">Service</th>
+                <th className="px-4 py-2 font-semibold">Turnaround</th>
+                <th className="px-4 py-2 font-semibold text-right">Price</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PACKAGES.map((item) => {
+                const active = item.id === selected.id;
+                return (
+                  <tr
+                    key={item.id}
+                    className={cx("border-b border-line-soft last:border-b-0", active ? "bg-row-hover" : "hover:bg-row-hover")}
+                  >
+                    <td className="px-4 py-3">
+                      <button type="button" onClick={() => setPackageId(item.id)} className="text-left">
+                        <span className={cx("block font-semibold", active ? "text-gold" : "text-foreground")}>{item.name}</span>
+                        <span className="mt-0.5 block text-xs text-muted">{item.includes.join(" · ")}</span>
+                      </button>
+                    </td>
+                    <td className="px-4 py-3 text-secondary">
+                      {item.days} days
+                      <span className="block text-xs text-muted">rush +{money(item.rush)}</span>
+                    </td>
+                    <td className="px-4 py-3 text-right font-semibold text-gold">{money(item.price)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </div>
 
-      <h2 className="mt-12 font-display text-2xl font-semibold">Packages</h2>
-      <div className="mt-4 grid gap-4 lg:grid-cols-3">
-        {PACKAGES.map((item) => {
-          const active = item.id === selected.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setPackageId(item.id)}
-              aria-pressed={active}
-              className={cx(
-                "rounded-2xl border p-5 text-left transition duration-200",
-                active ? "border-accent bg-accent/10" : "border-white/10 bg-surface hover:border-white/25",
-              )}
-            >
-              <p className="text-sm font-semibold">{item.name}</p>
-              <p className="mt-2 font-display text-3xl">{money(item.price)}</p>
-              <p className="mt-1 text-xs font-semibold tracking-wide text-accent uppercase">
-                {item.days} days · rush +{money(item.rush)}
-              </p>
-              <p className="mt-3 text-sm leading-6 text-zinc-300">{item.summary}</p>
-              <ul className="mt-3 space-y-1 text-sm text-zinc-400">
-                {item.includes.map((point) => (
-                  <li key={point}>{point}</li>
-                ))}
-              </ul>
-            </button>
-          );
-        })}
-      </div>
-
-      <form onSubmit={onSubmit} className="mt-12 rounded-2xl border border-white/10 bg-surface p-5 sm:p-6">
-        <h2 className="font-display text-2xl font-semibold">Book a session</h2>
-        <p className="mt-2 text-sm leading-6 text-muted">
+      <form onSubmit={onSubmit} className="mt-6 border border-line bg-panel p-4 sm:p-5">
+        <h2 className="font-display text-xl font-semibold text-foreground">Book a session</h2>
+        <p className="mt-1 text-sm text-muted">
           Submissions post to /api/bookings. When Resend is connected, a notice goes to {STUDIO_EMAIL}.
         </p>
-        <div className="mt-6 grid gap-4 sm:grid-cols-2">
+        <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Client name" htmlFor="client-name">
             <input id="client-name" value={name} onChange={(event) => setName(event.target.value)} autoComplete="name" className={inputClass} />
           </Field>
@@ -139,7 +154,7 @@ export function ServicesStudio() {
           <Field label="Package" htmlFor="package-select">
             <select
               id="package-select"
-              value={selected.id}
+              value={packageId}
               onChange={(event) => setPackageId(event.target.value as MixPackage["id"])}
               className={inputClass}
             >
@@ -150,55 +165,72 @@ export function ServicesStudio() {
               ))}
             </select>
           </Field>
-          <Field label="Desired date" htmlFor="due-date" hint="The date you want the master back.">
-            <input id="due-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} />
+          <Field label="Desired date" htmlFor="desired-date" hint="The date you want the master back.">
+            <input id="desired-date" type="date" value={date} onChange={(event) => setDate(event.target.value)} className={inputClass} />
           </Field>
-          <Field label="Reference track URL" htmlFor="reference-url" hint="Optional. A song whose vocal tone or loudness you want in the ballpark.">
-            <input id="reference-url" value={reference} onChange={(event) => setReference(event.target.value)} placeholder="https://" className={inputClass} />
+          <Field label="Reference track URL" htmlFor="reference-url" hint="Optional.">
+            <input
+              id="reference-url"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="https://"
+              className={inputClass}
+            />
           </Field>
         </div>
 
-        <label className="mt-4 flex items-start gap-3 rounded-xl border border-white/10 bg-black/30 p-3 text-sm">
-          <input type="checkbox" checked={rush} onChange={(event) => setRush(event.target.checked)} className="mt-1 h-4 w-4 accent-accent" />
+        <label className="mt-4 flex items-start gap-3 text-sm text-secondary">
+          <input type="checkbox" checked={rush} onChange={(event) => setRush(event.target.checked)} className="mt-1 h-4 w-4 accent-gold" />
           <span>
-            <span className="font-semibold">Rush this project</span>
-            <span className="mt-1 block text-xs leading-5 text-muted">
-              Adds {money(selected.rush)} on top of {selected.name}. Standard turnaround is {selected.days} days.
-            </span>
+            Rush this project. Adds {money(selected.rush)} on top of {selected.name}. Standard turnaround is {selected.days}{" "}
+            days.
           </span>
         </label>
-        {dateWarning ? <p className="mt-3 text-sm text-amber-200">{dateWarning}</p> : null}
+        {dateWarning ? <p className="mt-3 text-sm text-gold">{dateWarning}</p> : null}
 
-        <div className="mt-4">
-          <Field label="Mix notes" htmlFor="mix-notes" hint="Optional. Tell us what should sit forward and what should stay back.">
-            <textarea id="mix-notes" value={notes} onChange={(event) => setNotes(event.target.value)} rows={4} className={inputClass} />
-          </Field>
-        </div>
-
-        <div className="mt-4 grid gap-4 lg:grid-cols-2">
-          <Field label="Stem upload" htmlFor="stem-file" hint="WAV, MP3, AIFF, FLAC, or ZIP up to 30 MB.">
-            <input
-              id="stem-file"
-              type="file"
-              accept=".wav,.mp3,.aif,.aiff,.flac,.zip,audio/*"
-              onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-zinc-300 file:mr-3 file:rounded-full file:border-0 file:bg-accent file:px-3 file:py-2 file:text-sm file:font-semibold file:text-black"
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <Field label="Mix notes" htmlFor="mix-notes">
+            <textarea
+              id="mix-notes"
+              value={notes}
+              onChange={(event) => setNotes(event.target.value)}
+              rows={4}
+              className={inputClass}
             />
-            {file ? <p className="mt-2 text-xs text-muted">{file.name}</p> : null}
           </Field>
-          <Field label="Or a Drive / Dropbox / WeTransfer link" htmlFor="stem-link">
-            <input id="stem-link" value={stemLink} onChange={(event) => setStemLink(event.target.value)} placeholder="https://drive.google.com/..." className={inputClass} />
-          </Field>
+          <div className="space-y-4">
+            <Field
+              label="Stem upload"
+              htmlFor="stem-upload"
+              hint="Prefer 24-bit WAV / ZIP from Pro Tools or your DAW. MP3, AIFF, and FLAC also accepted up to 30 MB."
+            >
+              <input
+                id="stem-upload"
+                type="file"
+                onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+              />
+            </Field>
+            <Field label="Or a Drive / Dropbox / WeTransfer link" htmlFor="stem-link">
+              <input
+                id="stem-link"
+                value={stemLink}
+                onChange={(event) => setStemLink(event.target.value)}
+                placeholder="https://drive.google.com/..."
+                className={inputClass}
+              />
+            </Field>
+          </div>
         </div>
 
         <fieldset className="mt-5">
-          <legend className="mb-2 text-xs font-semibold tracking-wide text-zinc-300">Payment</legend>
+          <legend className="mb-2 text-xs font-semibold tracking-wide text-secondary uppercase">Payment</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             <PaymentCard
               active={payment === "deposit"}
               onClick={() => setPayment("deposit")}
               title="50% deposit"
-              detail={`${money(total / 2)} today, the rest when the master is delivered.`}
+              detail={`${money(due)} today, the rest when the master is delivered.`}
             />
             <PaymentCard
               active={payment === "full"}
@@ -209,35 +241,26 @@ export function ServicesStudio() {
           </div>
         </fieldset>
 
-        <dl className="mt-5 grid gap-2 rounded-xl border border-white/10 bg-black/30 p-4 text-sm sm:grid-cols-2">
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted">Package</dt>
-            <dd>{money(selected.price)}</dd>
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+          <div className="text-sm text-secondary">
+            <div className="flex justify-between gap-6">
+              <span>Total</span>
+              <span className="font-semibold text-foreground">{money(total)}</span>
+            </div>
+            <div className="mt-1 flex justify-between gap-6 font-semibold text-gold">
+              <span>Due today</span>
+              <span>{money(due)}</span>
+            </div>
           </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted">Rush</dt>
-            <dd>{money(rushFee)}</dd>
-          </div>
-          <div className="flex justify-between gap-3">
-            <dt className="text-muted">Total</dt>
-            <dd>{money(total)}</dd>
-          </div>
-          <div className="flex justify-between gap-3 font-semibold text-accent">
-            <dt>Due today</dt>
-            <dd>{money(due)}</dd>
-          </div>
-        </dl>
-
-        <div className="mt-4 space-y-3">
-          {error ? <Banner tone="error">{error}</Banner> : null}
-          {success ? <Banner tone="ok">{success}</Banner> : null}
           <button type="submit" className={primaryButton} disabled={pending || Boolean(success)}>
-            {pending ? "Sending request…" : `Request booking · ${money(due)} due`}
+            {pending ? "Sending request…" : `Book Now · ${money(due)} due`}
           </button>
-          <p className="text-xs leading-5 text-muted">
-            No card is charged in this local build. Stripe keys in .env.example turn the deposit into a real checkout.
-          </p>
         </div>
+        <p className="mt-3 text-xs text-muted">
+          No card is charged in this local build. Stripe keys in .env.example turn the deposit into a real checkout.
+        </p>
+        {error ? <div className="mt-3"><Banner tone="error">{error}</Banner></div> : null}
+        {success ? <div className="mt-3"><Banner tone="ok">{success}</Banner></div> : null}
       </form>
     </div>
   );
@@ -272,12 +295,12 @@ function PaymentCard({
       onClick={onClick}
       aria-pressed={active}
       className={cx(
-        "rounded-xl border p-4 text-left transition duration-200",
-        active ? "border-accent bg-accent/10" : "border-white/10 bg-black/30 hover:border-white/25",
+        "rounded-md border p-4 text-left transition",
+        active ? "border-gold bg-background" : "border-line bg-background hover:border-secondary",
       )}
     >
-      <span className="block text-sm font-semibold">{title}</span>
-      <span className="mt-1 block text-sm text-zinc-300">{detail}</span>
+      <span className="block text-sm font-semibold text-foreground">{title}</span>
+      <span className="mt-1 block text-sm text-secondary">{detail}</span>
     </button>
   );
 }

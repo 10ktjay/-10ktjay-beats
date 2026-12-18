@@ -4,7 +4,7 @@ import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
   title: "Privacy",
-  description: "Privacy policy for 10KTJay Beats & Studio.",
+  description: "Privacy policy for 10K UNDERGROUNDMIX.",
 };
 
 export default function PrivacyPage() {
@@ -38,7 +38,7 @@ export default function PrivacyPage() {
       <LegalBlock title="Contact">
         <p>
           Privacy requests go to{" "}
-          <a className="text-accent" href={`mailto:${STUDIO_EMAIL}`}>
+          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
             {STUDIO_EMAIL}
           </a>
           .

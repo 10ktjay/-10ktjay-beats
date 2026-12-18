@@ -5,7 +5,7 @@ import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
   title: "Terms",
-  description: "Terms of use for 10KTJay Beats & Studio.",
+  description: "Terms of use for 10K UNDERGROUNDMIX.",
 };
 
 export default function TermsPage() {
@@ -13,7 +13,7 @@ export default function TermsPage() {
     <LegalShell
       eyebrow="Legal"
       title="Terms of use"
-      lede="These terms cover the 10KTJay Beats & Studio website, beat store, bookings, reactions, and memberships. Last updated December 17, 2026."
+      lede="These terms cover the 10K UNDERGROUNDMIX website, beat store, bookings, reactions, and memberships. Last updated December 17, 2026."
     >
       <LegalBlock title="Using the studio">
         <p>
@@ -42,7 +42,7 @@ export default function TermsPage() {
       <LegalBlock title="Contact">
         <p>
           Questions about these terms go to{" "}
-          <a className="text-accent" href={`mailto:${STUDIO_EMAIL}`}>
+          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
             {STUDIO_EMAIL}
           </a>
           .

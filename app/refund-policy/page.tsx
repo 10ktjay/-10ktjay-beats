@@ -4,7 +4,7 @@ import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
   title: "Refund Policy",
-  description: "Refund policy for beats, mixes, and memberships at 10KTJay Beats & Studio.",
+  description: "Refund policy for beats, mixes, and memberships at 10K UNDERGROUNDMIX.",
 };
 
 export default function RefundPolicyPage() {
@@ -44,7 +44,7 @@ export default function RefundPolicyPage() {
       <LegalBlock title="How to ask">
         <p>
           Write{" "}
-          <a className="text-accent" href={`mailto:${STUDIO_EMAIL}`}>
+          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
             {STUDIO_EMAIL}
           </a>{" "}
           with the project title, the email you booked with, and what you need replaced or refunded.

@@ -1,17 +1,37 @@
 @import "tailwindcss";
 
 :root {
-  --background: #0b0b0f;
-  --foreground: #f4f4f5;
+  --background: #09090b;
+  --canvas: #000000;
+  --panel: #111114;
+  --panel-hover: #1a1a1f;
+  --row-hover: #16161a;
+  --border: #262626;
+  --border-soft: #1f1f1f;
+  --gold: #d4af37;
+  --studio: #dc2626;
+  --foreground: #ffffff;
+  --secondary: #a1a1aa;
+  --muted: #71717a;
+  --ink: #0a0a0a;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: #0b0b0f;
-  --color-foreground: #f4f4f5;
-  --color-surface: #13131a;
-  --color-accent: #f59e0b;
-  --color-muted: #a1a1aa;
+  --color-background: #09090b;
+  --color-canvas: #000000;
+  --color-panel: #111114;
+  --color-panel-hover: #1a1a1f;
+  --color-row-hover: #16161a;
+  --color-line: #262626;
+  --color-line-soft: #1f1f1f;
+  --color-accent: #d4af37;
+  --color-gold: #d4af37;
+  --color-studio: #dc2626;
+  --color-foreground: #ffffff;
+  --color-secondary: #a1a1aa;
+  --color-muted: #71717a;
+  --color-ink: #0a0a0a;
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
 }
@@ -22,8 +42,8 @@ body {
 }
 
 ::selection {
-  background: #f59e0b;
-  color: #0b0b0f;
+  background: #d4af37;
+  color: #0a0a0a;
 }
 
 fieldset {
@@ -36,22 +56,22 @@ fieldset {
 input,
 textarea,
 select {
-  accent-color: #f59e0b;
+  accent-color: #d4af37;
 }
 
 input:-webkit-autofill {
-  -webkit-text-fill-color: #f4f4f5;
+  -webkit-text-fill-color: #ffffff;
   transition: background-color 9999s ease-out;
 }
 
 .headline-swap {
-  animation: headline-rise 0.45s ease;
+  animation: headline-rise 0.35s ease;
 }
 
 @keyframes headline-rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -71,35 +91,29 @@ input:-webkit-autofill {
 }
 
 .pin-glow {
-  inset: 0;
-  background: rgba(245, 158, 11, 0.45);
-  animation: pin-pulse 2.2s ease-out infinite;
+  inset: 2px;
+  background: rgba(212, 175, 55, 0.35);
 }
 
 .pin-core {
-  inset: 7px;
-  background: #f59e0b;
-  box-shadow: 0 0 12px #f59e0b;
+  inset: 8px;
+  background: #d4af37;
 }
 
 .amber-pin.is-active .pin-core {
-  inset: 5px;
-  box-shadow: 0 0 18px #f59e0b;
+  inset: 6px;
 }
 
-@keyframes pin-pulse {
-  0% {
-    transform: scale(0.65);
-    opacity: 0.85;
-  }
-  100% {
-    transform: scale(1.7);
-    opacity: 0;
-  }
+.status-live-dot {
+  display: inline-block;
+  height: 0.45rem;
+  width: 0.45rem;
+  border-radius: 999px;
+  background: #dc2626;
 }
 
 .leaflet-container {
-  background: #0b0b0f;
+  background: #09090b;
   font-family: inherit;
 }
 
@@ -109,24 +123,23 @@ input:-webkit-autofill {
 
 .leaflet-control-attribution {
   max-width: 70%;
-  background: rgba(11, 11, 15, 0.85) !important;
-  color: #a1a1aa !important;
+  background: rgba(9, 9, 11, 0.9) !important;
+  color: #71717a !important;
 }
 
 .leaflet-control-attribution a {
-  color: #f59e0b !important;
+  color: #d4af37 !important;
 }
 
 .leaflet-bar a,
 .leaflet-bar a:hover {
-  border-bottom-color: rgba(255, 255, 255, 0.08);
-  background: #13131a;
-  color: #f4f4f5;
+  border-bottom-color: #262626;
+  background: #111114;
+  color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .headline-swap,
-  .pin-glow {
+  .headline-swap {
     animation: none;
   }
 }

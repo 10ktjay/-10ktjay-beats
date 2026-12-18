@@ -3,7 +3,7 @@ import { VaultView } from "@/components/vault-view";
 
 export const metadata: Metadata = {
   title: "Member Vault",
-  description: "Locked preview of Insider and VIP downloads from 10KTJay Beats & Studio.",
+  description: "Locked preview of Insider and VIP downloads from 10K UNDERGROUNDMIX.",
 };
 
 export default function VaultPage() {

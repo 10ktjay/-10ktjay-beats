@@ -78,13 +78,13 @@ export function ExitIntent() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="exit-title"
-        className="relative z-10 w-full max-w-md rounded-2xl border border-accent/40 bg-surface p-6 shadow-2xl"
+        className="relative z-10 w-full max-w-md rounded-lg border border-line bg-panel p-5"
       >
-        <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">Before you bounce</p>
-        <h2 id="exit-title" className="mt-2 font-display text-3xl font-semibold">
+        <p className="text-xs font-semibold tracking-wide text-muted uppercase">Before you bounce</p>
+        <h2 id="exit-title" className="mt-2 font-display text-2xl font-semibold text-foreground">
           Free untagged beat or a discount code
         </h2>
-        <p className="mt-2 text-sm leading-6 text-zinc-300">
+        <p className="mt-2 text-sm leading-6 text-secondary">
           Leave your email and the studio will send one free untagged beat or a lease discount code.
         </p>
         <form onSubmit={onSubmit} className="mt-5 space-y-3">
@@ -106,7 +106,7 @@ export function ExitIntent() {
             <button type="submit" className={primaryButton} disabled={pending || Boolean(success)}>
               {pending ? "Sending…" : "Send my offer"}
             </button>
-            <button type="button" onClick={() => setOpen(false)} className="px-3 text-sm text-zinc-300 transition hover:text-white">
+            <button type="button" onClick={() => setOpen(false)} className="px-3 text-sm text-secondary transition hover:text-foreground">
               No thanks
             </button>
           </div>

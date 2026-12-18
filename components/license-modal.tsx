@@ -56,19 +56,19 @@ function LicenseDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="license-title"
-        className="relative z-10 max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl border border-white/10 bg-surface p-5 shadow-2xl sm:p-6"
+        className="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-line bg-panel p-5 sm:p-6"
       >
-        <div className="flex items-start justify-between gap-4">
+        <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
           <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">Choose a license</p>
-            <h2 id="license-title" className="mt-1 font-display text-2xl font-semibold">
+            <p className="text-xs font-semibold tracking-wide text-muted uppercase">Licensing</p>
+            <h2 id="license-title" className="mt-1 font-display text-2xl font-semibold text-foreground">
               {beat.title}
             </h2>
-            <p className="mt-1 text-sm text-muted">
+            <p className="mt-1 text-sm text-secondary">
               {beat.bpm} BPM · {beat.key} · {beat.style}
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded-full px-3 py-1 text-sm text-zinc-300 transition hover:bg-white/10 hover:text-white">
+          <button type="button" onClick={onClose} className="text-sm text-secondary transition hover:text-foreground">
             Close
           </button>
         </div>
@@ -76,6 +76,7 @@ function LicenseDialog({
         <div className="mt-5 grid gap-3 md:grid-cols-3">
           {LICENSES.map((license) => {
             const active = license.id === tier;
+            const exclusive = license.id === "exclusive";
             return (
               <button
                 key={license.id}
@@ -86,32 +87,32 @@ function LicenseDialog({
                 }}
                 aria-pressed={active}
                 className={cx(
-                  "rounded-2xl border p-4 text-left transition duration-200",
-                  active ? "border-accent bg-accent/10" : "border-white/10 bg-black/30 hover:border-white/25",
+                  "rounded-lg border bg-background p-4 text-left transition",
+                  exclusive ? "border-gold" : active ? "border-gold" : "border-line hover:border-secondary",
                 )}
               >
-                <span className="flex items-center justify-between gap-2">
-                  <span className="text-sm font-semibold">{license.name}</span>
-                  {license.id === "premium" ? (
-                    <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-bold tracking-wide text-black uppercase">
-                      Popular
-                    </span>
-                  ) : null}
-                </span>
-                <span className="mt-2 block font-display text-2xl text-white">{money(license.price)}</span>
-                <span className="mt-1 block text-xs font-semibold tracking-wide text-accent uppercase">{license.detail}</span>
-                <span className="mt-2 block text-sm leading-5 text-zinc-300">{license.blurb}</span>
+                <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{license.detail}</span>
+                <span className="mt-1 block text-sm font-semibold text-foreground">{license.name}</span>
+                <span className="mt-3 block font-display text-3xl text-gold">{money(license.price)}</span>
+                <ul className="mt-4 space-y-2 border-t border-line pt-3 text-sm text-secondary">
+                  {license.specs.map((spec) => (
+                    <li key={spec.label} className="flex justify-between gap-3">
+                      <span className="text-muted">{spec.label}</span>
+                      <span className="text-right text-foreground">{spec.value}</span>
+                    </li>
+                  ))}
+                </ul>
               </button>
             );
           })}
         </div>
 
-        <label className="mt-5 flex items-start gap-3 rounded-xl border border-white/10 bg-black/30 p-3 text-sm leading-6 text-zinc-200">
+        <label className="mt-5 flex items-start gap-3 border border-line bg-background p-3 text-sm leading-6 text-secondary">
           <input
             type="checkbox"
             checked={agreed}
             onChange={(event) => setAgreed(event.target.checked)}
-            className="mt-1 h-4 w-4 accent-accent"
+            className="mt-1 h-4 w-4 accent-gold"
           />
           <span>
             I have read and agree to the{" "}
@@ -119,24 +120,19 @@ function LicenseDialog({
               href={`/licensing#${selected.id}`}
               target="_blank"
               rel="noreferrer"
-              className="font-semibold text-accent underline-offset-2 hover:underline"
+              className="font-semibold text-gold underline-offset-2 hover:underline"
             >
               {selected.name} terms
             </a>
-            . Non-exclusive leases require a Prod. 10KTJay credit. Exclusive Rights pull this beat from the store
-            after the order is confirmed. This box is required before the beat can be added to the cart.
+            . Non-exclusive leases require a Prod. 10K Undergroundmix credit. Exclusive Rights pull this beat from the store
+            after the order is confirmed.
           </span>
         </label>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
           <p className="text-sm text-muted">{agreed ? "License accepted." : "Accept the license agreement to continue."}</p>
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={!agreed}
-            onClick={() => onAdd(beat, tier)}
-          >
-            Add to cart · {money(selected.price)}
+          <button type="button" className={primaryButton} disabled={!agreed} onClick={() => onAdd(beat, tier)}>
+            Add to Cart · {money(selected.price)}
           </button>
         </div>
       </div>

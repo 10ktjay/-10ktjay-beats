@@ -17,7 +17,7 @@ export function CoverArt({
 
   return (
     <div
-      className={cx("relative overflow-hidden bg-surface", className)}
+      className={cx("relative overflow-hidden bg-panel", className)}
       style={{ backgroundImage: gradient }}
       aria-hidden="true"
     >

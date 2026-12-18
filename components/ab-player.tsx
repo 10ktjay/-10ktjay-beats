@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AUDIO_EVENT, claimAudio, type AudioSource } from "@/lib/audio-bus";
 import { clock, cx } from "@/lib/format";
+import { playButton } from "@/components/ui";
 
 const SOURCES = {
   raw: "/audio/raw-mix.wav",
@@ -93,31 +94,35 @@ export function ABPlayer() {
   }
 
   return (
-    <div className="rounded-2xl border border-white/10 bg-surface p-4 sm:p-5">
+    <div className="border border-line bg-panel p-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-[0.18em] text-accent uppercase">Level-matched A/B</p>
-          <h2 className="mt-1 font-display text-2xl font-semibold">Raw / Unmixed vs Mixed & Mastered</h2>
+          <p className="flex items-center gap-2 text-xs font-semibold tracking-wide text-muted uppercase">
+            A/B Monitor
+            {playing ? (
+              <span className="inline-flex items-center gap-1.5 text-[10px] tracking-wide text-studio normal-case">
+                <span className="status-live-dot" aria-hidden="true" />
+                Live
+              </span>
+            ) : null}
+          </p>
+          <h2 className="mt-1 font-display text-xl font-semibold text-foreground">Raw vs Mixed & Mastered</h2>
         </div>
-        <div className="flex rounded-full border border-white/10 bg-black/40 p-1" role="group" aria-label="Mix version">
+        <div className="flex border border-line bg-background p-0.5" role="group" aria-label="Mix version">
           <VersionButton active={version === "raw"} onClick={() => switchVersion("raw")}>
-            Raw / Unmixed
+            Raw
           </VersionButton>
           <VersionButton active={version === "master"} onClick={() => switchVersion("master")}>
             Mixed & Mastered
           </VersionButton>
         </div>
       </div>
-      <p className="mt-3 text-sm leading-6 text-zinc-300">
-        Same song, same playhead. Flip the version and the position stays put so you can hear the processing, not a
-        restart.
-      </p>
-      <div className="mt-4 flex items-center gap-3">
+      <div className="mt-4 flex items-center gap-3 border border-line bg-background px-3 py-3">
         <button
           type="button"
           onClick={toggle}
           aria-label={playing ? "Pause comparison" : "Play comparison"}
-          className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-accent text-black transition duration-200 hover:bg-amber-300"
+          className={cx(playButton, "h-10 w-10 shrink-0")}
         >
           {playing ? "II" : "▶"}
         </button>
@@ -135,11 +140,11 @@ export function ABPlayer() {
               if (audioRef.current) audioRef.current.currentTime = next;
               setTime(next);
             }}
-            className="h-1 w-full cursor-pointer accent-accent"
+            className="h-1 w-full cursor-pointer accent-studio"
           />
           <div className="mt-1 flex justify-between text-[11px] tabular-nums text-muted">
             <span>{clock(time)}</span>
-            <span>{version === "raw" ? "Raw / Unmixed" : "Mixed & Mastered"}</span>
+            <span>{version === "raw" ? "Raw" : "Mixed & Mastered"}</span>
             <span>{clock(duration || 18)}</span>
           </div>
         </div>
@@ -164,8 +169,8 @@ function VersionButton({
       aria-pressed={active}
       onClick={onClick}
       className={cx(
-        "rounded-full px-3 py-1.5 text-xs font-semibold transition duration-200 sm:text-sm",
-        active ? "bg-accent text-black" : "text-zinc-300 hover:text-white",
+        "rounded-md px-3 py-1.5 text-xs font-semibold transition sm:text-sm",
+        active ? "bg-studio text-white" : "text-secondary hover:text-foreground",
       )}
     >
       {children}
