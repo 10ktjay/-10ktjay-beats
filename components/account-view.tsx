@@ -198,7 +198,7 @@ function AccountForm({ welcome }: { welcome: boolean }) {
                 { key: "drops", label: "New beat drops & vault releases" },
                 { key: "orderUpdates", label: "Order and download updates" },
                 { key: "reactFeedback", label: "Listen & React feedback" },
-                { key: "mixStatus", label: "Mixing & mastering status" },
+                { key: "mixStatus", label: "Booking status" },
               ] as const
             ).map((item) => (
               <label key={item.key} className="flex items-center gap-3 text-sm text-secondary">

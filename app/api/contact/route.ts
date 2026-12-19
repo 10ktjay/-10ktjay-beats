@@ -5,6 +5,7 @@ const SUBJECTS = new Set([
   "Beat Licensing",
   "Exclusive Rights",
   "Mixing & Mastering",
+  "Video / Short-Form Clips",
   "Listen & React",
   "General",
 ]);

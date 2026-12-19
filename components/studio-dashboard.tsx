@@ -318,7 +318,7 @@ function StudioDashboardSignedIn() {
           </section>
 
           <section>
-            <h2 className="font-display text-xl font-semibold text-foreground">Mixing & Mastering Bookings</h2>
+            <h2 className="font-display text-xl font-semibold text-foreground">Studio Bookings</h2>
             <p className="mt-2 text-sm text-muted">
               Upload 24-bit WAV stems or share Drive / Dropbox / WeTransfer. Delivered masters land here as downloadable
               WAV.

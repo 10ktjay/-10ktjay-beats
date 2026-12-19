@@ -30,7 +30,7 @@ export const SOCIALS = [
 export const NAV = [
   { href: "/", label: "Beats" },
   { href: "/vault", label: "Vault", vaultDot: true },
-  { href: "/services", label: "Mixing" },
+  { href: "/book", label: "Book Me" },
   { href: "/react", label: "Hub" },
   { href: "/#contact", label: "Contact" },
 ] as const;
@@ -260,6 +260,7 @@ export const LICENSES: Array<{
 export const PACKAGES: MixPackage[] = [
   {
     id: "stereo",
+    category: "mix",
     name: "Stereo Mastering",
     price: 50,
     days: 2,
@@ -269,6 +270,7 @@ export const PACKAGES: MixPackage[] = [
   },
   {
     id: "vocal",
+    category: "mix",
     name: "Vocal Mix & Master",
     price: 120,
     days: 4,
@@ -278,6 +280,7 @@ export const PACKAGES: MixPackage[] = [
   },
   {
     id: "stem",
+    category: "mix",
     name: "Full Stem Mix & Master",
     price: 220,
     days: 7,
@@ -286,6 +289,61 @@ export const PACKAGES: MixPackage[] = [
     includes: ["Stem session mix", "Mastered WAV print", "Two revisions"],
   },
 ];
+
+/** Remote-only video services — no on-location filming or music video shoots. */
+export const VIDEO_PACKAGES: MixPackage[] = [
+  {
+    id: "clips",
+    category: "video",
+    name: "Short-Form Clips",
+    price: 125,
+    days: 5,
+    rush: 40,
+    summary: "Cut vertical clips from your track and footage for Reels, TikTok, and Shorts.",
+    includes: ["Up to 5 short-form cuts", "Captions / text overlays", "Platform-ready exports", "One revision"],
+  },
+  {
+    id: "visualizer",
+    category: "video",
+    name: "Visualizer / Lyric Video",
+    price: 175,
+    days: 7,
+    rush: 50,
+    summary: "Animated visualizer or lyric video synced to your finished mix.",
+    includes: ["Full-length visualizer or lyric cut", "Brand-safe motion", "1080p export", "One revision"],
+  },
+  {
+    id: "edit-grade",
+    category: "video",
+    name: "Video Editing & Color Grade",
+    price: 225,
+    days: 7,
+    rush: 60,
+    summary: "Remote edit and color grade using your client footage — no shoot included.",
+    includes: ["Assembly edit from your footage", "Color grade pass", "Audio sync to your mix", "Two revisions"],
+  },
+];
+
+export const BUNDLE_PACKAGES: MixPackage[] = [
+  {
+    id: "remote-drop",
+    category: "bundle",
+    name: "Complete Remote Drop Bundle",
+    price: 399,
+    days: 10,
+    rush: 100,
+    summary:
+      "Remote-only release pack: beat lease, mix & master, edit/grade of your footage, plus five short-form clips. No on-location filming.",
+    includes: [
+      "1 Beat Lease (Basic)",
+      "Mix & Master",
+      "Video Editing & Color Grade (client footage)",
+      "5 Short-Form Clips",
+    ],
+  },
+];
+
+export const ALL_BOOK_PACKAGES: MixPackage[] = [...PACKAGES, ...VIDEO_PACKAGES, ...BUNDLE_PACKAGES];
 
 export const ARTISTS: MapArtist[] = [
   {
@@ -406,7 +464,7 @@ export const MEMBER_TIERS: MemberTier[] = [
       "Order tracking and receipts",
       "Download history",
       "Listen & React submissions log",
-      "Mixing bookings status",
+      "Studio booking status",
       "Full activity history tab",
     ],
   },
@@ -527,5 +585,5 @@ export function licenseById(id: LicenseId) {
 }
 
 export function packageById(id: string) {
-  return PACKAGES.find((item) => item.id === id) ?? null;
+  return ALL_BOOK_PACKAGES.find((item) => item.id === id) ?? null;
 }

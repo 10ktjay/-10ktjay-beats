@@ -62,6 +62,13 @@ export default function LicensingPage() {
         </p>
         <p>Songs already released under an earlier non-exclusive lease may stay up.</p>
       </LegalBlock>
+      <LegalBlock title="Studio video add-ons">
+        <p>
+          Short-Form Clips, Visualizer / Lyric Video, and Video Editing &amp; Color Grade are separate remote studio
+          services booked on the Book Me page. They use client-supplied footage and links only. Beat licenses do not
+          include on-location filming or music video shoots.
+        </p>
+      </LegalBlock>
       <LegalBlock title="Questions">
         <p>
           License questions go to{" "}

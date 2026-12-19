@@ -37,8 +37,11 @@ export type CartItem = {
   price: number;
 };
 
+export type BookPackageCategory = "mix" | "video" | "bundle";
+
 export type MixPackage = {
-  id: "stereo" | "vocal" | "stem";
+  id: string;
+  category: BookPackageCategory;
   name: string;
   price: number;
   days: number;

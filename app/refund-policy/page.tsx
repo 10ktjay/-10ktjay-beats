@@ -27,12 +27,13 @@ export default function RefundPolicyPage() {
           beat has been pulled from the store and the sale stands, aside from a corrupt-file replacement.
         </p>
       </LegalBlock>
-      <LegalBlock title="Mixing and mastering">
+      <LegalBlock title="Studio bookings">
         <p>
-          A 50% deposit holds the session date. The deposit is refundable if you cancel at least 72 hours before the
-          booked date. Inside that window the deposit covers the held time. Pay-in-full follows the same cancel
-          window, and the unearned half is returned if the session has not started. Rush fees are refundable when the
-          studio misses the rush window.
+          A 50% deposit holds the booking date for Mixing &amp; Mastering, Short-Form Clips, Visualizer / Lyric Video,
+          and Video Editing &amp; Color Grade. The deposit is refundable if you cancel at least 72 hours before the
+          booked date. Inside that window the deposit covers the held time. Pay-in-full follows the same cancel window,
+          and the unearned half is returned if work has not started. Rush fees are refundable when the studio misses the
+          rush window. Video bookings are remote-only and do not include on-location filming.
         </p>
       </LegalBlock>
       <LegalBlock title="Memberships">

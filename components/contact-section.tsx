@@ -9,6 +9,7 @@ const SUBJECTS = [
   "Beat Licensing",
   "Exclusive Rights",
   "Mixing & Mastering",
+  "Video / Short-Form Clips",
   "Listen & React",
   "General",
 ] as const;

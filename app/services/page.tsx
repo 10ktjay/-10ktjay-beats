@@ -1,11 +1,5 @@
-import type { Metadata } from "next";
-import { ServicesStudio } from "@/components/services-studio";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Mixing & Mastering",
-  description: "Stereo mastering, vocal mix, and full stem mix packages from 10K UNDERGROUNDMIX.",
-};
-
-export default function ServicesPage() {
-  return <ServicesStudio />;
+export default function ServicesRedirectPage() {
+  redirect("/book");
 }

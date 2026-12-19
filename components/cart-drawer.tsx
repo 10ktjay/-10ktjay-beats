@@ -151,8 +151,8 @@ export function CartDrawer() {
 
           <PromoCodeField subtotal={subtotal} />
 
-          <Link href="/services" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
-            Need a real mix? Book Mixing
+          <Link href="/book" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
+            Need a mix or clips? Book Me
           </Link>
         </div>
 

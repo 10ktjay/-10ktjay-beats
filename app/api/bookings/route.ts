@@ -37,13 +37,24 @@ export async function POST(request: Request) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return error("Pick a valid date.");
   if (payment !== "deposit" && payment !== "full") return error("Choose a deposit or pay-in-full.");
   if (!rightsCleared) {
-    return error("Confirm you have cleared rights/agreements for the stems you are uploading.");
+    return error("Confirm you have cleared rights for the stems, track, and/or footage you are submitting.");
   }
   if (referenceUrl && !isHttpUrl(referenceUrl)) return error("Reference links need to start with http:// or https://.");
-  if (!file && !stemLink) return error("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
-  if (stemLink && !isHttpUrl(stemLink)) return error("The stem link needs to start with http:// or https://.");
-  if (file && file.size > MAX_FILE) {
-    return error("File is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.", 413);
+
+  const isMix = pack.category === "mix";
+  if (isMix) {
+    if (!file && !stemLink) return error("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
+    if (stemLink && !isHttpUrl(stemLink)) return error("The stem link needs to start with http:// or https://.");
+    if (file && file.size > MAX_FILE) {
+      return error("File is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.", 413);
+    }
+  } else {
+    const footage = stemLink || referenceUrl;
+    if (!footage) {
+      return error("Add a footage / reference link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
+    }
+    if (!isHttpUrl(footage)) return error("Footage links need to start with http:// or https://.");
+    if (file) return error("Video bookings are remote-only — send a footage link instead of uploading a shoot file.");
   }
 
   const rushFee = rush ? pack.rush : 0;
@@ -102,7 +113,7 @@ export async function POST(request: Request) {
       if (userId) {
         await insertActivity(supabase, userId, {
           kind: "booking",
-          title: "Mix booking submitted",
+          title: "Booking submitted",
           detail: `${projectTitle} · ${pack.name} · ${paymentLabel}`,
         }).catch(() => undefined);
       }
@@ -111,28 +122,31 @@ export async function POST(request: Request) {
     }
   }
 
+  const categoryLabel =
+    pack.category === "mix" ? "Mixing & Mastering" : pack.category === "video" ? "Video / Clips" : "Bundle";
   const studioMail = await sendEmail({
     to: inbox,
     replyTo: email,
-    subject: `New mix booking · ${projectTitle}`,
+    subject: `New booking · ${projectTitle}`,
     text: [
-      `New Mixing & Mastering request`,
+      `New ${categoryLabel} request`,
       ``,
       `Client: ${name}`,
       `Email: ${email}`,
       `Project: ${projectTitle}`,
       `Package: ${pack.name}`,
+      `Category: ${pack.category}`,
       `Desired date: ${date}`,
       `Rush: ${rush ? "Yes" : "No"}`,
       `Payment: ${paymentLabel}`,
       `Total: $${total.toFixed(2)}`,
       `Due today: $${dueToday.toFixed(2)}`,
-      `Reference: ${referenceUrl || "—"}`,
-      `Stems link: ${stemLink || "—"}`,
+      `Reference / footage: ${referenceUrl || stemLink || "—"}`,
+      `Stems / media link: ${stemLink || "—"}`,
       `Upload: ${file?.name ?? "none"}`,
       `R2 key: ${r2Key || "—"}`,
       `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
-      `Mix notes: ${notes || "—"}`,
+      `Notes: ${notes || "—"}`,
       `Rights consent: ${rightsCleared ? "granted" : "missing"}`,
       `Attestation hash: ${attestation.attestation_hash}`,
       `Attested at: ${attestation.attested_at}`,
@@ -151,8 +165,8 @@ export async function POST(request: Request) {
           `Due today (stubbed checkout): $${dueToday.toFixed(2)}.`,
           `Desired return date: ${date}${rush ? " (rush)" : ""}.`,
           ``,
-          `The studio inbox (${inbox}) has a copy of your mix notes and stem link.`,
-          `Reply if you need to update files.`,
+          `The studio inbox (${inbox}) has a copy of your notes and media links.`,
+          `Reply if you need to update files. Video services are remote-only (no on-location shoots).`,
         ].join("\n"),
       })
     : null;

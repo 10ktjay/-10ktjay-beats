@@ -95,7 +95,7 @@ export function HomeStore() {
           <CollectionPill href="/" active>
             Beats Catalog
           </CollectionPill>
-          <CollectionPill href="/services">Mixing & Mastering</CollectionPill>
+          <CollectionPill href="/book">Book Me</CollectionPill>
         </div>
       </div>
 
@@ -362,8 +362,8 @@ export function HomeStore() {
                 </div>
               );
             })()}
-            <Link href="/services" className={cx(ghostButton, "mt-3 w-full")}>
-              Need a mix? Book Mixing
+            <Link href="/book" className={cx(ghostButton, "mt-3 w-full")}>
+              Need a mix or clips? Book Me
             </Link>
           </aside>
         </div>

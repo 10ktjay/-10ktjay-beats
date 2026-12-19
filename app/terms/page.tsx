@@ -27,8 +27,10 @@ export default function TermsPage() {
       </LegalBlock>
       <LegalBlock title="Bookings and memberships">
         <p>
-          Mixing and mastering packages are flat rate, with an optional rush fee. A 50% deposit holds the date. Pay
-          in full is available at booking. Membership prices and Discord roles are listed on the members page and renew
+          Mixing &amp; mastering, Short-Form Clips, Visualizer / Lyric Video, and Video Editing &amp; Color Grade are
+          flat rate, with an optional rush fee. A 50% deposit holds the date. Pay in full is available at booking. Video
+          services are remote-only: you supply footage and links — 10K UNDERGROUNDMIX does not provide on-location
+          filming or music video shoots. Membership prices and Discord roles are listed on the members page and renew
           monthly until canceled.
         </p>
       </LegalBlock>
