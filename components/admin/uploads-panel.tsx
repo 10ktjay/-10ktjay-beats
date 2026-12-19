@@ -1,0 +1,249 @@
+"use client";
+
+import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
+
+type UploadKind = "beat" | "pack" | "vault" | "photo";
+
+type UploadRow = {
+  id: string;
+  kind: UploadKind;
+  title: string;
+  status: string;
+  created_at: string;
+  cover_url?: string | null;
+  preview_url?: string | null;
+};
+
+export function UploadsPanel() {
+  const [kind, setKind] = useState<UploadKind>("beat");
+  const [title, setTitle] = useState("");
+  const [status, setStatus] = useState<"draft" | "published">("draft");
+  const [bpm, setBpm] = useState("140");
+  const [key, setKey] = useState("Am");
+  const [genre, setGenre] = useState("Trap");
+  const [priceBasic, setPriceBasic] = useState("29.99");
+  const [releaseType, setReleaseType] = useState("beat_tape");
+  const [minTier, setMinTier] = useState("free");
+  const [file, setFile] = useState<File | null>(null);
+  const [cover, setCover] = useState<File | null>(null);
+  const [preview, setPreview] = useState<File | null>(null);
+  const [uploads, setUploads] = useState<UploadRow[]>([]);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+  const [pending, setPending] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const response = await fetch("/api/admin/uploads");
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        uploads?: UploadRow[];
+        error?: string;
+      } | null;
+      if (!response.ok || !data?.ok) {
+        setError(data?.error ?? "Could not load uploads.");
+        return;
+      }
+      setUploads(data.uploads ?? []);
+    } catch {
+      setError("Uploads API unreachable.");
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setNote("");
+    if (title.trim().length < 2) return setError("Add a title.");
+    if (!file && kind !== "photo") return setError("Choose a primary file.");
+    if (kind === "photo" && !cover && !file) return setError("Choose a photo file.");
+
+    const metadata: Record<string, unknown> = {};
+    if (kind === "beat") {
+      metadata.bpm = Number(bpm) || 140;
+      metadata.key = key;
+      metadata.genre = genre;
+      metadata.price_basic = Number(priceBasic) || 29.99;
+      metadata.price_premium = 99.99;
+      metadata.price_exclusive = 499;
+    }
+    if (kind === "vault") {
+      metadata.release_type = releaseType;
+      metadata.min_tier = minTier;
+    }
+
+    const body = new FormData();
+    body.set("kind", kind);
+    body.set("title", title.trim());
+    body.set("status", status);
+    body.set("metadata", JSON.stringify(metadata));
+    if (file) body.set("file", file);
+    if (cover) body.set("cover", cover);
+    if (preview) body.set("preview", preview);
+
+    setPending(true);
+    try {
+      const response = await fetch("/api/admin/uploads", { method: "POST", body });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!response.ok || !data?.ok) {
+        setError(data?.error ?? "Upload failed.");
+        return;
+      }
+      setNote("Upload saved.");
+      setTitle("");
+      setFile(null);
+      setCover(null);
+      setPreview(null);
+      await load();
+    } catch {
+      setError("Upload request failed.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div>
+        <h2 className="font-display text-2xl font-semibold text-foreground">Upload Center</h2>
+        <p className="mt-1 text-sm text-secondary">
+          Beats, packs, vault releases, and cover art — stored in R2 with Supabase metadata.
+        </p>
+
+        <form onSubmit={onSubmit} className="mt-5 space-y-4 rounded-2xl border border-line bg-panel p-4">
+          <div className="flex flex-wrap gap-2">
+            {(["beat", "pack", "vault", "photo"] as const).map((item) => (
+              <button
+                key={item}
+                type="button"
+                onClick={() => setKind(item)}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${
+                  kind === item ? "border-gold bg-gold text-ink" : "border-line text-secondary"
+                }`}
+              >
+                {item}
+              </button>
+            ))}
+          </div>
+
+          <Field label="Title" htmlFor="upload-title">
+            <input id="upload-title" className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
+
+          {kind === "beat" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="BPM" htmlFor="bpm">
+                <input id="bpm" className={inputClass} value={bpm} onChange={(e) => setBpm(e.target.value)} />
+              </Field>
+              <Field label="Key" htmlFor="key">
+                <input id="key" className={inputClass} value={key} onChange={(e) => setKey(e.target.value)} />
+              </Field>
+              <Field label="Genre" htmlFor="genre">
+                <input id="genre" className={inputClass} value={genre} onChange={(e) => setGenre(e.target.value)} />
+              </Field>
+              <Field label="Basic price" htmlFor="price">
+                <input id="price" className={inputClass} value={priceBasic} onChange={(e) => setPriceBasic(e.target.value)} />
+              </Field>
+            </div>
+          ) : null}
+
+          {kind === "vault" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Release type" htmlFor="rtype">
+                <select id="rtype" className={inputClass} value={releaseType} onChange={(e) => setReleaseType(e.target.value)}>
+                  <option value="beat_tape">Beat tape</option>
+                  <option value="dj_mix">DJ mix</option>
+                  <option value="mixtape">Mixtape</option>
+                  <option value="album">Album</option>
+                </select>
+              </Field>
+              <Field label="Min tier" htmlFor="tier">
+                <select id="tier" className={inputClass} value={minTier} onChange={(e) => setMinTier(e.target.value)}>
+                  <option value="free">Free</option>
+                  <option value="insider">Insider</option>
+                  <option value="vip">VIP</option>
+                </select>
+              </Field>
+            </div>
+          ) : null}
+
+          <Field label={kind === "photo" ? "Photo file" : "Primary file (audio / zip)"} htmlFor="file">
+            <input
+              id="file"
+              type="file"
+              onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+              className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+            />
+          </Field>
+
+          {kind === "pack" || kind === "vault" ? (
+            <Field label="Preview audio (optional)" htmlFor="preview">
+              <input
+                id="preview"
+                type="file"
+                accept="audio/*"
+                onChange={(e) => setPreview(e.target.files?.[0] ?? null)}
+                className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+              />
+            </Field>
+          ) : null}
+
+          <Field label="Cover art (optional)" htmlFor="cover">
+            <input
+              id="cover"
+              type="file"
+              accept="image/*"
+              onChange={(e) => setCover(e.target.files?.[0] ?? null)}
+              className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+            />
+          </Field>
+
+          <fieldset className="flex gap-3">
+            <label className="flex items-center gap-2 text-sm text-secondary">
+              <input type="radio" checked={status === "draft"} onChange={() => setStatus("draft")} className="accent-gold" />
+              Draft
+            </label>
+            <label className="flex items-center gap-2 text-sm text-secondary">
+              <input type="radio" checked={status === "published"} onChange={() => setStatus("published")} className="accent-gold" />
+              Publish
+            </label>
+          </fieldset>
+
+          {error ? <Banner tone="error">{error}</Banner> : null}
+          {note ? <Banner tone="ok">{note}</Banner> : null}
+          <button type="submit" className={primaryButton} disabled={pending}>
+            {pending ? "Uploading…" : "Upload"}
+          </button>
+        </form>
+      </div>
+
+      <aside className="h-fit rounded-2xl border border-line bg-panel p-4">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="font-display text-lg font-semibold text-foreground">Recent</h3>
+          <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void load()}>
+            Refresh
+          </button>
+        </div>
+        <ul className="mt-3 space-y-2 text-sm">
+          {uploads.length === 0 ? (
+            <li className="text-muted">No uploads yet.</li>
+          ) : (
+            uploads.map((item) => (
+              <li key={item.id} className="rounded-xl border border-line bg-canvas px-3 py-2">
+                <p className="font-semibold text-foreground">{item.title}</p>
+                <p className="text-xs text-muted">
+                  {item.kind} · {item.status}
+                </p>
+              </li>
+            ))
+          )}
+        </ul>
+      </aside>
+    </div>
+  );
+}

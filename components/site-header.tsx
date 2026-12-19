@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { BRAND_SHORT, NAV } from "@/lib/catalog";
+import { hasAnyAdminAccess } from "@/lib/auth/permissions";
 import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
@@ -193,6 +194,11 @@ export function SiteHeader() {
                   <MenuLink href="/account" onClick={() => setAccountOpen(false)}>
                     Settings
                   </MenuLink>
+                  {hasAnyAdminAccess({ email: user.email, permissions: user.permissions }) ? (
+                    <MenuLink href="/admin" onClick={() => setAccountOpen(false)}>
+                      Admin
+                    </MenuLink>
+                  ) : null}
                   <button
                     type="button"
                     role="menuitem"

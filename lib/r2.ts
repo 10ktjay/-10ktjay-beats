@@ -46,9 +46,18 @@ function publicUrlFor(key: string, publicBase: string) {
  * Upload a File / Blob to Cloudflare R2.
  * If R2 env is missing, logs a stub and returns success so API routes keep working.
  */
+export type R2Folder =
+  | "bookings"
+  | "reactions"
+  | "beats"
+  | "packs"
+  | "vault"
+  | "covers"
+  | "misc";
+
 export async function uploadToR2(
   file: File,
-  folder: "bookings" | "reactions" | "misc" = "misc",
+  folder: R2Folder = "misc",
 ): Promise<R2UploadResult> {
   const config = getR2Config();
   const key = buildKey(folder, file.name || "upload.bin");

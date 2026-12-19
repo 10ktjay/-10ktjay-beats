@@ -9,6 +9,12 @@ export type ProfileRow = {
   email_notifications: boolean | null;
   created_at: string | null;
   updated_at: string | null;
+  permissions?: unknown;
+  is_banned?: boolean | null;
+  banned_reason?: string | null;
+  role?: string | null;
+  stripe_customer_id?: string | null;
+  stripe_subscription_id?: string | null;
 };
 
 export type BeatRow = {
@@ -73,6 +79,9 @@ export type ReactionRow = {
   attestation_hash?: string | null;
   attested_at?: string | null;
   consent_granted?: boolean | null;
+  completed_at?: string | null;
+  lat?: number | null;
+  lng?: number | null;
 };
 
 export type ActivityRow = {

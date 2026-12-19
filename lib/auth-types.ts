@@ -1,4 +1,5 @@
 import type { AccountTierId, DawOption, NotificationPrefs } from "@/lib/account-data";
+import type { PermissionsMap } from "@/lib/auth/permissions";
 
 export type AuthUser = {
   id?: string;
@@ -10,4 +11,8 @@ export type AuthUser = {
   sinceYear: number;
   initial: string;
   notifications: NotificationPrefs;
+  permissions?: PermissionsMap;
+  isBanned?: boolean;
+  bannedReason?: string | null;
+  role?: string;
 };

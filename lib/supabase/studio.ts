@@ -36,7 +36,9 @@ export async function fetchBeats(client: SupabaseClient): Promise<Beat[]> {
 export async function fetchProfile(client: SupabaseClient, userId: string): Promise<AuthUser | null> {
   const { data, error } = await client
     .from("profiles")
-    .select("id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at")
+    .select(
+      "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id",
+    )
     .eq("id", userId)
     .maybeSingle();
   if (error) throw error;
@@ -58,7 +60,9 @@ export async function upsertProfile(
       },
       { onConflict: "id" },
     )
-    .select("id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at")
+    .select(
+      "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id",
+    )
     .single();
   if (error) throw error;
   return mapProfileToUser(data);
@@ -73,7 +77,9 @@ export async function updateProfileRow(
     .from("profiles")
     .update({ ...patch, updated_at: new Date().toISOString() })
     .eq("id", userId)
-    .select("id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at")
+    .select(
+      "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id",
+    )
     .single();
   if (error) throw error;
   return mapProfileToUser(data);

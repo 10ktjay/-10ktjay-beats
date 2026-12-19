@@ -7,6 +7,7 @@ import type {
 import type { AccountTierId, DawOption } from "@/lib/account-data";
 import { DAW_OPTIONS, DEFAULT_NOTIFICATIONS } from "@/lib/account-data";
 import type { Beat } from "@/lib/types";
+import { normalizePermissions } from "@/lib/auth/permissions";
 import type { AuthUser } from "@/lib/auth-types";
 import {
   activityKindFromCategory,
@@ -56,6 +57,10 @@ export function mapProfileToUser(row: ProfileRow): AuthUser {
     sinceYear: Number.isFinite(year) ? year : 2026,
     initial: displayName.slice(0, 1).toUpperCase(),
     notifications: boolToNotifications(row.email_notifications),
+    permissions: normalizePermissions(row.permissions),
+    isBanned: Boolean(row.is_banned),
+    bannedReason: row.banned_reason ?? null,
+    role: row.role ?? "user",
   };
 }
 
@@ -145,6 +150,7 @@ function normalizeBookingStatus(value: string | null | undefined): MixBooking["s
 
 function normalizeReactStatus(value: string | null | undefined): ReactSubmission["status"] {
   const status = (value ?? "").toLowerCase();
+  if (status.includes("complete")) return "Reviewed";
   if (status.includes("live") || status.includes("premiere")) return "Live";
   if (status.includes("review")) return "Reviewed";
   return "Queued";

@@ -1,4 +1,5 @@
 import { buildAttestation } from "@/lib/attestation";
+import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
 import { uploadToR2 } from "@/lib/r2";
@@ -9,6 +10,9 @@ import { createClientOrNull } from "@/utils/supabase/server";
 const MAX_FILE = 30 * 1024 * 1024;
 
 export async function POST(request: Request) {
+  const banned = await requireUserNotBanned();
+  if (!banned.ok) return error(banned.error, banned.status);
+
   const form = await request.formData();
   const artistName = text(form, "artistName");
   const trackTitle = text(form, "trackTitle");

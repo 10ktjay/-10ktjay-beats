@@ -20,12 +20,19 @@ const activeIcon = L.divIcon({
   iconAnchor: [14, 14],
 });
 
-function FlyTo({ artist }: { artist: MapArtist | null }) {
+function FlyTo({
+  artist,
+  focusZoom,
+}: {
+  artist: MapArtist | null;
+  focusZoom?: number;
+}) {
   const map = useMap();
   useEffect(() => {
     if (!artist) return;
-    map.flyTo([artist.lat, artist.lng], Math.max(map.getZoom(), 5), { duration: 0.6 });
-  }, [artist, map]);
+    const zoom = focusZoom ?? Math.max(map.getZoom(), 5);
+    map.flyTo([artist.lat, artist.lng], zoom, { duration: 0.6 });
+  }, [artist, focusZoom, map]);
   return null;
 }
 
@@ -40,17 +47,20 @@ export default function LiveMap({
   artists,
   selectedId,
   onSelect,
+  focusZoom,
 }: {
   artists: MapArtist[];
   selectedId: string | null;
   onSelect: (id: string) => void;
+  focusZoom?: number;
 }) {
   const selected = artists.find((artist) => artist.id === selectedId) ?? null;
+  const initial = selected ?? artists[0] ?? null;
 
   return (
     <MapContainer
-      center={[39.5, -96]}
-      zoom={4}
+      center={initial ? [initial.lat, initial.lng] : [39.5, -96]}
+      zoom={focusZoom ?? 4}
       scrollWheelZoom
       className="h-full w-full"
       style={{ background: "#0A0A0A", height: "100%", width: "100%" }}
@@ -60,7 +70,7 @@ export default function LiveMap({
         url={cartoDarkTileUrl()}
         subdomains="abcd"
       />
-      <FlyTo artist={selected} />
+      <FlyTo artist={selected} focusZoom={focusZoom} />
       {artists.map((artist) => (
         <Marker
           key={artist.id}

@@ -97,6 +97,9 @@ function mockUser(input: SignInInput): AuthUser {
     sinceYear: 2026,
     initial: displayName.slice(0, 1).toUpperCase(),
     notifications: { ...DEFAULT_NOTIFICATIONS },
+    permissions: {},
+    isBanned: false,
+    role: "user",
   };
 }
 
@@ -148,6 +151,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const profile = await fetchProfile(client!, userId);
         if (!active) return;
         if (profile) {
+          if (profile.isBanned) {
+            setUser(null);
+            setActivityLog([]);
+            await client!.auth.signOut().catch(() => undefined);
+            if (active) setLoading(false);
+            return;
+          }
           setUser(profile);
           const remote = await fetchActivity(client!, userId);
           if (active) setActivityLog(remote);
