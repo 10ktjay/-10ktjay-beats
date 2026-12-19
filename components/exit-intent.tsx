@@ -6,6 +6,7 @@ import { useStudio } from "@/components/studio-provider";
 import { Banner, inputClass, primaryButton } from "@/components/ui";
 
 const STORAGE_KEY = "10ktjay-exit-offer";
+const OFFER_ID = "lease-20-percent";
 
 export function ExitIntent() {
   const { cartOpen, licenseBeat } = useStudio();
@@ -46,7 +47,7 @@ export function ExitIntent() {
     setError("");
     setSuccess("");
     if (!isEmail(email)) {
-      setError("Enter a valid email to claim the offer.");
+      setError("Enter a valid email to claim the 20% code.");
       return;
     }
     setPending(true);
@@ -54,14 +55,14 @@ export function ExitIntent() {
       const response = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim(), offer: "free-untagged-or-discount" }),
+        body: JSON.stringify({ email: email.trim(), offer: OFFER_ID }),
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; message?: string } | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? "Could not save that email. Try again.");
         return;
       }
-      setSuccess(data.message ?? "You are on the list.");
+      setSuccess(data.message ?? "Check your inbox for your 20% lease code.");
     } catch {
       setError("Could not reach the studio list. Try again in a moment.");
     } finally {
@@ -82,10 +83,10 @@ export function ExitIntent() {
       >
         <p className="text-xs font-semibold tracking-wide text-muted uppercase">Before you bounce</p>
         <h2 id="exit-title" className="mt-2 font-display text-2xl font-semibold text-foreground">
-          Free untagged beat or a discount code
+          Get 20% off your first lease
         </h2>
         <p className="mt-2 text-sm leading-6 text-secondary">
-          Leave your email and the studio will send one free untagged beat or a lease discount code.
+          Leave your email and the studio will send you a 20% discount code for your next beat lease.
         </p>
         <form onSubmit={onSubmit} className="mt-5 space-y-3">
           <label htmlFor="exit-email" className="sr-only">
@@ -104,7 +105,7 @@ export function ExitIntent() {
           {success ? <Banner tone="ok">{success}</Banner> : null}
           <div className="flex flex-wrap gap-2">
             <button type="submit" className={primaryButton} disabled={pending || Boolean(success)}>
-              {pending ? "Sending…" : "Send my offer"}
+              {pending ? "Sending…" : "Send my 20% code"}
             </button>
             <button type="button" onClick={() => setOpen(false)} className="px-3 text-sm text-secondary transition hover:text-foreground">
               No thanks
