@@ -127,44 +127,36 @@ export function HomeStore() {
         </div>
       </div>
 
-      <section className="mx-auto max-w-7xl px-3 py-6 sm:px-4">
-        <div className="glass-panel reveal-up grid overflow-hidden rounded-2xl lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="min-w-0 p-5 sm:p-8">
-            <p className="text-xs font-semibold tracking-[0.22em] text-gold uppercase">Beat Catalog</p>
-            <h1 className="mt-3 font-display text-[clamp(1.75rem,8vw,3.75rem)] leading-[0.95] font-bold tracking-tight break-words text-foreground sm:text-6xl">
-              {BRAND_NAME}
-            </h1>
-            <p className="mt-4 text-sm font-semibold tracking-wide text-secondary uppercase">
-              Untagged 24-bit WAVs · Instant Download · Stems · Pro Tools Ready
-            </p>
-            <p className="mt-4 max-w-xl text-sm leading-6 text-secondary">
-              Shop leases the way a real beat store should feel — tight rows, clear licenses, and a cart that stays with
-              you while the player keeps playing.
-            </p>
-            <a href="#catalog" className={cx(primaryButton, "mt-6")}>
-              Shop the catalog
-            </a>
+      <section className="relative overflow-hidden border-b border-white/12">
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#4A0516]/35 via-transparent to-[#050507]" aria-hidden="true" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] px-2 sm:px-8" aria-hidden="true">
+          <div className="hero-wave mx-auto max-w-5xl">
+            {Array.from({ length: 28 }, (_, index) => (
+              <span
+                key={index}
+                style={{
+                  height: `${28 + ((index * 37) % 72)}%`,
+                  animationDelay: `${(index % 9) * 0.18}s`,
+                }}
+              />
+            ))}
           </div>
-          <div className="relative min-h-[240px] border-t border-line bg-canvas p-6 lg:border-t-0 lg:border-l">
-            <div className="relative mx-auto h-52 w-full max-w-sm">
-              {featured.map((beat, index) => (
-                <div
-                  key={beat.id}
-                  className="absolute overflow-hidden rounded-2xl border border-line shadow-lg"
-                  style={{
-                    width: 150,
-                    height: 150,
-                    left: 28 + index * 54,
-                    top: 18 + index * 18,
-                    transform: `rotate(${(index - 1) * 8}deg)`,
-                    zIndex: index + 1,
-                  }}
-                >
-                  <CoverArt title={beat.title} gradient={beat.gradient} className="h-full w-full" />
-                </div>
-              ))}
-            </div>
-          </div>
+        </div>
+        <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
+          <p className="text-sm font-semibold tracking-[0.2em] text-[#C81D48] uppercase">Untagged · Instant · Pro Tools Ready</p>
+          <h1 className="mt-4 max-w-4xl font-display text-[clamp(2rem,9vw,4.5rem)] leading-[0.92] font-bold tracking-tight break-words text-white">
+            {BRAND_NAME}
+          </h1>
+          <p className="mt-5 max-w-xl text-base leading-7 text-[#E5E7EB] sm:text-lg">
+            Shop leases the way a real beat store should feel — clear licenses, stems when you need them, and a cart that
+            stays with you while the player keeps playing.
+          </p>
+          <a
+            href="#catalog"
+            className="mt-8 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-6 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(158,16,50,0.45)] transition hover:brightness-110 active:scale-[0.98]"
+          >
+            Shop the catalog
+          </a>
         </div>
       </section>
 
@@ -214,7 +206,7 @@ export function HomeStore() {
                 const inCart = items.some((item) => item.beatId === beat.id);
                 const justAdded = lastAddedId === beat.id;
                 return (
-                  <li key={beat.id} className={cx("lift-card rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-xl", active && "border-gold/50 shadow-[0_0_24px_rgba(225,29,72,0.2)]")}>
+                  <li key={beat.id} className={cx("lift-card rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-4 backdrop-blur-xl", active && "border-[#C81D48]/60 shadow-[0_0_24px_rgba(158,16,50,0.25)]")}>
                     <div className="flex gap-3">
                       <CoverArt title={beat.title} gradient={beat.gradient} className="h-14 w-14 shrink-0 rounded-xl" />
                       <div className="min-w-0 flex-1">
@@ -255,7 +247,7 @@ export function HomeStore() {
               })}
             </ul>
 
-            <div className="hidden overflow-x-auto rounded-2xl border border-line bg-panel md:block">
+            <div className="hidden overflow-x-auto rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl md:block">
               <table className="min-w-full border-collapse text-left text-sm">
                 <thead className="border-b border-line-soft text-xs tracking-wide text-muted uppercase">
                   <tr>
@@ -323,7 +315,7 @@ export function HomeStore() {
             </div>
           </div>
 
-          <aside className="h-fit min-w-0 rounded-2xl border border-line bg-panel p-4 lg:sticky lg:top-20">
+          <aside className="h-fit min-w-0 rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-5 backdrop-blur-xl lg:sticky lg:top-20">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-display text-xl font-semibold text-foreground">Your cart</h3>
               <button type="button" className="text-xs font-semibold text-gold hover:underline" onClick={() => setCartOpen(true)}>
@@ -400,22 +392,22 @@ export function HomeStore() {
       <section className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 py-10">
           <h2 className="font-display text-2xl font-semibold text-foreground">Questions</h2>
-          <div className="glass-panel mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl">
+          <div className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
             {FAQS.map((item, index) => {
               const open = openFaq === index;
               return (
                 <div key={item.q}>
                   <button
                     type="button"
-                    className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition hover:bg-white/[0.03]"
+                    className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-white/[0.03]"
                     aria-expanded={open}
                     onClick={() => setOpenFaq(open ? null : index)}
                   >
-                    <span className="text-sm font-semibold text-foreground">{item.q}</span>
+                    <span className="text-sm font-semibold text-white">{item.q}</span>
                     <span
                       className={cx(
-                        "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-gold/40 text-sm font-bold text-gold transition",
-                        open && "bg-gold/15 shadow-[0_0_16px_rgba(225,29,72,0.25)]",
+                        "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#C81D48]/40 text-sm font-bold text-[#C81D48] transition",
+                        open && "bg-[#C81D48]/15 shadow-[0_0_16px_rgba(158,16,50,0.25)]",
                       )}
                       aria-hidden="true"
                     >
@@ -424,7 +416,7 @@ export function HomeStore() {
                   </button>
                   <div className={cx("faq-panel", open && "is-open")}>
                     <div>
-                      <p className="px-4 pb-4 text-sm leading-6 text-secondary">{item.a}</p>
+                      <p className="px-5 pb-5 text-sm leading-6 text-[#D1D5DB]">{item.a}</p>
                     </div>
                   </div>
                 </div>

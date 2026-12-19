@@ -18,7 +18,6 @@ export function SiteHeader() {
   const [accountOpen, setAccountOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
-  const navRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setNavOpen(false);
@@ -26,80 +25,39 @@ export function SiteHeader() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!accountOpen && !navOpen) return;
+    if (!accountOpen) return;
     const onPointer = (event: MouseEvent) => {
-      const target = event.target as Node;
-      if (accountOpen && !accountRef.current?.contains(target)) setAccountOpen(false);
-      if (navOpen && !navRef.current?.contains(target)) setNavOpen(false);
+      if (!accountRef.current?.contains(event.target as Node)) setAccountOpen(false);
     };
     window.addEventListener("mousedown", onPointer);
     return () => window.removeEventListener("mousedown", onPointer);
-  }, [accountOpen, navOpen]);
+  }, [accountOpen]);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [navOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/15 bg-[#0d0d11]/88 backdrop-blur-xl">
+    <header className="sticky top-0 z-30 border-b border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
       <div className="mx-auto flex h-14 min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
-        <div className="relative shrink-0 md:hidden" ref={navRef}>
-          <button
-            type="button"
-            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-foreground transition hover:border-gold/40 hover:bg-white/[0.07] active:scale-[0.98]"
-            aria-expanded={navOpen}
-            aria-label={navOpen ? "Close menu" : "Open menu"}
-            onClick={() => setNavOpen((open) => !open)}
-          >
-            <HamburgerIcon open={navOpen} />
-          </button>
-          {navOpen ? (
-            <div
-              role="navigation"
-              aria-label="Primary"
-              className="glass-panel absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl py-1"
-            >
-              {NAV.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  onClick={() => setNavOpen(false)}
-                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
-                >
-                  {item.label}
-                  {"vaultDot" in item && item.vaultDot ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
-                  ) : null}
-                </Link>
-              ))}
-              {!user ? (
-                <>
-                  <div className="my-1 border-t border-line" />
-                  <button
-                    type="button"
-                    className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-gold transition hover:bg-panel-hover"
-                    onClick={() => {
-                      setNavOpen(false);
-                      openAuth("signin");
-                    }}
-                  >
-                    Sign in
-                  </button>
-                  <button
-                    type="button"
-                    className="block w-full px-4 py-2.5 text-left text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
-                    onClick={() => {
-                      setNavOpen(false);
-                      openAuth("signup");
-                    }}
-                  >
-                    Create account
-                  </button>
-                </>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
+        <button
+          type="button"
+          className="grid h-9 w-9 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-foreground transition hover:border-[#C81D48]/40 hover:bg-white/[0.07] active:scale-[0.98] md:hidden"
+          aria-expanded={navOpen}
+          aria-label={navOpen ? "Close menu" : "Open menu"}
+          onClick={() => setNavOpen((open) => !open)}
+        >
+          <HamburgerIcon open={navOpen} />
+        </button>
 
         <Link
           href="/"
-          className="min-w-0 shrink truncate font-display text-sm font-bold tracking-[0.14em] text-foreground uppercase sm:tracking-[0.18em] sm:text-[15px]"
+          className="min-w-0 shrink truncate font-display text-sm font-bold tracking-[0.14em] text-white uppercase sm:tracking-[0.18em] sm:text-[15px]"
         >
           {BRAND_SHORT}
         </Link>
@@ -119,12 +77,12 @@ export function SiteHeader() {
                 aria-current={active ? "page" : undefined}
                 className={cx(
                   "inline-flex items-center gap-1.5 whitespace-nowrap text-sm transition",
-                  active ? "text-foreground" : "text-secondary hover:text-foreground",
+                  active ? "text-white" : "text-secondary hover:text-white",
                 )}
               >
                 {item.label}
                 {"vaultDot" in item && item.vaultDot ? (
-                  <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#C81D48]" aria-hidden="true" />
                 ) : null}
               </Link>
             );
@@ -144,13 +102,13 @@ export function SiteHeader() {
                 if (!catalogQuery) setSearchOpen(false);
               }}
               placeholder="Search beats…"
-              className="h-9 w-[7.5rem] rounded-full border border-line bg-[#161616] px-3 text-sm outline-none focus:border-gold sm:w-44 md:w-52"
+              className="h-9 w-[7.5rem] rounded-full border border-white/12 bg-[#0f0f13] px-3 text-sm outline-none focus:border-[#C81D48] sm:w-44 md:w-52"
               aria-label="Search beats"
             />
           ) : (
             <button
               type="button"
-              className="grid h-9 w-9 place-items-center rounded-full text-secondary transition hover:bg-panel hover:text-foreground"
+              className="grid h-9 w-9 place-items-center rounded-full text-secondary transition hover:bg-panel hover:text-white"
               aria-label="Search"
               onClick={() => setSearchOpen(true)}
             >
@@ -162,7 +120,7 @@ export function SiteHeader() {
             <div className="relative" ref={accountRef}>
               <button
                 type="button"
-                className="grid h-9 w-9 place-items-center rounded-full border border-line bg-panel text-sm font-semibold text-foreground"
+                className="grid h-9 w-9 place-items-center rounded-full border border-white/12 bg-[#0f0f13] text-sm font-semibold text-white"
                 aria-expanded={accountOpen}
                 aria-haspopup="menu"
                 aria-label={`${user.displayName} account menu`}
@@ -173,10 +131,10 @@ export function SiteHeader() {
               {accountOpen ? (
                 <div
                   role="menu"
-                  className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-xl"
+                  className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/95 py-1 shadow-xl backdrop-blur-xl"
                 >
-                  <div className="border-b border-line px-4 py-2.5">
-                    <p className="truncate text-sm font-semibold text-foreground">{user.displayName}</p>
+                  <div className="border-b border-white/10 px-4 py-2.5">
+                    <p className="truncate text-sm font-semibold text-white">{user.displayName}</p>
                     <p className="truncate text-xs text-muted">{user.email}</p>
                   </div>
                   <MenuLink href="/account" onClick={() => setAccountOpen(false)}>
@@ -202,7 +160,7 @@ export function SiteHeader() {
                   <button
                     type="button"
                     role="menuitem"
-                    className="block w-full px-4 py-2.5 text-left text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
+                    className="block w-full px-4 py-2.5 text-left text-sm text-secondary transition hover:bg-white/[0.04] hover:text-white"
                     onClick={() => {
                       setAccountOpen(false);
                       void signOut();
@@ -218,35 +176,103 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={() => openAuth("signin")}
-                className="inline-flex h-9 items-center rounded-full border border-line bg-panel px-3 text-sm font-semibold text-foreground transition hover:bg-panel-hover"
+                className="inline-flex h-9 items-center rounded-full border border-white/12 bg-transparent px-3 text-sm font-semibold text-white transition hover:border-[#C81D48]/40"
               >
-                Sign in
+                Log in
               </button>
               <button
                 type="button"
                 onClick={() => openAuth("signup")}
-                className="btn-crimson hidden h-9 items-center rounded-full px-3 text-sm font-semibold md:inline-flex"
+                className="hidden h-9 items-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-3 text-sm font-semibold text-white shadow-[0_0_18px_rgba(158,16,50,0.4)] md:inline-flex"
               >
-                Create account
+                Sign up
               </button>
             </div>
           )}
 
           <button
             type="button"
-            className="relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-foreground transition hover:border-gold/40 hover:bg-white/[0.07] active:scale-[0.98]"
+            className="relative grid h-9 w-9 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-white transition hover:border-[#C81D48]/40 hover:bg-white/[0.07] active:scale-[0.98]"
             aria-expanded={cartOpen}
             aria-controls="cart-title"
             aria-label={`Cart, ${items.length} items`}
             onClick={() => setCartOpen(true)}
           >
             <CartIcon />
-            <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(225,29,72,0.45)]">
+            <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-[#C81D48] px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(158,16,50,0.45)]">
               {items.length}
             </span>
           </button>
         </div>
       </div>
+
+      {navOpen ? (
+        <div className="fixed inset-0 z-50 md:hidden" role="dialog" aria-modal="true" aria-label="Mobile menu">
+          <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-md" aria-label="Close menu" onClick={() => setNavOpen(false)} />
+          <div className="absolute inset-y-0 left-0 flex w-full max-w-full flex-col border-r border-white/12 bg-[#0f0f13] p-5 shadow-2xl sm:max-w-sm">
+            <div className="flex items-center justify-between gap-3">
+              <p className="font-display text-sm font-bold tracking-[0.16em] text-white uppercase">{BRAND_SHORT}</p>
+              <button
+                type="button"
+                className="grid h-9 w-9 place-items-center rounded-full border border-white/12 text-secondary hover:text-white"
+                aria-label="Close menu"
+                onClick={() => setNavOpen(false)}
+              >
+                ×
+              </button>
+            </div>
+            <nav className="mt-8 flex flex-1 flex-col gap-1" aria-label="Mobile primary">
+              {NAV.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setNavOpen(false)}
+                  className="flex items-center justify-between rounded-xl px-3 py-3.5 text-lg font-semibold text-white transition hover:bg-white/[0.04]"
+                >
+                  <span>{item.label}</span>
+                  {"vaultDot" in item && item.vaultDot ? (
+                    <span className="h-2 w-2 rounded-full bg-[#C81D48]" aria-hidden="true" />
+                  ) : null}
+                </Link>
+              ))}
+            </nav>
+            {!user ? (
+              <div className="mt-auto space-y-3 border-t border-white/10 pt-5">
+                <button
+                  type="button"
+                  className="inline-flex h-12 w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-sm font-semibold text-white backdrop-blur-xl"
+                  onClick={() => {
+                    setNavOpen(false);
+                    openAuth("signin");
+                  }}
+                >
+                  Log in
+                </button>
+                <button
+                  type="button"
+                  className="inline-flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] text-sm font-semibold text-white shadow-[0_0_24px_rgba(158,16,50,0.45)]"
+                  onClick={() => {
+                    setNavOpen(false);
+                    openAuth("signup");
+                  }}
+                >
+                  Sign up
+                </button>
+              </div>
+            ) : (
+              <div className="mt-auto border-t border-white/10 pt-5">
+                <Link
+                  href="/account"
+                  onClick={() => setNavOpen(false)}
+                  className="inline-flex h-12 w-full items-center justify-center rounded-full border border-white/15 text-sm font-semibold text-white"
+                >
+                  Account
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : null}
     </header>
   );
 }
@@ -257,7 +283,7 @@ function MenuLink({ href, onClick, children }: { href: string; onClick: () => vo
       href={href}
       role="menuitem"
       onClick={onClick}
-      className="block px-4 py-2.5 text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
+      className="block px-4 py-2.5 text-sm text-secondary transition hover:bg-white/[0.04] hover:text-white"
     >
       {children}
     </Link>

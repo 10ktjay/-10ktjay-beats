@@ -1,0 +1,123 @@
+"use client";
+
+import { useEffect, useState, type FormEvent } from "react";
+import { isEmail } from "@/lib/format";
+import { Banner, primaryButton } from "@/components/ui";
+
+const STORAGE_KEY = "10k-newsletter-dismissed";
+
+export function NewsletterModal() {
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState("");
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState("");
+  const [note, setNote] = useState("");
+
+  useEffect(() => {
+    try {
+      if (window.localStorage.getItem(STORAGE_KEY) === "1") return;
+    } catch {
+      /* ignore */
+    }
+    const timer = window.setTimeout(() => setOpen(true), 2200);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  function dismiss() {
+    setOpen(false);
+    try {
+      window.localStorage.setItem(STORAGE_KEY, "1");
+    } catch {
+      /* ignore */
+    }
+  }
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    setError("");
+    setNote("");
+    if (!isEmail(email)) {
+      setError("Enter a valid email.");
+      return;
+    }
+    setPending(true);
+    try {
+      const response = await fetch("/api/subscribe", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: email.trim().toLowerCase(), offer: "new-drops-first" }),
+      });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; message?: string } | null;
+      if (!response.ok || !data?.ok) {
+        setError(data?.error ?? "Could not subscribe. Try again.");
+        return;
+      }
+      setNote(data.message ?? "You’re on the list for beat drops & VIP alerts.");
+      window.setTimeout(dismiss, 1400);
+    } catch {
+      setError("Could not reach subscribe. Try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[75] flex items-end justify-center p-4 sm:items-center">
+      <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-md" aria-label="Dismiss" onClick={dismiss} />
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="newsletter-title"
+        className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
+      >
+        <button
+          type="button"
+          onClick={dismiss}
+          className="absolute top-3 right-3 grid h-8 w-8 place-items-center rounded-full border border-white/12 text-secondary transition hover:text-white"
+          aria-label="Close"
+        >
+          ×
+        </button>
+        <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">Stay in the loop</p>
+        <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
+          Don&apos;t miss a drop
+        </h2>
+        <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">
+          Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.
+        </p>
+
+        <form onSubmit={onSubmit} className="mt-5 space-y-3">
+          <div className="flex overflow-hidden rounded-full border border-white/12 bg-black/40 focus-within:border-[#C81D48]">
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="Email address"
+              aria-label="Email address"
+              className="min-w-0 flex-1 border-0 bg-transparent px-4 py-3 text-sm text-white outline-none placeholder:text-muted"
+              autoComplete="email"
+            />
+            <button
+              type="submit"
+              disabled={pending}
+              className="m-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] text-white shadow-[0_0_18px_rgba(158,16,50,0.4)] disabled:opacity-50"
+              aria-label="Subscribe"
+            >
+              →
+            </button>
+          </div>
+          {error ? <Banner tone="error">{error}</Banner> : null}
+          {note ? <Banner tone="ok">{note}</Banner> : null}
+          <button type="submit" className={primaryButton + " w-full"} disabled={pending}>
+            {pending ? "Subscribing…" : "Subscribe"}
+          </button>
+        </form>
+        <button type="button" onClick={dismiss} className="mt-3 w-full text-center text-xs text-muted hover:text-secondary">
+          No thanks
+        </button>
+      </div>
+    </div>
+  );
+}

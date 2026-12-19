@@ -16,7 +16,7 @@ import { cx, isEmail, isHttpUrl, money } from "@/lib/format";
 import type { MixPackage } from "@/lib/types";
 import { ABPlayer } from "@/components/ab-player";
 import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
-import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
+import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
 
 type TabId = "mix" | "video";
 type Payment = "deposit" | "full";
@@ -538,24 +538,34 @@ function PackageCard({
       type="button"
       onClick={() => onSelect(item.id)}
       className={cx(
-        "rounded-2xl border p-4 text-left transition",
-        active ? "border-gold bg-panel" : "border-line bg-panel hover:border-gold/40",
+        "rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-5 text-left backdrop-blur-xl transition sm:p-6",
+        active || featured
+          ? "border-[#C81D48] shadow-[0_0_24px_rgba(158,16,50,0.22)]"
+          : "hover:border-[#C81D48]/40",
         featured && "sm:col-span-2",
       )}
     >
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className={cx("font-semibold", active ? "text-gold" : "text-foreground")}>{item.name}</p>
-          <p className="mt-1 text-sm leading-6 text-secondary">{item.summary}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <p className={cx("font-semibold text-white", (active || featured) && "text-[#C81D48]")}>{item.name}</p>
+            {featured ? <PopularBadge /> : null}
+          </div>
+          <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">{item.summary}</p>
         </div>
-        <p className="shrink-0 text-lg font-semibold text-gold">{money(item.price)}</p>
+        <p className="shrink-0 text-lg font-semibold text-[#C81D48]">{money(item.price)}</p>
       </div>
-      <ul className="mt-3 space-y-1 text-xs text-muted">
+      <ul className="mt-4 space-y-2 text-sm text-[#D1D5DB]">
         {item.includes.map((line) => (
-          <li key={line}>· {line}</li>
+          <li key={line} className="flex gap-2">
+            <span className="mt-0.5 text-[#C81D48]" aria-hidden="true">
+              ✓
+            </span>
+            <span>{line}</span>
+          </li>
         ))}
       </ul>
-      <p className="mt-3 text-xs text-secondary">
+      <p className="mt-4 text-xs text-secondary">
         {packageTurnaroundLabel(item)} · rush +{money(item.rush)}
       </p>
     </button>

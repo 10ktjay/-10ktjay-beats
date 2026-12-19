@@ -6,7 +6,8 @@ import { ACCOUNT_TIERS, type AccountTierId } from "@/lib/account-data";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, isEmail, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
-import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
+import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
+import { createClientOrNull } from "@/utils/supabase/client";
 
 async function startMembershipCheckout(tier: "insider" | "vip") {
   const response = await fetch("/api/checkout/membership", {
@@ -40,14 +41,48 @@ export function AuthModal() {
   const [artistName, setArtistName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
+  const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
+  const [forgotPending, setForgotPending] = useState(false);
 
   if (!authOpen) return null;
+
+  async function onForgotPassword() {
+    setError("");
+    setNote("");
+    if (!isEmail(email)) {
+      setError("Enter your email above, then tap Forgot password.");
+      return;
+    }
+    const client = createClientOrNull();
+    if (!client) {
+      setError("Password reset needs Supabase Auth configured.");
+      return;
+    }
+    setForgotPending(true);
+    try {
+      const redirectTo = `${window.location.origin}/account`;
+      const { error: resetError } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        redirectTo,
+      });
+      if (resetError) {
+        setError(resetError.message);
+        return;
+      }
+      setNote("Check your email for a password reset link.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not send reset email.");
+    } finally {
+      setForgotPending(false);
+    }
+  }
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     setError("");
+    setNote("");
     if (authMode === "signup" && artistName.trim().length < 2) {
       setError("Add an artist name.");
       return;
@@ -117,28 +152,21 @@ export function AuthModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="glass-panel relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl p-5"
+        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
       >
         <div className="flex items-center justify-between gap-3">
-          <h2 id="auth-title" className="font-display text-2xl font-semibold text-foreground">
+          <h2 id="auth-title" className="font-display text-2xl font-semibold text-white">
             {authMode === "signin" ? "Sign in" : "Create account"}
           </h2>
-          <button type="button" onClick={closeAuth} className="text-sm text-secondary hover:text-foreground">
+          <button type="button" onClick={closeAuth} className="text-sm text-secondary hover:text-white">
             Close
           </button>
         </div>
-        <p className="mt-2 text-sm text-secondary">
+        <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">
           {authMode === "signin"
-            ? supabaseReady
-              ? "Sign in with your Supabase email and password to open Your studio."
-              : "Pick up Your studio, downloads, submissions, and membership tier (local mock)."
-            : "Choose Free, Insider, or VIP to start. Free needs no card. Paid tiers create your profile, then open Stripe Checkout."}
+            ? "Welcome back — open Your studio, downloads, and bookings."
+            : "Choose Free, Insider, or VIP. Free needs no card. Paid tiers continue to Stripe Checkout."}
         </p>
-        {supabaseReady ? (
-          <p className="mt-2 text-xs text-gold">Supabase Auth connected · profiles sync to your project.</p>
-        ) : (
-          <p className="mt-2 text-xs text-muted">Supabase env missing — using local mock auth fallback.</p>
-        )}
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4">
           {authMode === "signup" ? (
@@ -168,26 +196,28 @@ export function AuthModal() {
                         aria-pressed={active}
                         className={cx(
                           "rounded-xl border px-3 py-3 text-left transition",
-                          active ? "border-gold bg-canvas" : "border-line bg-canvas hover:border-gold/40",
+                          active
+                            ? "border-[#C81D48] bg-[#0f0f13] shadow-[0_0_16px_rgba(158,16,50,0.25)]"
+                            : "border-white/12 bg-black/30 hover:border-[#C81D48]/40",
                         )}
                       >
                         <span className="flex items-center justify-between gap-1">
-                          <span className="text-sm font-semibold text-foreground">{tier.name}</span>
-                          {tier.best ? <span className="text-[9px] font-bold text-gold uppercase">Best</span> : null}
+                          <span className="text-sm font-semibold text-white">{tier.name}</span>
+                          {tier.best ? <PopularBadge /> : null}
                         </span>
-                        <span className="mt-1 block text-xs font-semibold text-gold">
+                        <span className="mt-1 block text-xs font-semibold text-[#C81D48]">
                           {tier.price === 0 ? "$0/mo" : money(tier.price) + "/mo"}
                         </span>
-                        <span className="mt-1 block text-[11px] leading-4 text-muted">{tier.tagline}</span>
+                        <span className="mt-1 block text-[11px] leading-4 text-[#D1D5DB]">{tier.tagline}</span>
                       </button>
                     );
                   })}
                 </div>
                 {signupTier !== "free" ? (
-                  <p className="mt-2 rounded-xl border border-gold/30 bg-canvas px-3 py-2 text-xs leading-5 text-secondary">
+                  <p className="mt-2 rounded-xl border border-[#C81D48]/30 bg-black/30 px-3 py-2 text-xs leading-5 text-[#D1D5DB]">
                     After your account is created, you’ll continue to Stripe Checkout for{" "}
                     {signupTier === "vip" ? "VIP" : "Insider"}. Support:{" "}
-                    <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
+                    <a className="text-[#C81D48] hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
                       {STUDIO_EMAIL}
                     </a>
                     .
@@ -209,21 +239,46 @@ export function AuthModal() {
           </Field>
 
           {supabaseReady ? (
-            <Field label="Password" htmlFor="auth-password" hint="Required for Supabase Auth (min 6 characters).">
-              <input
-                id="auth-password"
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className={inputClass}
-                autoComplete={authMode === "signup" ? "new-password" : "current-password"}
-              />
-            </Field>
+            <div>
+              <Field label="Password" htmlFor="auth-password" hint="Min 6 characters.">
+                <div className="relative">
+                  <input
+                    id="auth-password"
+                    type={showPassword ? "text" : "password"}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    className={cx(inputClass, "pr-12")}
+                    autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+                  />
+                  <button
+                    type="button"
+                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted transition hover:text-white"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    onClick={() => setShowPassword((value) => !value)}
+                  >
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                  </button>
+                </div>
+              </Field>
+              {authMode === "signin" ? (
+                <div className="mt-2 flex justify-end">
+                  <button
+                    type="button"
+                    className="text-xs font-semibold text-[#C81D48] hover:underline"
+                    disabled={forgotPending}
+                    onClick={() => void onForgotPassword()}
+                  >
+                    {forgotPending ? "Sending…" : "Forgot password?"}
+                  </button>
+                </div>
+              ) : null}
+            </div>
           ) : null}
 
           {error ? <Banner tone="error">{error}</Banner> : null}
+          {note ? <Banner tone="ok">{note}</Banner> : null}
 
-          <button type="submit" className={primaryButton} disabled={pending}>
+          <button type="submit" className={primaryButton + " w-full"} disabled={pending}>
             {pending
               ? signupTier !== "free" && authMode === "signup"
                 ? "Creating account…"
@@ -236,13 +291,13 @@ export function AuthModal() {
           </button>
         </form>
 
-        <p className="mt-4 text-sm text-muted">
+        <p className="mt-4 text-center text-sm text-muted">
           {authMode === "signin" ? (
             <>
               New here?{" "}
               <button
                 type="button"
-                className="text-gold hover:underline"
+                className="font-semibold text-[#C81D48] hover:underline"
                 onClick={() => {
                   setAuthMode("signup");
                   setSignupTier("free");
@@ -254,7 +309,7 @@ export function AuthModal() {
           ) : (
             <>
               Already have an account?{" "}
-              <button type="button" className="text-gold hover:underline" onClick={() => setAuthMode("signin")}>
+              <button type="button" className="font-semibold text-[#C81D48] hover:underline" onClick={() => setAuthMode("signin")}>
                 Sign in
               </button>
             </>
@@ -262,5 +317,27 @@ export function AuthModal() {
         </p>
       </div>
     </div>
+  );
+}
+
+function EyeIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M12 5c5.5 0 9.5 4.5 10.5 6-.9 1.6-4.8 6-10.5 6S2.5 12.6 1.5 11C2.5 9.5 6.5 5 12 5zm0 2c-3.9 0-7.1 2.9-8.3 4 1.1 1.1 4.2 4 8.3 4s7.2-2.9 8.3-4c-1.1-1.1-4.3-4-8.3-4zm0 2.2a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6z"
+      />
+    </svg>
+  );
+}
+
+function EyeOffIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M3.3 2.9 2 4.2l3.1 3.1C3.5 8.5 2.2 9.9 1.5 11c1 1.6 4.9 6 10.5 6 1.7 0 3.2-.4 4.5-1l2.7 2.7 1.3-1.3L3.3 2.9zM12 7c-1.1 0-2.1.4-2.9 1l1.5 1.5c.4-.2.9-.3 1.4-.3a2.8 2.8 0 0 1 2.8 2.8c0 .5-.1 1-.3 1.4l1.5 1.5c.6-.8 1-1.8 1-2.9A4.8 4.8 0 0 0 12 7zm8.5 4c-.4.7-1.2 1.9-2.4 3.1l-1.4-1.4c.8-.8 1.4-1.6 1.8-2.1C17.2 9.4 14.8 7.5 12 7.1V5c5.5 0 9.5 4.5 10.5 6z"
+      />
+    </svg>
   );
 }
