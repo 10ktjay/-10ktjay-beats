@@ -204,19 +204,40 @@ export function SubmissionsDesk({
       }
 
       const hidden = Boolean(data.isHidden ?? nextHidden);
-      if (filter === "hidden" && !hidden) {
-        const remaining = items.filter((item) => `${item.kind}:${item.id}` !== targetKey);
-        setItems(remaining);
-        setActiveKey(remaining[0] ? `${remaining[0].kind}:${remaining[0].id}` : null);
-      } else {
-        setItems((prev) =>
-          prev.map((item) =>
-            `${item.kind}:${item.id}` === targetKey ? { ...item, isHidden: hidden } : item,
-          ),
-        );
+      const patched: HubPin = { ...target, isHidden: hidden };
+
+      // Stay on this card so the same button can immediately undo.
+      setActiveKey(targetKey);
+      setItems((prev) => {
+        const exists = prev.some((item) => `${item.kind}:${item.id}` === targetKey);
+        if (exists) {
+          return prev.map((item) => (`${item.kind}:${item.id}` === targetKey ? patched : item));
+        }
+        return [patched, ...prev];
+      });
+      setNotice(hidden ? "Hidden from public site." : "Visible on public site again.");
+
+      // Soft refresh without dropping the selected row (Hidden tab would otherwise remove it).
+      try {
+        const refresh = await fetch(`/api/admin/hub?filter=${filter}`);
+        const refreshData = (await refresh.json().catch(() => null)) as {
+          ok?: boolean;
+          items?: HubPin[];
+          error?: string;
+          warnings?: string[];
+          partialErrors?: string[];
+        } | null;
+        if (refresh.ok && refreshData?.ok) {
+          const next = refreshData.items ?? [];
+          const stillThere = next.some((item) => `${item.kind}:${item.id}` === targetKey);
+          setItems(stillThere ? next.map((item) => (`${item.kind}:${item.id}` === targetKey ? { ...item, isHidden: hidden } : item)) : [patched, ...next]);
+          setActiveKey(targetKey);
+          const notes = [...(refreshData.warnings ?? []), ...(refreshData.partialErrors ?? [])];
+          if (notes.length) setWarning(notes.join(" · "));
+        }
+      } catch {
+        // Local toggle state already applied.
       }
-      setNotice(hidden ? "Hidden from public site." : "Now visible on public site.");
-      await load();
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
     } finally {
@@ -455,7 +476,7 @@ export function SubmissionsDesk({
                     onClick={() => void toggleVisibility()}
                     title={isOwner ? undefined : "Master Owner only"}
                   >
-                    {active.isHidden ? "Show on site" : "Hide from site"}
+                    {active.isHidden ? "Unhide (Show on site)" : "Hide from site"}
                   </button>
                   <button
                     type="button"
