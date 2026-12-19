@@ -51,6 +51,9 @@ export type BookingRow = {
   mix_notes: string | null;
   client_email: string | null;
   payment_option: string | null;
+  attestation_hash?: string | null;
+  attested_at?: string | null;
+  consent_granted?: boolean | null;
 };
 
 export type ReactionRow = {
@@ -67,6 +70,9 @@ export type ReactionRow = {
   social_handle: string | null;
   consent_public: boolean | null;
   feedback_focus: string | null;
+  attestation_hash?: string | null;
+  attested_at?: string | null;
+  consent_granted?: boolean | null;
 };
 
 export type ActivityRow = {

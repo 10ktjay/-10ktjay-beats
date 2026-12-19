@@ -1,0 +1,38 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import { VaultView } from "@/components/vault-view";
+import { fetchPublishedReleases } from "@/lib/supabase/studio";
+import { createClientOrNull } from "@/utils/supabase/server";
+
+export const metadata: Metadata = {
+  title: "Vault",
+  description: "Beat tapes, DJ mixes, and member vault releases from 10K UNDERGROUNDMIX.",
+};
+
+export default function VaultPage() {
+  return (
+    <Suspense fallback={<VaultFallback />}>
+      <VaultReleases />
+    </Suspense>
+  );
+}
+
+async function VaultReleases() {
+  const releases = await loadReleases();
+  return <VaultView releases={releases} />;
+}
+
+function VaultFallback() {
+  return <div className="mx-auto max-w-3xl px-4 py-16 text-sm text-muted">Loading vault…</div>;
+}
+
+async function loadReleases() {
+  const client = await createClientOrNull();
+  if (!client) return [];
+  try {
+    return await fetchPublishedReleases(client);
+  } catch (err) {
+    console.info("Vault releases fetch skipped:", err instanceof Error ? err.message : err);
+    return [];
+  }
+}

@@ -12,6 +12,7 @@ const LEGAL = [
   { href: "/terms", label: "Terms" },
   { href: "/licensing", label: "Licensing" },
   { href: "/privacy", label: "Privacy" },
+  { href: "/dmca", label: "DMCA" },
   { href: "/refund-policy", label: "Refund Policy" },
 ];
 
@@ -86,7 +87,7 @@ export function SiteFooter() {
           <p className="text-xs font-semibold tracking-[0.18em] text-muted uppercase">Studio</p>
           <ul className="mt-3 space-y-2 text-sm text-secondary">
             <li><Link href="/" className="hover:text-foreground">Beats</Link></li>
-            <li><Link href="/members/vault" className="hover:text-foreground">Vault</Link></li>
+            <li><Link href="/vault" className="hover:text-foreground">Vault</Link></li>
             <li><Link href="/services" className="hover:text-foreground">Mixing & Mastering</Link></li>
             <li><Link href="/react" className="hover:text-foreground">Listen & React</Link></li>
             <li><Link href="/members" className="hover:text-foreground">Memberships</Link></li>

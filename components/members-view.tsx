@@ -139,7 +139,7 @@ export function MembersView() {
       </p>
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/members/vault" className={ghostButton}>
+        <Link href="/vault" className={ghostButton}>
           Preview the member vault
         </Link>
         <Link href="/account" className={ghostButton}>

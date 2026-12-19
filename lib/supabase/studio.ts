@@ -1,12 +1,17 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type {
+  AccountTierId,
   HistoryEvent,
   HistoryKind,
   MixBooking,
+  NotificationPrefs,
   OrderRecord,
   ReactSubmission,
 } from "@/lib/account-data";
+import type { AttestationRecord } from "@/lib/attestation";
+import type { AuthUser } from "@/lib/auth-types";
 import type { Beat } from "@/lib/types";
+import type { VaultRelease, VaultTrack } from "@/lib/vault";
 import {
   mapActivityRow,
   mapBeatRow,
@@ -16,8 +21,6 @@ import {
   mapReactionRow,
 } from "@/lib/supabase/mappers";
 import { mapActivityCategory, notificationsEnabled, type ProfilePatch } from "@/lib/supabase/types";
-import type { AuthUser } from "@/lib/auth-types";
-import type { NotificationPrefs } from "@/lib/account-data";
 
 export async function fetchBeats(client: SupabaseClient): Promise<Beat[]> {
   const { data, error } = await client
@@ -193,6 +196,7 @@ export async function insertBooking(
     notes: string;
     stemLink: string;
     referenceUrl: string;
+    attestation?: AttestationRecord;
   },
 ) {
   const { data, error } = await client
@@ -209,6 +213,9 @@ export async function insertBooking(
       mix_notes: input.notes || null,
       stems_url: input.stemLink || null,
       reference_url: input.referenceUrl || null,
+      attestation_hash: input.attestation?.attestation_hash ?? null,
+      attested_at: input.attestation?.attested_at ?? null,
+      consent_granted: input.attestation?.consent_granted ?? false,
     })
     .select("id")
     .single();
@@ -230,6 +237,7 @@ export async function insertReaction(
     trackUrl: string;
     consentPublic: boolean;
     email: string;
+    attestation?: AttestationRecord;
   },
 ) {
   const { data, error } = await client
@@ -246,11 +254,82 @@ export async function insertReaction(
       track_url: input.trackUrl || null,
       consent_public: input.consentPublic,
       status: "Queued",
+      attestation_hash: input.attestation?.attestation_hash ?? null,
+      attested_at: input.attestation?.attested_at ?? null,
+      consent_granted: input.attestation?.consent_granted ?? false,
     })
     .select("id")
     .single();
   if (error) throw error;
   return data;
+}
+
+export async function fetchPublishedReleases(client: SupabaseClient): Promise<VaultRelease[]> {
+  const { data, error } = await client
+    .from("releases")
+    .select(
+      "id,creator_id,title,type,cover_url,release_date,min_tier,is_published,attestation_hash,created_at,tracks(id,release_id,track_number,title,duration_sec,r2_audio_key,waveform_json,allow_offline_download,created_at)",
+    )
+    .eq("is_published", true)
+    .order("created_at", { ascending: false });
+  if (error) throw error;
+  return (data ?? []).map(mapReleaseRow);
+}
+
+function mapReleaseRow(row: {
+  id: string;
+  creator_id: string | null;
+  title: string;
+  type: VaultRelease["type"];
+  cover_url: string | null;
+  release_date: string | null;
+  min_tier: AccountTierId | string;
+  is_published: boolean;
+  attestation_hash: string | null;
+  created_at: string;
+  tracks?: Array<{
+    id: string;
+    release_id: string;
+    track_number: number;
+    title: string;
+    duration_sec: number | null;
+    r2_audio_key: string | null;
+    waveform_json: unknown;
+    allow_offline_download: boolean;
+    created_at: string;
+  }> | null;
+}): VaultRelease {
+  const tracks: VaultTrack[] = (row.tracks ?? [])
+    .map((track) => ({
+      id: track.id,
+      releaseId: track.release_id,
+      trackNumber: track.track_number,
+      title: track.title,
+      durationSec: track.duration_sec,
+      r2AudioKey: track.r2_audio_key,
+      waveformJson: track.waveform_json,
+      allowOfflineDownload: track.allow_offline_download,
+      createdAt: track.created_at,
+    }))
+    .sort((a, b) => a.trackNumber - b.trackNumber);
+
+  const tier = (["free", "insider", "vip"].includes(String(row.min_tier))
+    ? row.min_tier
+    : "free") as AccountTierId;
+
+  return {
+    id: row.id,
+    creatorId: row.creator_id,
+    title: row.title,
+    type: row.type,
+    coverUrl: row.cover_url,
+    releaseDate: row.release_date,
+    minTier: tier,
+    isPublished: row.is_published,
+    attestationHash: row.attestation_hash,
+    createdAt: row.created_at,
+    tracks,
+  };
 }
 
 export function prefsToEmailFlag(prefs: NotificationPrefs) {

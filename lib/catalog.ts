@@ -29,7 +29,7 @@ export const SOCIALS = [
 
 export const NAV = [
   { href: "/", label: "Beats" },
-  { href: "/members/vault", label: "Vault", vaultDot: true },
+  { href: "/vault", label: "Vault", vaultDot: true },
   { href: "/services", label: "Mixing" },
   { href: "/react", label: "React" },
   { href: "/#contact", label: "Contact" },

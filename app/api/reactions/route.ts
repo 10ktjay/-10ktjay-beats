@@ -1,3 +1,4 @@
+import { buildAttestation } from "@/lib/attestation";
 import { FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
 import { uploadToR2 } from "@/lib/r2";
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
   const trackUrl = text(form, "trackUrl");
   const consent = text(form, "consent");
   const email = text(form, "email").toLowerCase();
+  const rightsCleared = text(form, "rightsCleared") === "true";
   const upload = form.get("track");
   const file = upload instanceof File && upload.size > 0 ? upload : null;
   const inbox = getBookingInbox();
@@ -41,6 +43,9 @@ export async function POST(request: Request) {
   if (file && file.size > MAX_FILE) return error("File is over 30 MB. Paste a link instead.", 413);
   if (consent !== "public" && consent !== "private") return error("Choose a consent option.");
   if (consent === "private" && !isEmail(email)) return error("Private feedback needs an email.");
+  if (!rightsCleared) {
+    return error("Confirm you own or have cleared rights to the audio you are submitting.");
+  }
 
   const consentLabel = consent === "public" ? "Public / Map" : "Private Email Feedback";
 
@@ -58,16 +63,28 @@ export async function POST(request: Request) {
   }
 
   const storedTrackUrl = trackUrl || r2Url || (r2Key ? `r2://${r2Key}` : "");
+  const assetLabel = file?.name || trackUrl || storedTrackUrl || trackTitle;
 
   let persisted = false;
   const supabase = await createClientOrNull();
+  let userId: string | null = null;
   if (supabase) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  }
+
+  const attestation = buildAttestation({
+    emailOrUserId: userId ?? (email || artistName),
+    filenameOrUrl: assetLabel,
+    consentGranted: rightsCleared,
+  });
+
+  if (supabase) {
     try {
       await insertReaction(supabase, {
-        userId: user?.id ?? null,
+        userId,
         artistName,
         trackTitle,
         genre,
@@ -78,10 +95,11 @@ export async function POST(request: Request) {
         trackUrl: storedTrackUrl,
         consentPublic: consent === "public",
         email,
+        attestation,
       });
       persisted = true;
-      if (user?.id) {
-        await insertActivity(supabase, user.id, {
+      if (userId) {
+        await insertActivity(supabase, userId, {
           kind: "submission",
           title: "Listen & React submitted",
           detail: `${trackTitle} · ${consentLabel} · Queued`,
@@ -111,6 +129,9 @@ export async function POST(request: Request) {
       `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
       `Consent: ${consentLabel}`,
       `Private email: ${consent === "private" ? email : "—"}`,
+      `Rights consent: ${rightsCleared ? "granted" : "missing"}`,
+      `Attestation hash: ${attestation.attestation_hash}`,
+      `Attested at: ${attestation.attested_at}`,
       ``,
       `Bio:`,
       bio,
@@ -148,6 +169,8 @@ export async function POST(request: Request) {
     persisted,
     emailed: mail.ok && !mail.stubbed,
     r2Key,
+    attestationHash: attestation.attestation_hash,
+    attestedAt: attestation.attested_at,
     message: `${baseMessage}${mailNote}${r2Note}`,
   });
 }

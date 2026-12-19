@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Manrope, Syne } from "next/font/google";
 import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider } from "@/components/auth-provider";
@@ -21,15 +21,38 @@ const manrope = Manrope({
   weight: ["400", "500", "600", "700"],
 });
 
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
+    { media: "(prefers-color-scheme: light)", color: "#09090b" },
+  ],
+  colorScheme: "dark",
+};
+
 export const metadata: Metadata = {
   title: {
     default: BRAND_NAME,
     template: `%s · ${BRAND_NAME}`,
   },
   description: `Type beats, mixing and mastering, and listen-and-react sessions from ${BRAND_NAME}. Bookings: ${STUDIO_EMAIL}.`,
+  applicationName: BRAND_NAME,
+  appleWebApp: {
+    capable: true,
+    title: BRAND_NAME,
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  other: {
+    "mobile-web-app-capable": "yes",
+  },
   icons: {
-    icon: "/brand/10ktjay-logo.jpg",
-    apple: "/brand/10ktjay-logo.jpg",
+    icon: [
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [{ url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 

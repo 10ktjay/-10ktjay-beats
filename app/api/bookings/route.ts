@@ -1,3 +1,4 @@
+import { buildAttestation } from "@/lib/attestation";
 import { packageById } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
 import { uploadToR2 } from "@/lib/r2";
@@ -60,16 +61,28 @@ export async function POST(request: Request) {
   }
 
   const stemsStored = r2Url || (r2Key ? `r2://${r2Key}` : "") || stemLink;
+  const assetLabel = file?.name || stemLink || stemsStored || projectTitle;
 
   let persisted = false;
   const supabase = await createClientOrNull();
+  let userId: string | null = null;
   if (supabase) {
     const {
       data: { user },
     } = await supabase.auth.getUser();
+    userId = user?.id ?? null;
+  }
+
+  const attestation = buildAttestation({
+    emailOrUserId: userId ?? email,
+    filenameOrUrl: assetLabel,
+    consentGranted: rightsCleared,
+  });
+
+  if (supabase) {
     try {
       await insertBooking(supabase, {
-        userId: user?.id ?? null,
+        userId,
         clientName: name,
         email,
         projectTitle,
@@ -79,10 +92,11 @@ export async function POST(request: Request) {
         notes,
         stemLink: stemsStored,
         referenceUrl,
+        attestation,
       });
       persisted = true;
-      if (user?.id) {
-        await insertActivity(supabase, user.id, {
+      if (userId) {
+        await insertActivity(supabase, userId, {
           kind: "booking",
           title: "Mix booking submitted",
           detail: `${projectTitle} · ${pack.name} · ${paymentLabel}`,
@@ -115,6 +129,9 @@ export async function POST(request: Request) {
       `R2 key: ${r2Key || "—"}`,
       `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
       `Mix notes: ${notes || "—"}`,
+      `Rights consent: ${rightsCleared ? "granted" : "missing"}`,
+      `Attestation hash: ${attestation.attestation_hash}`,
+      `Attested at: ${attestation.attested_at}`,
       `Saved to Supabase: ${persisted ? "yes" : "no"}`,
     ].join("\n"),
   });
@@ -158,6 +175,8 @@ export async function POST(request: Request) {
     emailed: mailed,
     stubbed,
     r2Key,
+    attestationHash: attestation.attestation_hash,
+    attestedAt: attestation.attested_at,
     notesReceived: notes.length > 0,
     message: mailed
       ? `Booking received for ${projectTitle}. Confirmation emailed to ${email}; studio notice sent to ${inbox}. Due today: $${dueToday.toFixed(2)}.${r2Note}`

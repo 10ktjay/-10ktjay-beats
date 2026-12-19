@@ -33,6 +33,7 @@ export function ReactStudio() {
   const [trackUrl, setTrackUrl] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [consent, setConsent] = useState<Consent>("");
+  const [rightsCleared, setRightsCleared] = useState(false);
   const [email, setEmail] = useState("");
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -73,6 +74,9 @@ export function ReactStudio() {
     if (file && file.size > 30 * 1024 * 1024) return setError("That file is over 30 MB. Paste a link instead.");
     if (consent !== "public" && consent !== "private") return setError("Choose a consent option. It is required.");
     if (consent === "private" && !isEmail(email)) return setError("Private feedback needs an email.");
+    if (!rightsCleared) {
+      return setError("Confirm you own or have cleared rights to the audio you are submitting.");
+    }
 
     const body = new FormData();
     body.set("artistName", artistName.trim());
@@ -86,6 +90,7 @@ export function ReactStudio() {
     body.set("trackUrl", trackUrl.trim());
     body.set("consent", consent);
     body.set("email", consent === "private" ? email.trim() : "");
+    body.set("rightsCleared", "true");
     if (file) body.set("track", file);
 
     setPending(true);
@@ -259,10 +264,24 @@ export function ReactStudio() {
           </div>
         ) : null}
 
+        <label className="mt-5 flex items-start gap-3 border border-line bg-canvas p-3 text-sm leading-6 text-secondary">
+          <input
+            type="checkbox"
+            checked={rightsCleared}
+            onChange={(event) => setRightsCleared(event.target.checked)}
+            className="mt-1 h-4 w-4 accent-gold"
+            required
+          />
+          <span>
+            I confirm I own or have cleared all rights to this audio (including samples and featured artists) and that
+            submitting it for Listen &amp; React does not transfer ownership.
+          </span>
+        </label>
+
         <div className="mt-5 space-y-3">
           {error ? <Banner tone="error">{error}</Banner> : null}
           {success ? <Banner tone="ok">{success}</Banner> : null}
-          <button type="submit" className={primaryButton} disabled={pending || Boolean(success)}>
+          <button type="submit" className={primaryButton} disabled={pending || Boolean(success) || !rightsCleared}>
             {pending ? "Sending…" : "Submit for Listen & React"}
           </button>
         </div>

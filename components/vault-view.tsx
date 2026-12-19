@@ -5,21 +5,104 @@ import Link from "next/link";
 import { VAULT_FILES } from "@/lib/catalog";
 import { ROYALTIES_GUIDE } from "@/lib/rights";
 import { cx } from "@/lib/format";
+import { formatDuration, releaseTypeLabel, type VaultRelease } from "@/lib/vault";
 
-export function VaultView() {
+export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
   const [unlocked, setUnlocked] = useState(false);
   const [openGuide, setOpenGuide] = useState<string | null>(ROYALTIES_GUIDE[0]?.id ?? null);
+  const [openRelease, setOpenRelease] = useState<string | null>(releases[0]?.id ?? null);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
       <p className="text-xs font-semibold tracking-wide text-muted uppercase">Members</p>
       <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Member vault</h1>
       <p className="mt-2 text-sm text-secondary">
-        Locked by default. Flip the preview to see what Insider and VIP downloads look like. This does not start a
-        subscription.
+        Beat tapes, DJ mixes, and member downloads. Published releases respect your membership tier. Flip the preview
+        to sample locked Insider / VIP files — that toggle does not start a subscription.
       </p>
 
-      <div className="mt-5 flex items-center justify-between gap-4 border border-line bg-panel px-4 py-3">
+      <section className="mt-8 border border-line bg-panel">
+        <div className="border-b border-line px-4 py-4">
+          <p className="text-xs font-semibold tracking-wide text-gold uppercase">Vault releases</p>
+          <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Beat tapes &amp; DJ mixes</h2>
+          <p className="mt-2 text-sm leading-6 text-secondary">
+            Published projects from the underground desk. Empty until the first drop is uploaded to R2 and marked live.
+          </p>
+        </div>
+
+        {releases.length === 0 ? (
+          <div className="px-4 py-10 text-center">
+            <p className="font-display text-lg font-semibold text-foreground">No releases yet</p>
+            <p className="mx-auto mt-2 max-w-md text-sm leading-6 text-muted">
+              When beat tapes and DJ mixes go live, they will appear here with cover art, tracklists, and tier access.
+              Check back after the next vault drop.
+            </p>
+          </div>
+        ) : (
+          <ul className="divide-y divide-line">
+            {releases.map((release) => {
+              const open = openRelease === release.id;
+              return (
+                <li key={release.id}>
+                  <button
+                    type="button"
+                    className="flex w-full items-start gap-4 px-4 py-4 text-left transition hover:bg-row-hover"
+                    aria-expanded={open}
+                    onClick={() => setOpenRelease(open ? null : release.id)}
+                  >
+                    <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md border border-line bg-canvas">
+                      {release.coverUrl ? (
+                        <img src={release.coverUrl} alt="" className="h-full w-full object-cover" />
+                      ) : (
+                        <div className="grid h-full place-items-center text-[10px] font-semibold tracking-wide text-muted uppercase">
+                          Cover
+                        </div>
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-foreground">{release.title}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {releaseTypeLabel(release.type)}
+                        {release.releaseDate ? ` · ${release.releaseDate}` : ""}
+                        {` · ${release.minTier} tier`}
+                        {release.tracks.length ? ` · ${release.tracks.length} tracks` : ""}
+                      </p>
+                    </div>
+                    <span className="text-gold">{open ? "−" : "+"}</span>
+                  </button>
+                  {open ? (
+                    <ol className="border-t border-line-soft bg-canvas px-4 py-3">
+                      {release.tracks.length === 0 ? (
+                        <li className="py-2 text-sm text-muted">Tracklist coming soon.</li>
+                      ) : (
+                        release.tracks.map((track) => {
+                          const duration = formatDuration(track.durationSec);
+                          return (
+                            <li
+                              key={track.id}
+                              className="flex items-center justify-between gap-3 border-b border-line-soft py-2 text-sm last:border-b-0"
+                            >
+                              <span className="text-secondary">
+                                <span className="mr-2 text-muted tabular-nums">{track.trackNumber}.</span>
+                                <span className="font-medium text-foreground">{track.title}</span>
+                              </span>
+                              <span className="shrink-0 text-xs text-muted">
+                                {duration ?? (track.allowOfflineDownload ? "Downloadable" : "Stream")}
+                              </span>
+                            </li>
+                          );
+                        })
+                      )}
+                    </ol>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <div className="mt-8 flex items-center justify-between gap-4 border border-line bg-panel px-4 py-3">
         <div>
           <p className="text-sm font-semibold text-foreground">{unlocked ? "Previewing unlocked downloads" : "Vault locked"}</p>
           <p className="text-xs text-muted">Preview unlocked member downloads</p>
