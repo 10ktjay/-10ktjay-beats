@@ -1,13 +1,15 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import { geocodeLocation } from "@/lib/geocode";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { collectMediaFromForm } from "@/lib/media-upload";
 import { uploadToR2 } from "@/lib/r2";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 import { insertActivity, insertReaction } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
 
-const MAX_FILE = 30 * 1024 * 1024;
+const MAX_FILE = 80 * 1024 * 1024;
 
 export async function POST(request: Request) {
   const banned = await requireUserNotBanned();
@@ -42,16 +44,18 @@ export async function POST(request: Request) {
   if (!FEEDBACK_FOCUSES.includes(focus as (typeof FEEDBACK_FOCUSES)[number])) {
     return error("Pick a feedback focus.");
   }
-  if (!file && !trackUrl) return error("Add a track URL or upload the song.");
   if (trackUrl && !isHttpUrl(trackUrl)) return error("Track links need to start with http:// or https://.");
-  if (file && file.size > MAX_FILE) return error("File is over 30 MB. Paste a link instead.", 413);
+  if (file && file.size > MAX_FILE) return error("File is over 80 MB. Paste a link instead.", 413);
   if (consent !== "public" && consent !== "private") return error("Choose a consent option.");
   if (consent === "private" && !isEmail(email)) return error("Private feedback needs an email.");
   if (!rightsCleared) {
-    return error("Confirm you own or have cleared rights to the audio you are submitting.");
+    return error("Confirm you own or have cleared rights to the media you are submitting.");
   }
 
   const consentLabel = consent === "public" ? "Public / Map" : "Private Email Feedback";
+
+  const collected = await collectMediaFromForm(form, "reactions");
+  if (collected.error) return error(collected.error);
 
   let r2Key: string | null = null;
   let r2Url: string | null = null;
@@ -64,10 +68,30 @@ export async function POST(request: Request) {
     r2Key = uploaded.key;
     r2Url = uploaded.url;
     r2Stubbed = uploaded.stubbed;
+    collected.media.unshift({
+      type: "audio",
+      url: uploaded.url || `r2://${uploaded.key}`,
+      r2_key: uploaded.key,
+      mime: file.type,
+      name: file.name,
+    });
   }
 
-  const storedTrackUrl = trackUrl || r2Url || (r2Key ? `r2://${r2Key}` : "");
+  if (trackUrl) {
+    collected.media.unshift({ type: "link", url: trackUrl, name: "Track link" });
+  }
+
+  if (collected.media.length === 0) {
+    return error("Add audio, video, photos, or an external link.");
+  }
+
+  const storedTrackUrl =
+    trackUrl ||
+    collected.media.find((m) => m.type === "audio" || m.type === "link")?.url ||
+    r2Url ||
+    (r2Key ? `r2://${r2Key}` : "");
   const assetLabel = file?.name || trackUrl || storedTrackUrl || trackTitle;
+  const coords = await geocodeLocation(location);
 
   let persisted = false;
   const supabase = await createClientOrNull();
@@ -100,6 +124,9 @@ export async function POST(request: Request) {
         consentPublic: consent === "public",
         email,
         attestation,
+        mediaAttachments: collected.media,
+        lat: coords?.lat ?? null,
+        lng: coords?.lng ?? null,
       });
       persisted = true;
       if (userId) {

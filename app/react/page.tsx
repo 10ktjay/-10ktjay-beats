@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { ReactStudio } from "@/components/react-studio";
+import { CommunityHub } from "@/components/community-hub";
 
 export const metadata: Metadata = {
-  title: "Listen & React",
-  description: "Send a song for a 10K UNDERGROUNDMIX listen and react, with a public map pin or private email feedback.",
+  title: "React · Q&A · Stories",
+  description:
+    "Unified community hub for listen & react submissions, Q&A, and anonymous stories — with map pins, audio, video, photos, and links.",
 };
 
 export default function ReactPage() {
-  return <ReactStudio />;
+  return <CommunityHub />;
 }

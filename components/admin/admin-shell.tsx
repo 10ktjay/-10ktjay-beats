@@ -7,11 +7,10 @@ import { useAuth } from "@/components/auth-provider";
 import { SignInGate } from "@/components/sign-in-gate";
 import { UsersPanel } from "@/components/admin/users-panel";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
-import { QaPanel } from "@/components/admin/qa-panel";
-import { StoriesPanel } from "@/components/admin/stories-panel";
+import { SubmissionsDesk } from "@/components/admin/submissions-desk";
 import { cx } from "@/lib/format";
 
-type TabId = "users" | "uploads" | "qa" | "stories";
+type TabId = "users" | "uploads" | "submissions";
 
 export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
   const { user, loading } = useAuth();
@@ -28,8 +27,7 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
         [
           { id: "users" as const, label: "Users & Members" },
           { id: "uploads" as const, label: "Uploads" },
-          { id: "qa" as const, label: "Q&A" },
-          { id: "stories" as const, label: "Stories" },
+          { id: "submissions" as const, label: "Submissions & Live Desk" },
         ] as const
       ).filter((item) => canAccessAdminTab(access, item.id)),
     [access],
@@ -49,8 +47,8 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
           </p>
         </section>
       ) : (
-        <div className="mx-auto max-w-7xl px-4 py-8">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className={cx(tab === "submissions" ? "px-4 py-8" : "mx-auto max-w-7xl px-4 py-8")}>
+          <div className={cx("flex flex-wrap items-start justify-between gap-4", tab === "submissions" && "mx-auto max-w-7xl")}>
             <div>
               <p className="text-xs font-semibold tracking-wide text-gold uppercase">Control room</p>
               <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Admin</h1>
@@ -60,12 +58,12 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
                 href="/admin/live-react"
                 className="inline-flex rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-ink transition hover:brightness-110"
               >
-                Live Reaction Desk
+                Open Live Stage
               </Link>
             ) : null}
           </div>
 
-          <div className="mt-6 flex gap-2 overflow-x-auto border-b border-line pb-px">
+          <div className={cx("mt-6 flex gap-2 overflow-x-auto border-b border-line pb-px", tab === "submissions" && "mx-auto max-w-7xl")}>
             {tabs.map((item) => (
               <button
                 key={item.id}
@@ -83,11 +81,12 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
             ))}
           </div>
 
-          <div className="mt-6">
+          <div className={cx("mt-6", tab === "submissions" && "mx-auto max-w-7xl")}>
             {tab === "users" && canAccessAdminTab(access, "users") ? <UsersPanel /> : null}
             {tab === "uploads" && canAccessAdminTab(access, "uploads") ? <UploadsPanel /> : null}
-            {tab === "qa" && canAccessAdminTab(access, "qa") ? <QaPanel /> : null}
-            {tab === "stories" && canAccessAdminTab(access, "stories") ? <StoriesPanel /> : null}
+            {tab === "submissions" && canAccessAdminTab(access, "submissions") ? (
+              <SubmissionsDesk embedded />
+            ) : null}
             {tabs.length === 0 ? (
               <p className="text-sm text-muted">No admin tabs available for this account.</p>
             ) : null}

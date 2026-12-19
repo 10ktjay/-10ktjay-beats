@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
-import { LiveReactDesk } from "@/components/admin/live-react-desk";
+import { SubmissionsDesk } from "@/components/admin/submissions-desk";
 
 export const metadata: Metadata = {
-  title: "Live Reaction Desk",
-  description: "Screen-share ready Listen & React desk for 10K UNDERGROUNDMIX.",
+  title: "Live Submissions Desk",
+  description: "Screen-share ready unified desk for reactions, Q&A, and stories.",
 };
 
 export default function LiveReactPage() {
-  return <LiveReactDesk />;
+  return <SubmissionsDesk streamSafe />;
 }

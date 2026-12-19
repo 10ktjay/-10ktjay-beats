@@ -244,6 +244,9 @@ export async function insertReaction(
     consentPublic: boolean;
     email: string;
     attestation?: AttestationRecord;
+    mediaAttachments?: unknown[];
+    lat?: number | null;
+    lng?: number | null;
   },
 ) {
   const { data, error } = await client
@@ -254,6 +257,7 @@ export async function insertReaction(
       track_title: input.trackTitle,
       genre: input.genre,
       location: input.location,
+      location_text: input.location,
       bio: input.bio,
       social_handle: input.handle,
       feedback_focus: input.focus,
@@ -263,6 +267,9 @@ export async function insertReaction(
       attestation_hash: input.attestation?.attestation_hash ?? null,
       attested_at: input.attestation?.attested_at ?? null,
       consent_granted: input.attestation?.consent_granted ?? false,
+      media_attachments: input.mediaAttachments ?? [],
+      lat: input.lat ?? null,
+      lng: input.lng ?? null,
     })
     .select("id")
     .single();

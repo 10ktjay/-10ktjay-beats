@@ -5,6 +5,7 @@ export const PERMISSION_KEYS = [
   "manage_memberships",
   "manage_uploads",
   "live_react_studio",
+  "manage_reactions",
   "manage_qa",
   "manage_stories",
 ] as const;
@@ -18,6 +19,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   manage_memberships: "Manage memberships",
   manage_uploads: "Manage uploads",
   live_react_studio: "Live Reaction Desk",
+  manage_reactions: "Manage reactions",
   manage_qa: "Moderate Q&A",
   manage_stories: "Moderate stories",
 };
@@ -54,7 +56,7 @@ export function hasAnyAdminAccess(input: {
 
 export function canAccessAdminTab(
   input: { email?: string | null; permissions?: PermissionsMap | null },
-  tab: "users" | "uploads" | "qa" | "stories" | "live",
+  tab: "users" | "uploads" | "qa" | "stories" | "live" | "submissions",
 ) {
   if (isMasterOwner(input.email)) return true;
   switch (tab) {
@@ -67,7 +69,19 @@ export function canAccessAdminTab(
     case "stories":
       return hasPermission(input, "manage_stories");
     case "live":
-      return hasPermission(input, "live_react_studio");
+      return (
+        hasPermission(input, "live_react_studio") ||
+        hasPermission(input, "manage_reactions") ||
+        hasPermission(input, "manage_qa") ||
+        hasPermission(input, "manage_stories")
+      );
+    case "submissions":
+      return (
+        hasPermission(input, "live_react_studio") ||
+        hasPermission(input, "manage_reactions") ||
+        hasPermission(input, "manage_qa") ||
+        hasPermission(input, "manage_stories")
+      );
     default:
       return false;
   }

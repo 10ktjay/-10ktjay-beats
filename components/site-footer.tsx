@@ -89,9 +89,7 @@ export function SiteFooter() {
             <li><Link href="/" className="hover:text-foreground">Beats</Link></li>
             <li><Link href="/vault" className="hover:text-foreground">Vault</Link></li>
             <li><Link href="/services" className="hover:text-foreground">Mixing & Mastering</Link></li>
-            <li><Link href="/react" className="hover:text-foreground">Listen & React</Link></li>
-            <li><Link href="/qa" className="hover:text-foreground">Q&amp;A</Link></li>
-            <li><Link href="/stories" className="hover:text-foreground">Stories</Link></li>
+            <li><Link href="/react" className="hover:text-foreground">React / Q&amp;A / Stories</Link></li>
             <li><Link href="/members" className="hover:text-foreground">Memberships</Link></li>
           </ul>
         </div>

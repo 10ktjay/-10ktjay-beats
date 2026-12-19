@@ -1,11 +1,5 @@
-import type { Metadata } from "next";
-import { QaView } from "@/components/qa-view";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Q&A",
-  description: "Ask 10K UNDERGROUNDMIX about mixing, beats, and the industry.",
-};
-
-export default function QaPage() {
-  return <QaView />;
+export default function QaRedirectPage() {
+  redirect("/react?tab=qa");
 }
