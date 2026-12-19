@@ -59,7 +59,7 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
             {canAccessAdminTab(access, "live") ? (
               <Link
                 href="/admin/live-react"
-                className="inline-flex rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-ink transition hover:brightness-110"
+                className="inline-flex rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
               >
                 Open Live Stage
               </Link>

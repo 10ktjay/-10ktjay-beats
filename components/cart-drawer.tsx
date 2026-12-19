@@ -82,11 +82,11 @@ export function CartDrawer() {
         aria-labelledby="cart-title"
         inert={cartOpen ? undefined : true}
         className={cx(
-          "absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l border-line bg-panel transition duration-200",
+          "absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l border-white/10 bg-black/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl transition duration-200",
           cartOpen ? "translate-x-0" : "translate-x-full",
         )}
       >
-        <div className="flex h-14 items-center justify-between border-b border-line px-4">
+        <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
           <h2 id="cart-title" className="font-display text-lg font-semibold text-foreground">
             Cart
           </h2>

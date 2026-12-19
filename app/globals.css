@@ -1,37 +1,44 @@
 @import "tailwindcss";
 
 :root {
-  --background: #09090b;
-  --canvas: #000000;
-  --panel: #111114;
-  --panel-hover: #1a1a1f;
-  --row-hover: #16161a;
-  --border: #262626;
-  --border-soft: #1f1f1f;
-  --gold: #d4af37;
-  --studio: #dc2626;
+  --background: #050507;
+  --canvas: #050507;
+  --panel: rgba(255, 255, 255, 0.04);
+  --panel-solid: #0c0c10;
+  --panel-hover: rgba(255, 255, 255, 0.07);
+  --row-hover: rgba(255, 255, 255, 0.05);
+  --border: rgba(255, 255, 255, 0.1);
+  --border-soft: rgba(255, 255, 255, 0.06);
+  --accent-red: #e11d48;
+  --accent-red-bright: #ff2442;
+  --accent-red-glow: #ff3b5c;
+  --accent-red-deep: #881337;
+  --accent-red-velvet: #4c0519;
+  /* Keep --gold / text-gold / bg-gold as aliases so existing classes re-theme to crimson */
+  --gold: var(--accent-red);
+  --studio: #e11d48;
   --foreground: #ffffff;
   --secondary: #a1a1aa;
   --muted: #71717a;
-  --ink: #0a0a0a;
+  --ink: #050507;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: #09090b;
-  --color-canvas: #000000;
-  --color-panel: #111114;
-  --color-panel-hover: #1a1a1f;
-  --color-row-hover: #16161a;
-  --color-line: #262626;
-  --color-line-soft: #1f1f1f;
-  --color-accent: #d4af37;
-  --color-gold: #d4af37;
-  --color-studio: #dc2626;
+  --color-background: #050507;
+  --color-canvas: #050507;
+  --color-panel: #0c0c10;
+  --color-panel-hover: #16161c;
+  --color-row-hover: #121218;
+  --color-line: rgba(255, 255, 255, 0.1);
+  --color-line-soft: rgba(255, 255, 255, 0.06);
+  --color-accent: #e11d48;
+  --color-gold: #e11d48;
+  --color-studio: #e11d48;
   --color-foreground: #ffffff;
   --color-secondary: #a1a1aa;
   --color-muted: #71717a;
-  --color-ink: #0a0a0a;
+  --color-ink: #050507;
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
 }
@@ -47,8 +54,8 @@ body {
 }
 
 ::selection {
-  background: #d4af37;
-  color: #0a0a0a;
+  background: #e11d48;
+  color: #ffffff;
 }
 
 fieldset {
@@ -61,13 +68,157 @@ fieldset {
 input,
 textarea,
 select {
-  accent-color: #d4af37;
+  accent-color: #e11d48;
 }
 
 input:-webkit-autofill {
   -webkit-text-fill-color: #ffffff;
   transition: background-color 9999s ease-out;
 }
+
+/* ---------------------------------------------------------------------------
+   Dark Liquid Glass
+--------------------------------------------------------------------------- */
+
+.glass-panel {
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(24px);
+  -webkit-backdrop-filter: blur(24px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 18px 48px rgba(0, 0, 0, 0.45);
+}
+
+.glass-soft {
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
+}
+
+.btn-crimson {
+  background: linear-gradient(180deg, #ff3b5c 0%, #e11d48 55%, #be123c 100%);
+  color: #ffffff;
+  box-shadow:
+    0 0 24px rgba(225, 29, 72, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms ease,
+    filter 180ms ease;
+}
+
+.btn-crimson:hover {
+  filter: brightness(1.08);
+  box-shadow:
+    0 0 32px rgba(255, 59, 92, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  transform: translateY(-1px);
+}
+
+.btn-crimson:active {
+  transform: scale(0.98);
+}
+
+.lift-card {
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 220ms ease,
+    box-shadow 220ms ease;
+}
+
+.lift-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(225, 29, 72, 0.45);
+  box-shadow: 0 0 28px rgba(225, 29, 72, 0.18);
+}
+
+/* ---------------------------------------------------------------------------
+   Ambient crimson glow layer
+--------------------------------------------------------------------------- */
+
+.ambient-glow {
+  z-index: 0;
+}
+
+.ambient-orb {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(120px);
+  opacity: 0.12;
+  will-change: transform;
+}
+
+.ambient-orb-a {
+  top: -10%;
+  left: -8%;
+  width: 42vw;
+  height: 42vw;
+  max-width: 520px;
+  max-height: 520px;
+  background: radial-gradient(circle, #ff3b5c 0%, #e11d48 40%, transparent 70%);
+  animation: glow-drift-a 16s ease-in-out infinite;
+}
+
+.ambient-orb-b {
+  top: 28%;
+  right: -12%;
+  width: 38vw;
+  height: 38vw;
+  max-width: 460px;
+  max-height: 460px;
+  background: radial-gradient(circle, #ff2442 0%, #881337 45%, transparent 72%);
+  opacity: 0.11;
+  animation: glow-drift-b 18s ease-in-out infinite;
+}
+
+.ambient-orb-c {
+  bottom: -8%;
+  left: 22%;
+  width: 34vw;
+  height: 34vw;
+  max-width: 420px;
+  max-height: 420px;
+  background: radial-gradient(circle, #e11d48 0%, #4c0519 50%, transparent 75%);
+  opacity: 0.1;
+  animation: glow-drift-c 14s ease-in-out infinite;
+}
+
+@keyframes glow-drift-a {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(4%, 6%, 0) scale(1.08);
+  }
+}
+
+@keyframes glow-drift-b {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(-5%, -4%, 0) scale(1.06);
+  }
+}
+
+@keyframes glow-drift-c {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(3%, -5%, 0) scale(1.1);
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Motion utilities
+--------------------------------------------------------------------------- */
 
 .headline-swap {
   animation: headline-rise 0.35s ease;
@@ -84,6 +235,53 @@ input:-webkit-autofill {
   }
 }
 
+.reveal-up {
+  animation: reveal-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes reveal-up {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pulse-ring {
+  box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+  animation: pulse-ring 1.8s ease-out infinite;
+}
+
+@keyframes pulse-ring {
+  0% {
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 10px rgba(225, 29, 72, 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgba(225, 29, 72, 0);
+  }
+}
+
+.faq-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 280ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.faq-panel.is-open {
+  grid-template-rows: 1fr;
+}
+
+.faq-panel > div {
+  overflow: hidden;
+}
+
+/* Map pins → crimson */
 .amber-pin {
   background: transparent;
   border: none;
@@ -97,16 +295,17 @@ input:-webkit-autofill {
 
 .pin-glow {
   inset: 2px;
-  background: rgba(212, 175, 55, 0.35);
+  background: rgba(225, 29, 72, 0.4);
 }
 
 .pin-core {
   inset: 8px;
-  background: #d4af37;
+  background: #e11d48;
 }
 
 .amber-pin.is-active .pin-core {
   inset: 6px;
+  background: #ff3b5c;
 }
 
 .status-live-dot {
@@ -114,11 +313,11 @@ input:-webkit-autofill {
   height: 0.45rem;
   width: 0.45rem;
   border-radius: 999px;
-  background: #dc2626;
+  background: #e11d48;
 }
 
 .leaflet-container {
-  background: #09090b;
+  background: #050507;
   font-family: inherit;
 }
 
@@ -128,23 +327,33 @@ input:-webkit-autofill {
 
 .leaflet-control-attribution {
   max-width: 70%;
-  background: rgba(9, 9, 11, 0.9) !important;
+  background: rgba(5, 5, 7, 0.9) !important;
   color: #71717a !important;
 }
 
 .leaflet-control-attribution a {
-  color: #d4af37 !important;
+  color: #e11d48 !important;
 }
 
 .leaflet-bar a,
 .leaflet-bar a:hover {
-  border-bottom-color: #262626;
-  background: #111114;
+  border-bottom-color: rgba(255, 255, 255, 0.1);
+  background: #0c0c10;
   color: #ffffff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .headline-swap {
-    animation: none;
+  .headline-swap,
+  .reveal-up,
+  .ambient-orb,
+  .pulse-ring,
+  .faq-panel {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .btn-crimson:hover,
+  .lift-card:hover {
+    transform: none;
   }
 }

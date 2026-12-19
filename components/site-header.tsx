@@ -37,12 +37,12 @@ export function SiteHeader() {
   }, [accountOpen, navOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-canvas">
+    <header className="sticky top-0 z-30 border-b border-white/10 bg-black/45 backdrop-blur-2xl">
       <div className="mx-auto flex h-14 min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <div className="relative shrink-0 md:hidden" ref={navRef}>
           <button
             type="button"
-            className="grid h-9 w-9 place-items-center rounded-full border border-line bg-panel text-foreground transition hover:bg-panel-hover"
+            className="grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-foreground transition hover:border-gold/40 hover:bg-white/[0.07] active:scale-[0.98]"
             aria-expanded={navOpen}
             aria-label={navOpen ? "Close menu" : "Open menu"}
             onClick={() => setNavOpen((open) => !open)}
@@ -53,7 +53,7 @@ export function SiteHeader() {
             <div
               role="navigation"
               aria-label="Primary"
-              className="absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-xl"
+              className="glass-panel absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl py-1"
             >
               {NAV.map((item) => (
                 <Link
@@ -225,7 +225,7 @@ export function SiteHeader() {
               <button
                 type="button"
                 onClick={() => openAuth("signup")}
-                className="hidden h-9 items-center rounded-full bg-gold px-3 text-sm font-semibold text-ink transition hover:brightness-110 md:inline-flex"
+                className="btn-crimson hidden h-9 items-center rounded-full px-3 text-sm font-semibold md:inline-flex"
               >
                 Create account
               </button>
@@ -234,14 +234,14 @@ export function SiteHeader() {
 
           <button
             type="button"
-            className="relative grid h-9 w-9 place-items-center rounded-full border border-line bg-panel text-foreground transition hover:bg-panel-hover"
+            className="relative grid h-9 w-9 place-items-center rounded-full border border-white/10 bg-white/[0.04] text-foreground transition hover:border-gold/40 hover:bg-white/[0.07] active:scale-[0.98]"
             aria-expanded={cartOpen}
             aria-controls="cart-title"
             aria-label={`Cart, ${items.length} items`}
             onClick={() => setCartOpen(true)}
           >
             <CartIcon />
-            <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-ink">
+            <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(225,29,72,0.45)]">
               {items.length}
             </span>
           </button>

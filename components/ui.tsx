@@ -1,16 +1,16 @@
 import type { ReactNode } from "react";
 
 export const inputClass =
-  "w-full rounded-xl border border-line bg-canvas px-3 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted focus:border-gold";
+  "w-full rounded-xl border border-white/10 bg-black/40 px-3 py-2.5 text-sm text-foreground outline-none transition placeholder:text-muted backdrop-blur-md focus:border-gold focus:shadow-[0_0_0_1px_rgba(225,29,72,0.35)]";
 
 export const primaryButton =
-  "inline-flex items-center justify-center gap-2 rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-ink transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
+  "btn-crimson inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:transform-none";
 
 export const ghostButton =
-  "inline-flex items-center justify-center gap-2 rounded-full border border-line bg-panel px-4 py-2.5 text-sm font-semibold text-foreground transition hover:bg-panel-hover disabled:cursor-not-allowed disabled:opacity-40";
+  "glass-soft inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold text-foreground transition hover:-translate-y-0.5 hover:border-gold/40 hover:bg-white/[0.07] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
 
 export const playButton =
-  "grid place-items-center rounded-full bg-studio text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40";
+  "grid place-items-center rounded-full bg-studio text-white shadow-[0_0_18px_rgba(225,29,72,0.35)] transition hover:brightness-110 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-40";
 
 export function Field({
   label,
@@ -46,8 +46,8 @@ export function Banner({
       role={tone === "error" ? "alert" : "status"}
       className={
         tone === "ok"
-          ? "rounded-xl border border-gold/40 bg-panel px-3 py-2 text-sm text-secondary"
-          : "rounded-xl border border-studio/50 bg-panel px-3 py-2 text-sm text-secondary"
+          ? "rounded-xl border border-gold/40 bg-black/40 px-3 py-2 text-sm text-secondary backdrop-blur-md"
+          : "rounded-xl border border-studio/50 bg-black/40 px-3 py-2 text-sm text-secondary backdrop-blur-md"
       }
     >
       {children}

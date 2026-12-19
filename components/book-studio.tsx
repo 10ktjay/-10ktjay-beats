@@ -171,8 +171,10 @@ function BookStudioInner() {
             type="button"
             onClick={() => setTab(item.id)}
             className={cx(
-              "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold",
-              tab === item.id ? "border-gold text-foreground" : "border-transparent text-secondary",
+              "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold transition duration-200",
+              tab === item.id
+                ? "border-gold text-foreground shadow-[0_1px_0_0_#e11d48]"
+                : "border-transparent text-secondary hover:text-foreground",
             )}
           >
             {item.label}
@@ -356,7 +358,7 @@ function BookStudioInner() {
                   id="stem-upload"
                   type="file"
                   onChange={(event) => setFile(event.target.files?.[0] ?? null)}
-                  className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+                  className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
                 />
               </Field>
               <Field label="Or a Drive / Dropbox / WeTransfer link" htmlFor="stem-link">

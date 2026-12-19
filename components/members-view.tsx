@@ -94,7 +94,7 @@ export function MembersView() {
                 <div className="flex items-center justify-between gap-3">
                   <h2 className="font-display text-2xl font-semibold text-foreground">{tier.name}</h2>
                   {tier.best ? (
-                    <span className="rounded-md bg-gold px-2 py-1 text-[11px] font-bold tracking-wide text-ink uppercase">
+                    <span className="rounded-md bg-gold px-2 py-1 text-[11px] font-bold tracking-wide text-white uppercase">
                       Best Value
                     </span>
                   ) : null}

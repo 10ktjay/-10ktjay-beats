@@ -21,7 +21,7 @@ import {
 } from "@/lib/supabase/types";
 
 const DEFAULT_GRADIENT =
-  "linear-gradient(145deg, #1a1208 0%, #7c4a12 55%, #d4af37 140%)";
+  "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)";
 
 export function mapBeatRow(row: BeatRow): Beat {
   const id = row.slug?.trim() || row.id;

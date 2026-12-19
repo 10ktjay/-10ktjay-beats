@@ -123,7 +123,7 @@ export function UploadsPanel() {
                 type="button"
                 onClick={() => setKind(item)}
                 className={`rounded-full border px-3 py-1.5 text-xs font-semibold capitalize ${
-                  kind === item ? "border-gold bg-gold text-ink" : "border-line text-secondary"
+                  kind === item ? "border-gold bg-gold text-white" : "border-line text-secondary"
                 }`}
               >
                 {item}
@@ -177,7 +177,7 @@ export function UploadsPanel() {
               id="file"
               type="file"
               onChange={(e) => setFile(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+              className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
             />
           </Field>
 
@@ -188,7 +188,7 @@ export function UploadsPanel() {
                 type="file"
                 accept="audio/*"
                 onChange={(e) => setPreview(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+                className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
               />
             </Field>
           ) : null}
@@ -199,7 +199,7 @@ export function UploadsPanel() {
               type="file"
               accept="image/*"
               onChange={(e) => setCover(e.target.files?.[0] ?? null)}
-              className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+              className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
             />
           </Field>
 

@@ -52,7 +52,7 @@ export const BEATS: Beat[] = [
     key: "F#m",
     tags: ["808", "piano", "night"],
     audio: "/audio/night-shift.wav",
-    gradient: "linear-gradient(145deg, #1a1208 0%, #7c4a12 55%, #f59e0b 140%)",
+    gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #ff3b5c 140%)",
     publishedAt: "2026-01-12",
   },
   {
@@ -65,7 +65,7 @@ export const BEATS: Beat[] = [
     key: "Abm",
     tags: ["chords", "smooth", "keys"],
     audio: "/audio/gold-hour.wav",
-    gradient: "linear-gradient(160deg, #2a1218 0%, #9a4d3a 50%, #f59e0b 130%)",
+    gradient: "linear-gradient(160deg, #2a1218 0%, #9a4d3a 50%, #ff3b5c 130%)",
     publishedAt: "2026-02-03",
   },
   {
@@ -104,7 +104,7 @@ export const BEATS: Beat[] = [
     key: "Dm",
     tags: ["rage", "synth", "energy"],
     audio: "/audio/red-alert.wav",
-    gradient: "linear-gradient(145deg, #1a0a0c 0%, #8f1d2c 50%, #f59e0b 130%)",
+    gradient: "linear-gradient(145deg, #1a0a0c 0%, #8f1d2c 50%, #ff3b5c 130%)",
     publishedAt: "2026-04-09",
   },
   {
@@ -117,7 +117,7 @@ export const BEATS: Beat[] = [
     key: "Gm",
     tags: ["percussion", "sun", "groove"],
     audio: "/audio/sun-circuit.wav",
-    gradient: "linear-gradient(150deg, #102018 0%, #1f7a4d 48%, #f59e0b 125%)",
+    gradient: "linear-gradient(150deg, #102018 0%, #1f7a4d 48%, #ff3b5c 125%)",
     publishedAt: "2026-05-22",
   },
   {
@@ -143,7 +143,7 @@ export const BEATS: Beat[] = [
     key: "Fm",
     tags: ["club", "bounce", "drums"],
     audio: "/audio/boardwalk.wav",
-    gradient: "linear-gradient(145deg, #160818 0%, #7a2e78 50%, #f59e0b 130%)",
+    gradient: "linear-gradient(145deg, #160818 0%, #7a2e78 50%, #ff3b5c 130%)",
     publishedAt: "2026-07-08",
   },
   {
@@ -169,7 +169,7 @@ export const BEATS: Beat[] = [
     key: "Bbm",
     tags: ["bells", "space", "plugg"],
     audio: "/audio/after-hours.wav",
-    gradient: "linear-gradient(150deg, #120818 0%, #4c2d73 55%, #f59e0b 135%)",
+    gradient: "linear-gradient(150deg, #120818 0%, #4c2d73 55%, #ff3b5c 135%)",
     publishedAt: "2026-09-30",
   },
 ];

@@ -105,7 +105,7 @@ function CommunityHubInner() {
               onClick={() => setMapFilter(item.id)}
               className={cx(
                 "rounded-full border px-3 py-1 text-xs font-semibold",
-                mapFilter === item.id ? "border-gold bg-gold text-ink" : "border-line text-secondary",
+                mapFilter === item.id ? "border-gold bg-gold text-white" : "border-line text-secondary",
               )}
             >
               {item.label}
@@ -342,7 +342,7 @@ function HubSubmitForm({
               onClick={() => setSubmitType(item.id)}
               className={cx(
                 "rounded-full border px-3 py-1.5 text-xs font-semibold",
-                type === item.id ? "border-gold bg-gold text-ink" : "border-line text-secondary",
+                type === item.id ? "border-gold bg-gold text-white" : "border-line text-secondary",
               )}
             >
               {item.label}
@@ -495,7 +495,7 @@ function HubSubmitForm({
           multiple
           accept="audio/*,video/*,image/*,.mp3,.wav,.m4a,.mp4,.mov,.webm,.jpg,.jpeg,.png,.webp"
           onChange={(e) => setMediaFiles(e.target.files)}
-          className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-ink"
+          className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
         />
       </Field>
 

@@ -148,7 +148,7 @@ export function SubmissionsDesk({
                   onClick={() => setFilter(item.id)}
                   className={cx(
                     "rounded-full border px-3 py-1.5 text-xs font-semibold",
-                    filter === item.id ? "border-gold bg-gold text-ink" : "border-line text-secondary",
+                    filter === item.id ? "border-gold bg-gold text-white" : "border-line text-secondary",
                   )}
                 >
                   {item.label}
@@ -166,7 +166,7 @@ export function SubmissionsDesk({
               onClick={() => setFilter(item.id)}
               className={cx(
                 "rounded-full border px-3 py-1.5 text-xs font-semibold",
-                filter === item.id ? "border-gold bg-gold text-ink" : "border-line text-secondary",
+                filter === item.id ? "border-gold bg-gold text-white" : "border-line text-secondary",
               )}
             >
               {item.label}

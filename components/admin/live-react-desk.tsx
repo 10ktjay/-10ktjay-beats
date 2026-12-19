@@ -148,7 +148,7 @@ export function LiveReactDesk() {
                     }}
                     className={cx(
                       "rounded-full border px-3 py-1.5 text-xs font-semibold capitalize",
-                      filter === item ? "border-gold bg-gold text-ink" : "border-line text-secondary",
+                      filter === item ? "border-gold bg-gold text-white" : "border-line text-secondary",
                     )}
                   >
                     {item}

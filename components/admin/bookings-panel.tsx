@@ -200,7 +200,7 @@ export function BookingsPanel() {
                   className={cx(
                     "rounded-full border px-3 py-1.5 text-xs font-semibold",
                     active.status === status
-                      ? "border-gold bg-gold text-ink"
+                      ? "border-gold bg-gold text-white"
                       : "border-line text-secondary hover:border-gold hover:text-foreground",
                   )}
                 >

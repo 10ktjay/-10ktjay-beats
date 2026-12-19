@@ -249,7 +249,7 @@ function FilterSelect({
               onClick={() => onToggle(option)}
               className={cx(
                 "block w-full rounded-md px-2 py-1.5 text-left text-xs transition",
-                pressed ? "bg-gold text-ink" : "text-secondary hover:bg-panel-hover hover:text-foreground",
+                pressed ? "bg-gold text-white" : "text-secondary hover:bg-panel-hover hover:text-foreground",
               )}
             >
               {option}

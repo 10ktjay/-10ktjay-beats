@@ -216,7 +216,7 @@ function StudioDashboardSignedIn() {
                       onClick={() => setLibrarySort(sort)}
                       className={cx(
                         "rounded-full px-3 py-1.5 text-xs font-semibold",
-                        librarySort === sort ? "bg-gold text-ink" : "text-secondary",
+                        librarySort === sort ? "bg-gold text-white" : "text-secondary",
                       )}
                     >
                       {sort === "newest" ? "Newest" : "A to Z"}
@@ -399,7 +399,7 @@ function StudioDashboardSignedIn() {
                 className={cx(
                   "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold",
                   historyFilter === filter.id
-                    ? "border-gold bg-gold text-ink"
+                    ? "border-gold bg-gold text-white"
                     : "border-line bg-panel text-secondary hover:text-foreground",
                 )}
               >

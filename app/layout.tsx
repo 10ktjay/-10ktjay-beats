@@ -25,8 +25,8 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#09090b" },
-    { media: "(prefers-color-scheme: light)", color: "#09090b" },
+    { media: "(prefers-color-scheme: dark)", color: "#050507" },
+    { media: "(prefers-color-scheme: light)", color: "#050507" },
   ],
   colorScheme: "dark",
 };
@@ -61,13 +61,18 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${syne.variable} ${manrope.variable} h-full overflow-x-hidden antialiased`}>
-      <body className="min-h-full overflow-x-hidden bg-background font-sans text-foreground">
+      <body className="relative min-h-full overflow-x-hidden bg-background font-sans text-foreground">
+        <div className="ambient-glow pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+          <div className="ambient-orb ambient-orb-a" />
+          <div className="ambient-orb ambient-orb-b" />
+          <div className="ambient-orb ambient-orb-c" />
+        </div>
         <AuthProvider>
           <StudioProvider>
-            <div className="flex min-h-full min-w-0 flex-col">
+            <div className="relative z-10 flex min-h-full min-w-0 flex-col">
               <a
                 href="#content"
-                className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-ink"
+                className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-white"
               >
                 Skip to content
               </a>

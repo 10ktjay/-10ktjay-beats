@@ -223,7 +223,7 @@ export function AudioDock() {
       >
       <div
         className={cx(
-          "pointer-events-auto w-full max-w-[22rem] origin-bottom sm:origin-bottom-right overflow-hidden rounded-2xl border border-[#D4AF37]/55 bg-[#09090B] shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(212,175,55,0.12)] transition duration-300 ease-out sm:ml-auto",
+          "pointer-events-auto w-full max-w-[22rem] origin-bottom sm:origin-bottom-right overflow-hidden rounded-2xl border border-[#e11d48]/55 bg-black/70 shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(225,29,72,0.18)] backdrop-blur-2xl transition duration-300 ease-out sm:ml-auto",
           expanded
             ? "translate-y-0 scale-100 opacity-100"
             : "pointer-events-none absolute bottom-0 max-h-0 translate-y-2 scale-95 overflow-hidden opacity-0",
@@ -294,7 +294,10 @@ export function AudioDock() {
           </TransportIconButton>
           <button
             type="button"
-            className="grid h-11 w-11 place-items-center rounded-full border border-[#D4AF37]/55 bg-studio text-white shadow-[0_0_18px_rgba(220,38,38,0.28)] transition hover:brightness-110"
+            className={cx(
+              "grid h-11 w-11 place-items-center rounded-full border border-[#e11d48]/55 bg-studio text-white shadow-[0_0_18px_rgba(225,29,72,0.35)] transition hover:brightness-110",
+              playing && "pulse-ring",
+            )}
             onClick={togglePlay}
             aria-label={playing ? "Pause" : "Play"}
           >
@@ -329,7 +332,7 @@ export function AudioDock() {
               className={cx(
                 "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
                 loop?.id === section.id
-                  ? "border-gold bg-gold text-ink"
+                  ? "border-gold bg-gold text-white"
                   : "border-line bg-[#111114] text-secondary hover:text-foreground",
               )}
             >
@@ -367,7 +370,7 @@ export function AudioDock() {
                 className={cx(
                   "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-semibold transition",
                   eqPreset === preset.id
-                    ? "border-gold bg-gold text-ink"
+                    ? "border-gold bg-gold text-white"
                     : "border-line bg-[#111114] text-secondary hover:text-foreground",
                 )}
               >
@@ -377,7 +380,7 @@ export function AudioDock() {
           </div>
           <button
             type="button"
-            className="w-full rounded-full bg-[#D4AF37] py-2.5 text-sm font-semibold text-ink transition hover:brightness-110"
+            className="btn-crimson w-full rounded-full py-2.5 text-sm font-semibold"
             onClick={() => openLicense(track)}
           >
             Add to cart
@@ -387,8 +390,8 @@ export function AudioDock() {
 
       <div
         className={cx(
-          "pointer-events-auto flex w-full max-w-[min(100%,20rem)] items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#09090B]/95 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(212,175,55,0.1)] backdrop-blur-md transition duration-300 ease-out sm:ml-auto",
-          "hover:border-gold/70 hover:shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(212,175,55,0.16)]",
+          "pointer-events-auto flex w-full max-w-[min(100%,20rem)] items-center gap-1 rounded-full border border-[#e11d48]/50 bg-black/70 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(225,29,72,0.16)] backdrop-blur-2xl transition duration-300 ease-out sm:ml-auto",
+          "hover:border-gold/70 hover:shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(255,59,92,0.22)]",
           expanded ? "opacity-90" : "opacity-100",
         )}
       >
@@ -407,7 +410,7 @@ export function AudioDock() {
                 cy="22"
                 r={RING_R}
                 fill="none"
-                stroke="#D4AF37"
+                stroke="#e11d48"
                 strokeWidth="2.5"
                 strokeLinecap="round"
                 strokeDasharray={RING_C}

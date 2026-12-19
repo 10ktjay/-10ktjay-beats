@@ -37,6 +37,34 @@ const FAQS = [
     q: "What is the refund policy?",
     a: "Beat leases are final once files are delivered. Corrupt or wrong-file replacements: email 10ktjaybooking@gmail.com within 24 hours. Full policy: /refund-policy. License scopes: /licensing.",
   },
+  {
+    q: "How much does Video Production & Clips cost?",
+    a: "All video work is remote-only editing — no on-location music video shoots. Short-Form Clips are $10/clip, Buy 5 get 1 free ($50), or a 20-Clip Pack for $175. Visualizer / Lyric Video is $175. Video Editing & Color Grade (your footage) is $225. Book under Book Me → Video Production & Clips.",
+  },
+  {
+    q: "What is the Full Album Mixing & Mastering rate?",
+    a: "Full Album Mix & Master is $2,000, with rush options available. Bookings take a 50% deposit to lock work/dates, or you can pay in full up front. Balance is due before final unwatermarked delivery.",
+  },
+  {
+    q: "How do the Package Deals / Bundles work?",
+    a: "The Complete Remote Drop Bundle is $700 with a 7–14 day turnaround. It includes a beat lease, mix & master, remote edit/color grade of your footage, and short-form clips (rush options available). Multi-beat cart discounts also apply automatically when you buy multiple beats together.",
+  },
+  {
+    q: "What are Editing Notes & Reference Links?",
+    a: "Every video, clip, and bundle booking includes Editing Notes (same idea as Mixing Notes) plus an optional Reference Song / Video link so you can point to the exact sound and visual look you want.",
+  },
+  {
+    q: "What are the revision, deposit, rights & consent rules?",
+    a: "A 50% deposit locks work and dates; the balance is due before final unwatermarked delivery. Consolidated revision rounds apply (extra rounds billed separately). Raw footage and project files are not included by default. Clients must attest they own or have cleared rights to music, footage, logos, and likenesses — logged with attestation_hash and timestamp. Portfolio showcase consent is optional and toggleable.",
+  },
+  {
+    q: "How do Reactions, Q&A, and Anonymous Stories work?",
+    a: "All three live under the Reactions tab (/react) with an interactive dark map. Drop a reaction, ask a question, or share an anonymous story — the name field stays hidden by default for stories.",
+  },
+  {
+    q: "How do accounts, memberships, and checkout work?",
+    a: "Sign in with your email and password (or create an account). Insider and VIP memberships unlock perks. Checkout runs through Stripe once live keys are configured. Direct booking or collaboration questions go to 10ktjaybooking@gmail.com — admins can also reply from /admin via Resend.",
+  },
 ];
 
 export function HomeStore() {
@@ -90,7 +118,7 @@ export function HomeStore() {
 
   return (
     <div>
-      <div className="border-b border-line bg-canvas">
+      <div className="border-b border-white/10 bg-black/30 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3">
           <CollectionPill href="/" active>
             Beats Catalog
@@ -99,11 +127,11 @@ export function HomeStore() {
         </div>
       </div>
 
-      <section className="mx-auto max-w-7xl px-4 py-6">
-        <div className="grid overflow-hidden rounded-2xl border border-line bg-panel lg:grid-cols-[1.15fr_0.85fr]">
-          <div className="p-6 sm:p-8">
+      <section className="mx-auto max-w-7xl px-3 py-6 sm:px-4">
+        <div className="glass-panel reveal-up grid overflow-hidden rounded-2xl lg:grid-cols-[1.15fr_0.85fr]">
+          <div className="min-w-0 p-5 sm:p-8">
             <p className="text-xs font-semibold tracking-[0.22em] text-gold uppercase">Beat Catalog</p>
-            <h1 className="mt-3 font-display text-4xl leading-[0.95] font-bold tracking-tight text-foreground sm:text-6xl">
+            <h1 className="mt-3 font-display text-[clamp(1.75rem,8vw,3.75rem)] leading-[0.95] font-bold tracking-tight break-words text-foreground sm:text-6xl">
               {BRAND_NAME}
             </h1>
             <p className="mt-4 text-sm font-semibold tracking-wide text-secondary uppercase">
@@ -171,7 +199,7 @@ export function HomeStore() {
                   className={cx(
                     "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                     genre === item
-                      ? "border-gold bg-gold text-ink"
+                      ? "border-gold bg-gold text-white"
                       : "border-line bg-panel text-secondary hover:text-foreground",
                   )}
                 >
@@ -186,7 +214,7 @@ export function HomeStore() {
                 const inCart = items.some((item) => item.beatId === beat.id);
                 const justAdded = lastAddedId === beat.id;
                 return (
-                  <li key={beat.id} className={cx("rounded-2xl border border-line bg-panel p-3", active && "border-gold/40")}>
+                  <li key={beat.id} className={cx("lift-card rounded-2xl border border-white/10 bg-white/[0.04] p-3 backdrop-blur-xl", active && "border-gold/50 shadow-[0_0_24px_rgba(225,29,72,0.2)]")}>
                     <div className="flex gap-3">
                       <CoverArt title={beat.title} gradient={beat.gradient} className="h-14 w-14 shrink-0 rounded-xl" />
                       <div className="min-w-0 flex-1">
@@ -369,24 +397,36 @@ export function HomeStore() {
         </div>
       </section>
 
-      <section className="border-t border-line bg-panel">
+      <section className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 py-10">
           <h2 className="font-display text-2xl font-semibold text-foreground">Questions</h2>
-          <div className="mt-4 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-canvas">
+          <div className="glass-panel mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl">
             {FAQS.map((item, index) => {
               const open = openFaq === index;
               return (
                 <div key={item.q}>
                   <button
                     type="button"
-                    className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left"
+                    className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left transition hover:bg-white/[0.03]"
                     aria-expanded={open}
                     onClick={() => setOpenFaq(open ? null : index)}
                   >
                     <span className="text-sm font-semibold text-foreground">{item.q}</span>
-                    <span className="text-gold">{open ? "−" : "+"}</span>
+                    <span
+                      className={cx(
+                        "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-gold/40 text-sm font-bold text-gold transition",
+                        open && "bg-gold/15 shadow-[0_0_16px_rgba(225,29,72,0.25)]",
+                      )}
+                      aria-hidden="true"
+                    >
+                      {open ? "−" : "+"}
+                    </span>
                   </button>
-                  {open ? <p className="px-4 pb-4 text-sm leading-6 text-secondary">{item.a}</p> : null}
+                  <div className={cx("faq-panel", open && "is-open")}>
+                    <div>
+                      <p className="px-4 pb-4 text-sm leading-6 text-secondary">{item.a}</p>
+                    </div>
+                  </div>
                 </div>
               );
             })}
@@ -411,7 +451,9 @@ function CollectionPill({
       href={href}
       className={cx(
         "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition",
-        active ? "border-gold bg-gold text-ink" : "border-line bg-panel text-secondary hover:text-foreground",
+        active
+          ? "border-gold bg-gold text-white shadow-[0_0_20px_rgba(225,29,72,0.35)]"
+          : "glass-soft text-secondary hover:-translate-y-0.5 hover:border-gold/40 hover:text-foreground",
       )}
     >
       {children}

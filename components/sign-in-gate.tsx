@@ -26,7 +26,7 @@ export function SignInGate({
   if (!user) {
     return (
       <section className="mx-auto w-[calc(100%-2rem)] max-w-md px-0 py-12 sm:py-16">
-        <div className="rounded-2xl border border-gold/40 bg-panel p-6 text-center shadow-[0_0_40px_rgba(212,175,55,0.08)] sm:p-8">
+        <div className="glass-panel rounded-2xl border-gold/40 p-6 text-center shadow-[0_0_40px_rgba(225,29,72,0.12)] sm:p-8">
           <p className="text-xs font-semibold tracking-[0.18em] text-gold uppercase">Members only</p>
           <h1 className="mt-3 font-display text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
             {title}
