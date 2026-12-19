@@ -79,7 +79,7 @@ export function ExitIntent() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="exit-title"
-        className="relative z-10 w-full max-w-md rounded-lg border border-line bg-panel p-5"
+        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-line bg-panel p-5"
       >
         <p className="text-xs font-semibold tracking-wide text-muted uppercase">Before you bounce</p>
         <h2 id="exit-title" className="mt-2 font-display text-2xl font-semibold text-foreground">

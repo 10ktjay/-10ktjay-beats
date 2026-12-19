@@ -70,7 +70,7 @@ function LicenseDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="license-title"
-        className="relative z-10 max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-line bg-panel p-5 sm:p-6"
+        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto rounded-lg border border-line bg-panel p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
           <div>

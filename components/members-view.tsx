@@ -142,9 +142,15 @@ export function MembersView() {
         <Link href="/vault" className={ghostButton}>
           Preview the member vault
         </Link>
-        <Link href="/account" className={ghostButton}>
-          Profile & Settings
-        </Link>
+        {user ? (
+          <Link href="/account" className={ghostButton}>
+            Profile &amp; Settings
+          </Link>
+        ) : (
+          <button type="button" className={ghostButton} onClick={() => openAuth("signin")}>
+            Sign in for profile
+          </button>
+        )}
       </div>
     </div>
   );

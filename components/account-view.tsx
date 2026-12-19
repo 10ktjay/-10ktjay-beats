@@ -14,6 +14,7 @@ import {
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
+import { SignInGate } from "@/components/sign-in-gate";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 export function AccountView() {
@@ -25,30 +26,18 @@ export function AccountView() {
 }
 
 function AccountViewInner() {
-  const { user, openAuth } = useAuth();
+  const { user } = useAuth();
   const searchParams = useSearchParams();
   const welcome = searchParams.get("welcome") === "1";
 
-  if (!user) {
-    return (
-      <section className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="font-display text-3xl font-semibold text-foreground">Profile & Settings</h1>
-        <p className="mt-3 text-sm leading-6 text-secondary">
-          Sign in to edit display name, artist/DAW, email, notifications, and membership tier.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button type="button" className={primaryButton} onClick={() => openAuth("signin")}>
-            Sign in
-          </button>
-          <button type="button" className={ghostButton} onClick={() => openAuth("signup")}>
-            Create account
-          </button>
-        </div>
-      </section>
-    );
-  }
-
-  return <AccountForm key={`${user.email}-${user.tier}`} welcome={welcome} />;
+  return (
+    <SignInGate
+      title="Sign in to access your profile & settings"
+      description="Edit display name, artist/DAW, email, notifications, and membership once you are authenticated."
+    >
+      {user ? <AccountForm key={`${user.email}-${user.tier}`} welcome={welcome} /> : null}
+    </SignInGate>
+  );
 }
 
 function AccountForm({ welcome }: { welcome: boolean }) {

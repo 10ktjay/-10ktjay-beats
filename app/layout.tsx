@@ -22,6 +22,8 @@ const manrope = Manrope({
 });
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
   themeColor: [
     { media: "(prefers-color-scheme: dark)", color: "#09090b" },
     { media: "(prefers-color-scheme: light)", color: "#09090b" },
@@ -58,11 +60,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${syne.variable} ${manrope.variable} h-full antialiased`}>
-      <body className="min-h-full bg-background font-sans text-foreground">
+    <html lang="en" className={`${syne.variable} ${manrope.variable} h-full overflow-x-hidden antialiased`}>
+      <body className="min-h-full overflow-x-hidden bg-background font-sans text-foreground">
         <AuthProvider>
           <StudioProvider>
-            <div className="flex min-h-full flex-col">
+            <div className="flex min-h-full min-w-0 flex-col">
               <a
                 href="#content"
                 className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-ink"

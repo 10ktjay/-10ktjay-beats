@@ -112,7 +112,7 @@ export function AuthModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="relative z-10 max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl border border-line bg-panel p-5"
+        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-panel p-5"
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id="auth-title" className="font-display text-2xl font-semibold text-foreground">

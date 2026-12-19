@@ -141,8 +141,8 @@ export function HomeStore() {
       </section>
 
       <section id="catalog" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-10">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <div>
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0">
             <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 className="font-display text-2xl font-semibold text-foreground">Build your order</h2>
@@ -180,15 +180,62 @@ export function HomeStore() {
               ))}
             </div>
 
-            <div className="overflow-hidden rounded-2xl border border-line bg-panel">
+            <ul className="space-y-3 md:hidden">
+              {results.map((beat) => {
+                const active = track?.id === beat.id;
+                const inCart = items.some((item) => item.beatId === beat.id);
+                const justAdded = lastAddedId === beat.id;
+                return (
+                  <li key={beat.id} className={cx("rounded-2xl border border-line bg-panel p-3", active && "border-gold/40")}>
+                    <div className="flex gap-3">
+                      <CoverArt title={beat.title} gradient={beat.gradient} className="h-14 w-14 shrink-0 rounded-xl" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate font-semibold text-foreground">{beat.title}</p>
+                        <p className="mt-0.5 text-xs text-muted">
+                          {beat.bpm} BPM · {beat.key} · {beat.genre}
+                        </p>
+                        <p className="mt-1 text-[11px] text-muted">
+                          First published {formatPublishDate(beat.publishedAt)}
+                        </p>
+                        {justAdded ? (
+                          <p className="mt-1 text-[11px] font-semibold text-gold">Added to cart ✓</p>
+                        ) : inCart ? (
+                          <p className="mt-1 text-[11px] font-semibold text-gold">In cart</p>
+                        ) : null}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => playTrack(beat)}
+                        aria-label={active && playing ? `Pause ${beat.title}` : `Play ${beat.title}`}
+                        className={cx(playButton, "h-9 w-9 shrink-0")}
+                      >
+                        {active && playing ? "II" : "▶"}
+                      </button>
+                    </div>
+                    <div className="mt-3 flex items-center justify-between gap-3">
+                      <span className="text-sm font-semibold text-gold">{money(basic.price)}</span>
+                      <button
+                        type="button"
+                        className={cx(primaryButton, "h-9 px-3")}
+                        onClick={() => openLicense(beat)}
+                      >
+                        {inCart ? "Update cart" : "Add to cart"}
+                      </button>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+
+            <div className="hidden overflow-x-auto rounded-2xl border border-line bg-panel md:block">
               <table className="min-w-full border-collapse text-left text-sm">
                 <thead className="border-b border-line-soft text-xs tracking-wide text-muted uppercase">
                   <tr>
                     <th className="px-3 py-2 font-semibold">Play</th>
-                    <th className="px-3 py-2 font-semibold">Title</th>
+                    <th className="min-w-[10rem] px-3 py-2 font-semibold">Title</th>
                     <th className="hidden px-3 py-2 font-semibold lg:table-cell">Published</th>
-                    <th className="hidden px-3 py-2 font-semibold md:table-cell">BPM</th>
-                    <th className="hidden px-3 py-2 font-semibold md:table-cell">Key</th>
+                    <th className="px-3 py-2 font-semibold">BPM</th>
+                    <th className="px-3 py-2 font-semibold">Key</th>
                     <th className="px-3 py-2 font-semibold text-right">Cart</th>
                   </tr>
                 </thead>
@@ -212,13 +259,10 @@ export function HomeStore() {
                             </button>
                           </div>
                         </td>
-                        <td className="px-3 py-2">
+                        <td className="min-w-0 px-3 py-2">
                           <p className="font-semibold text-foreground">{beat.title}</p>
                           <p className="text-xs text-muted">
                             {beat.genre} · {beat.tags.slice(0, 2).join(" · ")}
-                          </p>
-                          <p className="mt-1 text-[11px] text-muted lg:hidden">
-                            First published {formatPublishDate(beat.publishedAt)}
                           </p>
                           {justAdded ? (
                             <p className="mt-1 text-[11px] font-semibold text-gold">Added to cart ✓</p>
@@ -229,14 +273,14 @@ export function HomeStore() {
                         <td className="hidden px-3 py-2 text-xs text-secondary lg:table-cell">
                           {formatPublishDate(beat.publishedAt)}
                         </td>
-                        <td className="hidden px-3 py-2 text-secondary md:table-cell">{beat.bpm}</td>
-                        <td className="hidden px-3 py-2 text-secondary md:table-cell">{beat.key}</td>
+                        <td className="px-3 py-2 text-secondary">{beat.bpm}</td>
+                        <td className="px-3 py-2 text-secondary">{beat.key}</td>
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap items-center justify-end gap-2">
                             <span className="text-sm font-semibold text-gold">{money(basic.price)}</span>
                             <button
                               type="button"
-                              className={cx(primaryButton, "h-8 px-3")}
+                              className={cx(primaryButton, "h-8 shrink-0 px-3")}
                               onClick={() => openLicense(beat)}
                             >
                               {inCart ? "Update cart" : "Add to cart"}
@@ -251,7 +295,7 @@ export function HomeStore() {
             </div>
           </div>
 
-          <aside className="h-fit rounded-2xl border border-line bg-panel p-4 lg:sticky lg:top-20">
+          <aside className="h-fit min-w-0 rounded-2xl border border-line bg-panel p-4 lg:sticky lg:top-20">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-display text-xl font-semibold text-foreground">Your cart</h3>
               <button type="button" className="text-xs font-semibold text-gold hover:underline" onClick={() => setCartOpen(true)}>

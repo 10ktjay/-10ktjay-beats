@@ -14,29 +14,96 @@ export function SiteHeader() {
   const { items, setCartOpen, cartOpen, catalogQuery, setCatalogQuery } = useStudio();
   const { user, openAuth, signOut } = useAuth();
   const [searchOpen, setSearchOpen] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [navOpen, setNavOpen] = useState(false);
+  const accountRef = useRef<HTMLDivElement | null>(null);
+  const navRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    if (!menuOpen) return;
+    setNavOpen(false);
+    setAccountOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!accountOpen && !navOpen) return;
     const onPointer = (event: MouseEvent) => {
-      if (!menuRef.current?.contains(event.target as Node)) setMenuOpen(false);
+      const target = event.target as Node;
+      if (accountOpen && !accountRef.current?.contains(target)) setAccountOpen(false);
+      if (navOpen && !navRef.current?.contains(target)) setNavOpen(false);
     };
     window.addEventListener("mousedown", onPointer);
     return () => window.removeEventListener("mousedown", onPointer);
-  }, [menuOpen]);
+  }, [accountOpen, navOpen]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-canvas">
-      <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4">
+      <div className="mx-auto flex h-14 min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
+        <div className="relative shrink-0 md:hidden" ref={navRef}>
+          <button
+            type="button"
+            className="grid h-9 w-9 place-items-center rounded-full border border-line bg-panel text-foreground transition hover:bg-panel-hover"
+            aria-expanded={navOpen}
+            aria-label={navOpen ? "Close menu" : "Open menu"}
+            onClick={() => setNavOpen((open) => !open)}
+          >
+            <HamburgerIcon open={navOpen} />
+          </button>
+          {navOpen ? (
+            <div
+              role="navigation"
+              aria-label="Primary"
+              className="absolute top-full left-0 z-40 mt-2 w-[min(18rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-xl"
+            >
+              {NAV.map((item) => (
+                <Link
+                  key={item.label}
+                  href={item.href}
+                  onClick={() => setNavOpen(false)}
+                  className="flex items-center gap-2 px-4 py-2.5 text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
+                >
+                  {item.label}
+                  {"vaultDot" in item && item.vaultDot ? (
+                    <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
+                  ) : null}
+                </Link>
+              ))}
+              {!user ? (
+                <>
+                  <div className="my-1 border-t border-line" />
+                  <button
+                    type="button"
+                    className="block w-full px-4 py-2.5 text-left text-sm font-semibold text-gold transition hover:bg-panel-hover"
+                    onClick={() => {
+                      setNavOpen(false);
+                      openAuth("signin");
+                    }}
+                  >
+                    Sign in
+                  </button>
+                  <button
+                    type="button"
+                    className="block w-full px-4 py-2.5 text-left text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
+                    onClick={() => {
+                      setNavOpen(false);
+                      openAuth("signup");
+                    }}
+                  >
+                    Create account
+                  </button>
+                </>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+
         <Link
           href="/"
-          className="shrink-0 font-display text-sm font-bold tracking-[0.18em] text-foreground uppercase sm:text-[15px]"
+          className="min-w-0 shrink truncate font-display text-sm font-bold tracking-[0.14em] text-foreground uppercase sm:tracking-[0.18em] sm:text-[15px]"
         >
           {BRAND_SHORT}
         </Link>
 
-        <nav className="mx-auto hidden items-center gap-5 md:flex" aria-label="Primary">
+        <nav className="mx-auto hidden min-w-0 items-center gap-4 lg:gap-5 md:flex" aria-label="Primary">
           {NAV.map((item) => {
             const href = item.href;
             const pathOnly = href.split("#")[0] || "/";
@@ -50,18 +117,20 @@ export function SiteHeader() {
                 href={href}
                 aria-current={active ? "page" : undefined}
                 className={cx(
-                  "inline-flex items-center gap-1.5 text-sm transition",
+                  "inline-flex items-center gap-1.5 whitespace-nowrap text-sm transition",
                   active ? "text-foreground" : "text-secondary hover:text-foreground",
                 )}
               >
                 {item.label}
-                {"vaultDot" in item && item.vaultDot ? <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" /> : null}
+                {"vaultDot" in item && item.vaultDot ? (
+                  <span className="h-1.5 w-1.5 rounded-full bg-gold" aria-hidden="true" />
+                ) : null}
               </Link>
             );
           })}
         </nav>
 
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
           {searchOpen ? (
             <input
               autoFocus
@@ -74,7 +143,7 @@ export function SiteHeader() {
                 if (!catalogQuery) setSearchOpen(false);
               }}
               placeholder="Search beats…"
-              className="h-9 w-40 rounded-full border border-line bg-[#161616] px-3 text-sm outline-none focus:border-gold sm:w-52"
+              className="h-9 w-[7.5rem] rounded-full border border-line bg-[#161616] px-3 text-sm outline-none focus:border-gold sm:w-44 md:w-52"
               aria-label="Search beats"
             />
           ) : (
@@ -89,45 +158,47 @@ export function SiteHeader() {
           )}
 
           {user ? (
-            <div className="relative" ref={menuRef}>
+            <div className="relative" ref={accountRef}>
               <button
                 type="button"
                 className="grid h-9 w-9 place-items-center rounded-full border border-line bg-panel text-sm font-semibold text-foreground"
-                aria-expanded={menuOpen}
+                aria-expanded={accountOpen}
                 aria-haspopup="menu"
-                onClick={() => setMenuOpen((open) => !open)}
+                aria-label={`${user.displayName} account menu`}
+                onClick={() => setAccountOpen((open) => !open)}
               >
                 {user.initial}
               </button>
-              {menuOpen ? (
+              {accountOpen ? (
                 <div
                   role="menu"
                   className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-line bg-panel py-1 shadow-xl"
                 >
-                  <MenuLink href="/studio" onClick={() => setMenuOpen(false)}>
-                    Your studio
+                  <div className="border-b border-line px-4 py-2.5">
+                    <p className="truncate text-sm font-semibold text-foreground">{user.displayName}</p>
+                    <p className="truncate text-xs text-muted">{user.email}</p>
+                  </div>
+                  <MenuLink href="/account" onClick={() => setAccountOpen(false)}>
+                    Profile
                   </MenuLink>
-                  <MenuLink href="/studio?tab=orders" onClick={() => setMenuOpen(false)}>
-                    Order history
+                  <MenuLink href="/studio?tab=orders" onClick={() => setAccountOpen(false)}>
+                    Orders / Split Sheets
                   </MenuLink>
-                  <MenuLink href="/studio?tab=submissions" onClick={() => setMenuOpen(false)}>
-                    My submissions
+                  <MenuLink href="/studio?tab=library" onClick={() => setAccountOpen(false)}>
+                    Downloads
                   </MenuLink>
-                  <MenuLink href="/studio?tab=history" onClick={() => setMenuOpen(false)}>
-                    Activity history
+                  <MenuLink href="/members" onClick={() => setAccountOpen(false)}>
+                    Membership
                   </MenuLink>
-                  <MenuLink href="/account" onClick={() => setMenuOpen(false)}>
-                    Account details
-                  </MenuLink>
-                  <MenuLink href="/#contact" onClick={() => setMenuOpen(false)}>
-                    Help with a beat/mix
+                  <MenuLink href="/account" onClick={() => setAccountOpen(false)}>
+                    Settings
                   </MenuLink>
                   <button
                     type="button"
                     role="menuitem"
                     className="block w-full px-4 py-2.5 text-left text-sm text-secondary transition hover:bg-panel-hover hover:text-foreground"
                     onClick={() => {
-                      setMenuOpen(false);
+                      setAccountOpen(false);
                       void signOut();
                     }}
                   >
@@ -137,13 +208,22 @@ export function SiteHeader() {
               ) : null}
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={() => openAuth("signin")}
-              className="inline-flex h-9 items-center rounded-full border border-line bg-panel px-3 text-sm font-semibold text-foreground transition hover:bg-panel-hover"
-            >
-              Sign in
-            </button>
+            <div className="hidden items-center gap-1.5 sm:flex">
+              <button
+                type="button"
+                onClick={() => openAuth("signin")}
+                className="inline-flex h-9 items-center rounded-full border border-line bg-panel px-3 text-sm font-semibold text-foreground transition hover:bg-panel-hover"
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => openAuth("signup")}
+                className="hidden h-9 items-center rounded-full bg-gold px-3 text-sm font-semibold text-ink transition hover:brightness-110 md:inline-flex"
+              >
+                Create account
+              </button>
+            </div>
           )}
 
           <button
@@ -161,19 +241,6 @@ export function SiteHeader() {
           </button>
         </div>
       </div>
-
-      <nav className="flex gap-1 overflow-x-auto border-t border-line px-4 py-2 md:hidden" aria-label="Primary">
-        {NAV.map((item) => (
-          <Link
-            key={item.label}
-            href={item.href}
-            className="shrink-0 rounded-full px-3 py-1.5 text-sm text-secondary hover:text-foreground"
-          >
-            {item.label}
-            {"vaultDot" in item && item.vaultDot ? <span className="ml-1 inline-block h-1.5 w-1.5 rounded-full bg-gold align-middle" /> : null}
-          </Link>
-        ))}
-      </nav>
     </header>
   );
 }
@@ -188,6 +255,18 @@ function MenuLink({ href, onClick, children }: { href: string; onClick: () => vo
     >
       {children}
     </Link>
+  );
+}
+
+function HamburgerIcon({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      {open ? (
+        <path fill="currentColor" d="M6.2 5.8 12 11.6l5.8-5.8 1.4 1.4L13.4 13l5.8 5.8-1.4 1.4L12 14.4l-5.8 5.8-1.4-1.4L10.6 13 4.8 7.2z" />
+      ) : (
+        <path fill="currentColor" d="M4 7h16v2H4zm0 4h16v2H4zm0 4h16v2H4z" />
+      )}
+    </svg>
   );
 }
 

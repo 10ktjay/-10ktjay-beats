@@ -217,13 +217,13 @@ export function AudioDock() {
 
       <div
         className={cx(
-          "pointer-events-none fixed right-3 bottom-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-end gap-2 sm:right-5 sm:bottom-5",
+          "pointer-events-none fixed inset-x-3 bottom-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-stretch gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:items-end",
           "animate-[headline-rise_0.28s_ease-out]",
         )}
       >
       <div
         className={cx(
-          "pointer-events-auto w-[min(100%,22rem)] origin-bottom-right overflow-hidden rounded-2xl border border-[#D4AF37]/55 bg-[#09090B] shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(212,175,55,0.12)] transition duration-300 ease-out",
+          "pointer-events-auto w-full max-w-[22rem] origin-bottom sm:origin-bottom-right overflow-hidden rounded-2xl border border-[#D4AF37]/55 bg-[#09090B] shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(212,175,55,0.12)] transition duration-300 ease-out sm:ml-auto",
           expanded
             ? "translate-y-0 scale-100 opacity-100"
             : "pointer-events-none absolute bottom-0 max-h-0 translate-y-2 scale-95 overflow-hidden opacity-0",
@@ -387,7 +387,7 @@ export function AudioDock() {
 
       <div
         className={cx(
-          "pointer-events-auto flex max-w-[min(100vw-1.5rem,20rem)] items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#09090B]/95 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(212,175,55,0.1)] backdrop-blur-md transition duration-300 ease-out",
+          "pointer-events-auto flex w-full max-w-[min(100%,20rem)] items-center gap-1 rounded-full border border-[#D4AF37]/50 bg-[#09090B]/95 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(212,175,55,0.1)] backdrop-blur-md transition duration-300 ease-out sm:ml-auto",
           "hover:border-gold/70 hover:shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(212,175,55,0.16)]",
           expanded ? "opacity-90" : "opacity-100",
         )}

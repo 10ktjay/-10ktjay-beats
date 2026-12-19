@@ -97,18 +97,38 @@ export function SiteFooter() {
         <div>
           <p className="text-xs font-semibold tracking-[0.18em] text-muted uppercase">Account</p>
           <ul className="mt-3 space-y-2 text-sm text-secondary">
-            <li>
-              {user ? (
-                <Link href="/studio" className="hover:text-foreground">Your studio</Link>
-              ) : (
-                <button type="button" className="hover:text-foreground" onClick={() => openAuth("signin")}>
-                  Sign in
-                </button>
-              )}
-            </li>
-            <li><Link href="/studio" className="hover:text-foreground">Your studio</Link></li>
-            <li><Link href="/studio?tab=orders" className="hover:text-foreground">Order history</Link></li>
-            <li><Link href="/account" className="hover:text-foreground">Account details</Link></li>
+            {user ? (
+              <>
+                <li>
+                  <Link href="/studio" className="hover:text-foreground">
+                    Your studio
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/studio?tab=orders" className="hover:text-foreground">
+                    Order history
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/account" className="hover:text-foreground">
+                    Profile &amp; settings
+                  </Link>
+                </li>
+              </>
+            ) : (
+              <>
+                <li>
+                  <button type="button" className="hover:text-foreground" onClick={() => openAuth("signin")}>
+                    Sign in
+                  </button>
+                </li>
+                <li>
+                  <button type="button" className="hover:text-foreground" onClick={() => openAuth("signup")}>
+                    Create account
+                  </button>
+                </li>
+              </>
+            )}
           </ul>
         </div>
 

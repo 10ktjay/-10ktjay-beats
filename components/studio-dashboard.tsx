@@ -18,6 +18,7 @@ import {
 import { cx, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { CoverArt } from "@/components/cover-art";
+import { SignInGate } from "@/components/sign-in-gate";
 import { Banner, ghostButton, primaryButton } from "@/components/ui";
 import { SplitSheetCard } from "@/components/split-sheet-card";
 import { fetchBookings, fetchOrders, fetchReactions } from "@/lib/supabase/studio";
@@ -49,7 +50,18 @@ function parseTab(value: string | null): TabId {
 }
 
 export function StudioDashboard() {
-  const { user, openAuth, signOut, activityLog } = useAuth();
+  return (
+    <SignInGate
+      title="Sign in to access your profile & settings"
+      description="Track purchases, downloads, Listen & React submissions, mix bookings, and activity history after you sign in."
+    >
+      <StudioDashboardSignedIn />
+    </SignInGate>
+  );
+}
+
+function StudioDashboardSignedIn() {
+  const { user, signOut, activityLog } = useAuth();
   const searchParams = useSearchParams();
   const router = useRouter();
   const tab = parseTab(searchParams.get("tab"));
@@ -120,25 +132,7 @@ export function StudioDashboard() {
       });
   }, [activityLog, historyFilter, historyQuery]);
 
-  if (!user) {
-    return (
-      <section className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="font-display text-3xl font-semibold text-foreground">Your studio</h1>
-        <p className="mt-3 text-sm leading-6 text-secondary">
-          Sign in with a free account to track purchases, 24-bit WAV downloads, Listen & React submissions, mix bookings,
-          and full activity history.
-        </p>
-        <div className="mt-6 flex flex-wrap justify-center gap-3">
-          <button type="button" className={primaryButton} onClick={() => openAuth("signin")}>
-            Sign in
-          </button>
-          <button type="button" className={ghostButton} onClick={() => openAuth("signup")}>
-            Create free account
-          </button>
-        </div>
-      </section>
-    );
-  }
+  if (!user) return null;
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
