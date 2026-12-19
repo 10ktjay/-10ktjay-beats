@@ -1,4 +1,5 @@
-import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
 import { resolveContentType } from "@/lib/safe-upload";
 
@@ -16,7 +17,10 @@ function getR2Config() {
   const endpoint =
     process.env.R2_ENDPOINT?.trim() ||
     (accountId ? `https://${accountId}.r2.cloudflarestorage.com` : "");
-  const publicBase = process.env.R2_PUBLIC_URL?.trim() || "";
+  const publicBase =
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() ||
+    process.env.R2_PUBLIC_URL?.trim() ||
+    "";
 
   if (!accountId || !accessKeyId || !secretAccessKey || !bucket || !endpoint) {
     return null;
@@ -27,6 +31,15 @@ function getR2Config() {
 
 export function isR2Configured() {
   return getR2Config() !== null;
+}
+
+export function getR2PublicBase() {
+  return (
+    process.env.NEXT_PUBLIC_R2_PUBLIC_URL?.trim() ||
+    process.env.R2_PUBLIC_URL?.trim() ||
+    getR2Config()?.publicBase ||
+    ""
+  );
 }
 
 function sanitizeFilename(name: string) {
@@ -40,7 +53,77 @@ function buildKey(folder: string, filename: string) {
 
 function publicUrlFor(key: string, publicBase: string) {
   if (!publicBase) return null;
-  return `${publicBase.replace(/\/$/, "")}/${key}`;
+  return `${publicBase.replace(/\/$/, "")}/${key.replace(/^\//, "")}`;
+}
+
+function createR2Client(config: NonNullable<ReturnType<typeof getR2Config>>) {
+  return new S3Client({
+    region: "auto",
+    endpoint: config.endpoint,
+    credentials: {
+      accessKeyId: config.accessKeyId,
+      secretAccessKey: config.secretAccessKey,
+    },
+  });
+}
+
+/** Extract an R2 object key from `r2://…`, a public CDN URL, or a raw key. */
+export function extractR2Key(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const value = raw.trim();
+  if (!value) return null;
+  if (value.startsWith("r2://")) return value.slice("r2://".length).replace(/^\//, "") || null;
+
+  const publicBase = getR2PublicBase();
+  if (publicBase && value.startsWith(publicBase.replace(/\/$/, ""))) {
+    return value.slice(publicBase.replace(/\/$/, "").length).replace(/^\//, "") || null;
+  }
+
+  try {
+    const url = new URL(value);
+    const path = url.pathname.replace(/^\//, "");
+    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|misc)\//.test(path)) {
+      return path;
+    }
+  } catch {
+    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|misc)\//.test(value)) {
+      return value;
+    }
+  }
+  return null;
+}
+
+export async function getSignedR2Url(key: string, expiresIn = 60 * 60 * 6): Promise<string | null> {
+  const config = getR2Config();
+  if (!config || !key) return null;
+  try {
+    const client = createR2Client(config);
+    return await getSignedUrl(
+      client,
+      new GetObjectCommand({ Bucket: config.bucket, Key: key }),
+      { expiresIn },
+    );
+  } catch (err) {
+    console.error("[r2:sign]", err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** Resolve a stored URL / r2 key into a browser-playable http(s) URL. */
+export async function resolvePlayableUrl(
+  urlOrKey: string | null | undefined,
+  r2Key?: string | null,
+): Promise<string | null> {
+  const raw = (urlOrKey || "").trim();
+  if (/^https?:\/\//i.test(raw) && !raw.startsWith("r2://")) return raw;
+
+  const key = (r2Key && r2Key.trim()) || extractR2Key(raw);
+  if (!key) return raw && /^https?:\/\//i.test(raw) ? raw : null;
+
+  const publicBase = getR2PublicBase();
+  if (publicBase) return publicUrlFor(key, publicBase);
+
+  return getSignedR2Url(key);
 }
 
 /**
@@ -77,15 +160,7 @@ export async function uploadToR2(
   }
 
   try {
-    const client = new S3Client({
-      region: "auto",
-      endpoint: config.endpoint,
-      credentials: {
-        accessKeyId: config.accessKeyId,
-        secretAccessKey: config.secretAccessKey,
-      },
-    });
-
+    const client = createR2Client(config);
     const body = Buffer.from(await file.arrayBuffer());
     const contentType = resolveContentType(file);
     await client.send(
@@ -97,11 +172,17 @@ export async function uploadToR2(
       }),
     );
 
+    const publicBase = config.publicBase || getR2PublicBase();
+    let url = publicUrlFor(key, publicBase);
+    if (!url) {
+      url = await getSignedR2Url(key);
+    }
+
     return {
       ok: true,
       stubbed: false,
       key,
-      url: publicUrlFor(key, config.publicBase),
+      url,
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "R2 upload failed.";

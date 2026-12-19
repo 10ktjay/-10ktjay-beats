@@ -1,6 +1,11 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
-import { parseMediaAttachments, type HubPin } from "@/lib/hub";
+import {
+  mergeReactionMedia,
+  parseMediaAttachments,
+  resolveMediaAttachments,
+  type HubPin,
+} from "@/lib/hub";
 
 export async function GET(request: Request) {
   const filter = new URL(request.url).searchParams.get("filter") ?? "all";
@@ -19,15 +24,7 @@ export async function GET(request: Request) {
       .order("created_at", { ascending: false })
       .limit(60);
     for (const row of data ?? []) {
-      const media = parseMediaAttachments(row.media_attachments);
-      if (row.track_url && !media.some((m) => m.url === row.track_url)) {
-        const isHttp = /^https?:\/\//i.test(String(row.track_url));
-        media.unshift({
-          type: isHttp ? "link" : "audio",
-          url: row.track_url,
-          name: isHttp ? "Track link" : "Track",
-        });
-      }
+      const media = await resolveMediaAttachments(mergeReactionMedia(row.media_attachments, row.track_url));
       pins.push({
         id: row.id,
         kind: "reaction",
@@ -66,7 +63,7 @@ export async function GET(request: Request) {
         lat: row.lat,
         lng: row.lng,
         topic: row.topic,
-        media: parseMediaAttachments(row.media_attachments),
+        media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
         status: row.status ?? "answered",
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,
@@ -94,7 +91,7 @@ export async function GET(request: Request) {
         lat: row.lat,
         lng: row.lng,
         topic: row.topic,
-        media: parseMediaAttachments(row.media_attachments),
+        media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
         status: row.status ?? "approved",
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,

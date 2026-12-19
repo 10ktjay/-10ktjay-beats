@@ -1,4 +1,5 @@
 import type { MapArtist } from "@/lib/types";
+import { extractR2Key, resolvePlayableUrl } from "@/lib/r2";
 
 export type HubKind = "reaction" | "qa" | "story";
 
@@ -40,12 +41,73 @@ export function parseMediaAttachments(value: unknown): MediaAttachment[] {
     out.push({
       type,
       url,
-      r2_key: typeof row.r2_key === "string" ? row.r2_key : null,
+      r2_key: typeof row.r2_key === "string" ? row.r2_key : extractR2Key(url),
       mime: typeof row.mime === "string" ? row.mime : null,
       name: typeof row.name === "string" ? row.name : null,
     });
   }
+  return dedupeMediaAttachments(out);
+}
+
+function mediaIdentity(item: MediaAttachment) {
+  const key = item.r2_key || extractR2Key(item.url);
+  if (key) return `key:${key}`;
+  return `url:${item.url}`;
+}
+
+/** Keep one player per unique R2 key / URL. */
+export function dedupeMediaAttachments(media: MediaAttachment[]): MediaAttachment[] {
+  const seen = new Set<string>();
+  const out: MediaAttachment[] = [];
+  for (const item of media) {
+    const id = mediaIdentity(item);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(item);
+  }
   return out;
+}
+
+/** Merge reaction media_attachments with track_url without duplicating the same file. */
+export function mergeReactionMedia(
+  attachments: unknown,
+  trackUrl?: string | null,
+): MediaAttachment[] {
+  const media = parseMediaAttachments(attachments);
+  if (!trackUrl?.trim()) return media;
+
+  const track = trackUrl.trim();
+  const trackKey = extractR2Key(track);
+  const already = media.some((item) => {
+    if (item.url === track) return true;
+    const itemKey = item.r2_key || extractR2Key(item.url);
+    return Boolean(trackKey && itemKey && trackKey === itemKey);
+  });
+  if (already) return media;
+
+  const isHttp = /^https?:\/\//i.test(track) && !track.startsWith("r2://");
+  media.unshift({
+    type: isHttp && !trackKey ? "link" : "audio",
+    url: track,
+    r2_key: trackKey,
+    name: isHttp && !trackKey ? "Track link" : "Track",
+  });
+  return dedupeMediaAttachments(media);
+}
+
+/** Resolve r2:// keys / missing public URLs into playable http(s) URLs. */
+export async function resolveMediaAttachments(media: MediaAttachment[]): Promise<MediaAttachment[]> {
+  const resolved = await Promise.all(
+    media.map(async (item) => {
+      if (item.type === "link" && /^https?:\/\//i.test(item.url) && !item.url.startsWith("r2://")) {
+        return item;
+      }
+      const url = await resolvePlayableUrl(item.url, item.r2_key);
+      if (!url) return item;
+      return { ...item, url };
+    }),
+  );
+  return dedupeMediaAttachments(resolved);
 }
 
 export function hubPinToMapArtist(pin: HubPin): MapArtist | null {

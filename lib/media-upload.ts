@@ -29,12 +29,6 @@ export async function collectMediaFromForm(
     if (!uploaded.ok) {
       return { media: [], error: "Upload failed. Try again or paste a link instead." };
     }
-    if (!uploaded.stubbed && !uploaded.url) {
-      return {
-        media: [],
-        error: "Upload saved but no public URL is configured. Paste a link, or ask the studio to finish R2 setup.",
-      };
-    }
     media.push({
       type: classified.kind,
       url: uploaded.url || `r2://${uploaded.key}`,

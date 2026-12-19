@@ -6,8 +6,28 @@ import { validateExternalLink } from "@/lib/link-preview";
 import { LinkPreviewCard } from "@/components/link-live-preview";
 import { ghostButton, primaryButton } from "@/components/ui";
 
+function identity(item: MediaAttachment) {
+  if (item.r2_key) return `key:${item.r2_key}`;
+  if (item.url.startsWith("r2://")) return `key:${item.url.slice(5)}`;
+  return `url:${item.url}`;
+}
+
+function uniqueMedia(media: MediaAttachment[]) {
+  const seen = new Set<string>();
+  const out: MediaAttachment[] = [];
+  for (const item of media) {
+    const id = identity(item);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    out.push(item);
+  }
+  return out;
+}
+
 export function MediaStage({ media }: { media: MediaAttachment[] }) {
-  if (!media.length) {
+  const items = useMemo(() => uniqueMedia(media), [media]);
+
+  if (!items.length) {
     return (
       <p className="rounded-xl border border-dashed border-white/12 bg-[#0f0f13]/60 px-3 py-6 text-sm text-[#D1D5DB]">
         No media attached.
@@ -17,23 +37,32 @@ export function MediaStage({ media }: { media: MediaAttachment[] }) {
 
   return (
     <div className="space-y-3">
-      {media.map((item, index) => {
-        const key = `${item.type}-${index}-${item.url}`;
+      {items.map((item, index) => {
+        const key = `${item.type}-${index}-${identity(item)}`;
         if (item.type === "audio") {
+          const playable = Boolean(item.url) && /^https?:\/\//i.test(item.url) && !item.url.startsWith("r2://");
           return (
             <div key={key} className="rounded-xl border border-white/12 bg-[#0f0f13]/80 p-2 backdrop-blur-xl">
-              <audio controls preload="metadata" className="w-full" src={item.url}>
-                <track kind="captions" />
-              </audio>
-              {!item.url || item.url.startsWith("r2://") ? (
-                <p className="mt-1 text-[11px] text-[#FCA5A5]">
-                  Audio URL unavailable — ask the studio to confirm R2 public access.
+              {playable ? (
+                <audio controls preload="metadata" className="w-full" src={item.url}>
+                  <track kind="captions" />
+                </audio>
+              ) : (
+                <p className="px-2 py-3 text-[11px] text-[#FCA5A5]">
+                  Audio URL unavailable — set `NEXT_PUBLIC_R2_PUBLIC_URL` / `R2_PUBLIC_URL`, or confirm R2 credentials for signed playback.
                 </p>
-              ) : null}
+              )}
             </div>
           );
         }
         if (item.type === "video") {
+          if (!/^https?:\/\//i.test(item.url) || item.url.startsWith("r2://")) {
+            return (
+              <p key={key} className="rounded-xl border border-white/12 px-3 py-3 text-[11px] text-[#FCA5A5]">
+                Video URL unavailable.
+              </p>
+            );
+          }
           return (
             <video key={key} controls preload="metadata" className="max-h-72 w-full rounded-xl bg-black" src={item.url}>
               <track kind="captions" />
@@ -41,6 +70,13 @@ export function MediaStage({ media }: { media: MediaAttachment[] }) {
           );
         }
         if (item.type === "image") {
+          if (!/^https?:\/\//i.test(item.url) || item.url.startsWith("r2://")) {
+            return (
+              <p key={key} className="rounded-xl border border-white/12 px-3 py-3 text-[11px] text-[#FCA5A5]">
+                Image URL unavailable.
+              </p>
+            );
+          }
           return (
             // eslint-disable-next-line @next/next/no-img-element
             <img key={key} src={item.url} alt={item.name || "Submission image"} className="max-h-72 w-full rounded-xl object-cover" />

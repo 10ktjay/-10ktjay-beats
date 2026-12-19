@@ -1,7 +1,13 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { hasPermission } from "@/lib/auth/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { parseMediaAttachments, type HubKind, type HubPin } from "@/lib/hub";
+import {
+  mergeReactionMedia,
+  parseMediaAttachments,
+  resolveMediaAttachments,
+  type HubKind,
+  type HubPin,
+} from "@/lib/hub";
 
 export async function GET(request: Request) {
   const auth = await requireAdminSession();
@@ -34,8 +40,7 @@ export async function GET(request: Request) {
     if (filter === "completed") query = query.or("status.ilike.%complete%,completed_at.not.is.null");
     const { data } = await query;
     for (const row of data ?? []) {
-      const media = parseMediaAttachments(row.media_attachments);
-      if (row.track_url) media.unshift({ type: "audio", url: row.track_url, name: "Track" });
+      const media = await resolveMediaAttachments(mergeReactionMedia(row.media_attachments, row.track_url));
       items.push({
         id: row.id,
         kind: "reaction",
@@ -50,6 +55,7 @@ export async function GET(request: Request) {
         media,
         status: row.completed_at ? "completed" : row.status ?? "Queued",
         createdAt: row.created_at ?? "",
+        completedAt: row.completed_at ?? null,
       });
     }
   }
@@ -76,9 +82,10 @@ export async function GET(request: Request) {
         lat: row.lat,
         lng: row.lng,
         topic: row.topic,
-        media: parseMediaAttachments(row.media_attachments),
+        media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
         status: row.status ?? "pending",
         createdAt: row.created_at ?? "",
+        completedAt: row.completed_at ?? null,
       });
     }
   }
@@ -105,9 +112,10 @@ export async function GET(request: Request) {
         lat: row.lat,
         lng: row.lng,
         topic: row.topic,
-        media: parseMediaAttachments(row.media_attachments),
+        media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
         status: row.status ?? "pending",
         createdAt: row.created_at ?? "",
+        completedAt: row.completed_at ?? null,
       });
     }
   }
