@@ -1,5 +1,6 @@
 import { isEmail } from "@/lib/format";
-import { getBookingInbox, sendEmail } from "@/lib/resend";
+import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
+import { getBookingInbox } from "@/lib/resend";
 
 const SUBJECTS = new Set([
   "Beat Licensing",
@@ -37,11 +38,18 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Add a short message." }, { status: 400 });
   }
 
-  const result = await sendEmail({
-    to: inbox,
+  const result = await sendOwnerCopy({
     replyTo: email,
     subject: `Contact · ${subject} · ${name}`,
-    text: [`From: ${name} <${email}>`, `Subject: ${subject}`, ``, message].join("\n"),
+    text: formatOwnerBlock([
+      "Contact form submission",
+      "",
+      `From: ${name} <${email}>`,
+      `Subject: ${subject}`,
+      `Owner inbox mirror: ${inbox}`,
+      "",
+      message,
+    ]),
   });
 
   if (!result.ok) {
@@ -53,6 +61,6 @@ export async function POST(request: Request) {
     emailed: !result.stubbed,
     message: result.stubbed
       ? `Message received for ${inbox} (email stubbed — add RESEND_API_KEY to send).`
-      : `Message sent to ${inbox}. We'll reply to ${email}.`,
+      : `Message sent to the studio. We'll reply to ${email}.`,
   });
 }

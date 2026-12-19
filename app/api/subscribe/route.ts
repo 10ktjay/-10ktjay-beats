@@ -1,4 +1,5 @@
 import { isEmail } from "@/lib/format";
+import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 
 const OFFER_LABELS: Record<string, string> = {
@@ -21,21 +22,17 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Enter a valid email." }, { status: 400 });
   }
 
-  const studioText = [
-    "New email list signup",
-    "",
-    `Email: ${email}`,
-    `Offer: ${offerLabel}`,
-    isDiscountOffer ? "Action: Send this subscriber a 20% discount code for their first beat lease." : null,
-  ]
-    .filter(Boolean)
-    .join("\n");
-
-  const studioMail = await sendEmail({
-    to: inbox,
+  const studioMail = await sendOwnerCopy({
     replyTo: email,
     subject: isDiscountOffer ? `20% lease code request · ${email}` : `List signup · ${offerLabel}`,
-    text: studioText,
+    text: formatOwnerBlock([
+      "New email list signup",
+      "",
+      `Email: ${email}`,
+      `Offer: ${offerLabel}`,
+      `Owner inbox mirror: ${inbox}`,
+      isDiscountOffer ? "Action: Send this subscriber a 20% discount code for their first beat lease." : null,
+    ]),
   });
 
   if (!studioMail.ok) {

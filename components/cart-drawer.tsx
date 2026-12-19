@@ -16,6 +16,8 @@ export function CartDrawer() {
   const { user } = useAuth();
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
+  const [legalName, setLegalName] = useState(user?.displayName ?? "");
+  const [dob, setDob] = useState("");
   const beatTotal = items.reduce((sum, item) => sum + item.price, 0);
   const upsell = mastering && items.length > 0 ? 5 : 0;
   const subtotal = beatTotal + upsell;
@@ -24,6 +26,14 @@ export function CartDrawer() {
 
   async function onCheckout() {
     if (items.length === 0 || pending) return;
+    if (legalName.trim().length < 2) {
+      setNote("Add your full legal name for the license / split sheet.");
+      return;
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+      setNote("Add your date of birth (required for licensing records).");
+      return;
+    }
     setPending(true);
     setNote("");
     try {
@@ -40,6 +50,8 @@ export function CartDrawer() {
           mastering,
           masteringAddon: mastering,
           email: user?.email ?? "",
+          legalName: legalName.trim(),
+          dob,
           promoCode: promo?.code ?? "",
           promotionCodeId: promo?.promotionCodeId ?? "",
         }),
@@ -152,6 +164,28 @@ export function CartDrawer() {
           </label>
 
           <PromoCodeField subtotal={subtotal} />
+
+          <div className="space-y-2 rounded-xl border border-white/12 bg-black/30 p-3">
+            <p className="text-[11px] font-semibold tracking-wide text-secondary uppercase">Licensee (private)</p>
+            <input
+              value={legalName}
+              onChange={(event) => setLegalName(event.target.value)}
+              placeholder="Full legal name"
+              aria-label="Full legal name"
+              className="h-10 w-full rounded-lg border border-white/12 bg-[#0f0f13] px-3 text-sm text-white outline-none focus:border-[#C81D48]"
+              autoComplete="name"
+            />
+            <input
+              type="date"
+              value={dob}
+              onChange={(event) => setDob(event.target.value)}
+              aria-label="Date of birth"
+              className="h-10 w-full rounded-lg border border-white/12 bg-[#0f0f13] px-3 text-sm text-white outline-none focus:border-[#C81D48]"
+            />
+            <p className="text-[11px] leading-4 text-muted">
+              Used only on owner license records — never shown on public pages.
+            </p>
+          </div>
 
           <Link href="/book" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
             Need a mix or clips? Book Me

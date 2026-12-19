@@ -8,6 +8,7 @@ import {
 } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
 import { uploadToR2 } from "@/lib/r2";
+import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 import { insertActivity, insertBooking } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
@@ -20,6 +21,7 @@ export async function POST(request: Request) {
 
   const form = await request.formData();
   const name = text(form, "name");
+  const dob = text(form, "dob");
   const email = text(form, "email").toLowerCase();
   const projectTitle = text(form, "projectTitle");
   const packageId = text(form, "packageId");
@@ -37,7 +39,8 @@ export async function POST(request: Request) {
   const pack = packageById(packageId);
   const inbox = getBookingInbox();
 
-  if (name.length < 2) return error("Add the client name.");
+  if (name.length < 2) return error("Add the client's full legal name.");
+  if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return error("DOB must be a valid date.");
   if (!isEmail(email)) return error("Add a valid email.");
   if (projectTitle.length < 2) return error("Add a project title.");
   if (!pack) return error("Pick a package.");
@@ -138,14 +141,14 @@ export async function POST(request: Request) {
 
   const categoryLabel =
     pack.category === "mix" ? "Mixing & Mastering" : pack.category === "video" ? "Video / Clips" : "Bundle";
-  const studioMail = await sendEmail({
-    to: inbox,
+  const studioMail = await sendOwnerCopy({
     replyTo: email,
     subject: `New booking · ${projectTitle}`,
-    text: [
+    text: formatOwnerBlock([
       `New ${categoryLabel} request`,
-      ``,
-      `Client: ${name}`,
+      "",
+      `Client full legal name: ${name}`,
+      `Client DOB: ${dob || "— (not provided)"}`,
       `Email: ${email}`,
       `Project: ${projectTitle}`,
       `Package: ${pack.name}`,
@@ -166,11 +169,12 @@ export async function POST(request: Request) {
       `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
       `Mixing notes: ${isMix ? mixNotes || "—" : "—"}`,
       `Editing notes: ${isMix ? "—" : editingNotes || mixNotes || "—"}`,
-      `Rights consent: ${rightsCleared ? "granted" : "missing"}`,
+      `Rights / consent attestation: ${rightsCleared ? "granted" : "missing"}`,
       `Attestation hash: ${attestation.attestation_hash}`,
       `Attested at: ${attestation.attested_at}`,
       `Saved to Supabase: ${persisted ? "yes" : "no"}`,
-    ].join("\n"),
+      `Owner inbox mirror: ${inbox}`,
+    ]),
   });
 
   const clientMail = email

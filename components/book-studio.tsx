@@ -41,6 +41,7 @@ function BookStudioInner() {
 
   const [packageId, setPackageId] = useState<string>(tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id);
   const [name, setName] = useState("");
+  const [dob, setDob] = useState("");
   const [email, setEmail] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
@@ -89,7 +90,8 @@ function BookStudioInner() {
     event.preventDefault();
     setError("");
     setSuccess("");
-    if (name.trim().length < 2) return setError("Add the client name.");
+    if (name.trim().length < 2) return setError("Add the client's full legal name.");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return setError("Add the client's date of birth.");
     if (!isEmail(email)) return setError("Add a valid email.");
     if (title.trim().length < 2) return setError("Add a project title.");
     if (!date) return setError("Pick the date you want delivery.");
@@ -117,6 +119,7 @@ function BookStudioInner() {
 
     const body = new FormData();
     body.set("name", name.trim());
+    body.set("dob", dob);
     body.set("email", email.trim());
     body.set("projectTitle", title.trim());
     body.set("packageId", selected.id);
@@ -257,12 +260,21 @@ function BookStudioInner() {
           Submissions post to /api/bookings. When Resend is connected, a notice goes to {STUDIO_EMAIL}.
         </p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
-          <Field label="Client name" htmlFor="client-name">
+          <Field label="Full legal name" htmlFor="client-name" hint="Private booking record — not shown publicly.">
             <input
               id="client-name"
               value={name}
               onChange={(event) => setName(event.target.value)}
               autoComplete="name"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Date of birth" htmlFor="client-dob" hint="Private owner record only.">
+            <input
+              id="client-dob"
+              type="date"
+              value={dob}
+              onChange={(event) => setDob(event.target.value)}
               className={inputClass}
             />
           </Field>

@@ -1,7 +1,16 @@
 import type Stripe from "stripe";
+import { BEATS, licenseById } from "@/lib/catalog";
+import {
+  formatOwnerBlock,
+  moneyFromCents,
+  sendOwnerCopy,
+} from "@/lib/owner-notify";
+import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
+import type { LicenseId } from "@/lib/types";
+import type { OrderRecord } from "@/lib/account-data";
 
 export async function POST(request: Request) {
   if (!isStripeConfigured()) {
@@ -57,54 +66,216 @@ export async function POST(request: Request) {
   return Response.json({ ok: true, received: true, type: event.type });
 }
 
+type CartItem = {
+  beatId: string;
+  title: string;
+  license: string;
+  price: number;
+};
+
+function parseCartItems(raw: string): CartItem[] {
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.map((row) => {
+      const record = row as Record<string, unknown>;
+      const beatId = String(record.beatId ?? record.b ?? "");
+      const license = String(record.license ?? record.l ?? "");
+      const price = Number(record.price ?? record.p ?? 0);
+      const titleFromMeta = typeof record.title === "string" ? record.title : "";
+      const beat = BEATS.find((item) => item.id === beatId);
+      const title = titleFromMeta || beat?.title || beatId || "Item";
+      return { beatId, title, license, price: Number.isFinite(price) ? price : 0 };
+    });
+  } catch {
+    return [];
+  }
+}
+
+function labelForItem(item: CartItem) {
+  let licenseName = item.license;
+  try {
+    if (item.license === "basic" || item.license === "premium" || item.license === "exclusive") {
+      licenseName = licenseById(item.license).name;
+    }
+  } catch {
+    /* keep raw */
+  }
+  return `${item.title}${licenseName ? ` · ${licenseName}` : ""}`;
+}
+
+async function receiptUrlForSession(session: Stripe.Checkout.Session): Promise<string | null> {
+  if (session.url && session.status !== "complete") return session.url;
+  const stripe = getStripe();
+  if (!stripe) return null;
+
+  try {
+    if (typeof session.invoice === "string") {
+      const invoice = await stripe.invoices.retrieve(session.invoice);
+      return invoice.hosted_invoice_url || invoice.invoice_pdf || null;
+    }
+    if (session.invoice && typeof session.invoice === "object") {
+      const invoice = session.invoice;
+      return invoice.hosted_invoice_url || invoice.invoice_pdf || null;
+    }
+    const piId = typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id;
+    if (piId) {
+      const pi = await stripe.paymentIntents.retrieve(piId, { expand: ["latest_charge"] });
+      const charge = pi.latest_charge;
+      if (charge && typeof charge === "object" && "receipt_url" in charge) {
+        return (charge.receipt_url as string | null) ?? null;
+      }
+    }
+  } catch (err) {
+    console.info("[stripe:webhook] receipt lookup skipped", err instanceof Error ? err.message : err);
+  }
+  return null;
+}
+
+function buildLicenseDocuments(orderNumber: string, orderDate: string, items: CartItem[], artistName: string) {
+  const docs: string[] = [];
+  for (const item of items) {
+    if (!item.license || item.license === "addon") continue;
+    const licenseId = (["basic", "premium", "exclusive"].includes(item.license)
+      ? item.license
+      : "premium") as LicenseId;
+    const order: OrderRecord = {
+      id: orderNumber,
+      date: orderDate,
+      itemCount: 1,
+      total: item.price,
+      items: [labelForItem(item)],
+      lines: [
+        {
+          beatId: item.beatId,
+          title: item.title,
+          licenseId,
+          publishedAt: BEATS.find((beat) => beat.id === item.beatId)?.publishedAt,
+        },
+      ],
+    };
+    const sheet = buildSplitSheet({
+      order,
+      artistName,
+      licenseId,
+      title: item.title,
+      publishedAt: BEATS.find((beat) => beat.id === item.beatId)?.publishedAt,
+    });
+    docs.push(splitSheetPlainText(sheet));
+    docs.push("---");
+  }
+  return docs.join("\n");
+}
+
 async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
   const admin = createAdminClient();
-  if (!admin) {
-    console.info("[stripe:webhook] Supabase not configured — skipped persistence");
-    return;
-  }
-
   const kind = session.metadata?.kind ?? "";
   const userId = session.metadata?.userId || session.client_reference_id || "";
+  const buyerEmail =
+    session.metadata?.email ||
+    session.customer_email ||
+    session.customer_details?.email ||
+    "";
+  const legalName =
+    session.metadata?.legalName ||
+    session.customer_details?.name ||
+    "";
+  const dob = session.metadata?.dob || "";
+  const receiptUrl = await receiptUrlForSession(session);
+  const paid = moneyFromCents(session.amount_total);
 
-  if (kind === "cart" && userId) {
-    const rawItems = session.metadata?.items ?? "[]";
-    let items: Array<{ beatId?: string; title?: string; license?: string; price?: number }> = [];
-    try {
-      items = JSON.parse(rawItems) as typeof items;
-    } catch {
-      items = [];
-    }
-    const labels = items.map((item) =>
-      item.title ? `${item.title}${item.license ? ` · ${item.license}` : ""}` : "Item",
-    );
-    if (session.metadata?.mastering === "1") labels.push("Instant AI Mastering");
+  if (kind === "cart") {
+    const items = parseCartItems(session.metadata?.items ?? "[]");
+    const labels = items.map(labelForItem);
+    if (session.metadata?.mastering === "1") labels.push("Instant AI Mastering · $5.00");
     const total = (session.amount_total ?? 0) / 100;
     const orderNumber = `#10K-${(session.id || "ORDER").slice(-8).toUpperCase()}`;
+    const orderDate = new Date().toISOString().slice(0, 10);
+    const promoCode = session.metadata?.promoCode || "";
+    const artistName = legalName || buyerEmail.split("@")[0] || "Licensee";
 
-    await insertOrder(admin, {
-      userId,
-      orderNumber,
-      items: labels,
-      totalAmount: total,
-      status: "paid",
-    });
-    await insertActivity(admin, userId, {
-      kind: "order",
-      title: `Order ${orderNumber} paid`,
-      detail: `${labels.join(" · ")} · $${total.toFixed(2)}`,
-    }).catch(() => undefined);
+    if (admin && userId) {
+      await insertOrder(admin, {
+        userId,
+        orderNumber,
+        items: labels,
+        totalAmount: total,
+        status: "paid",
+      });
+      await insertActivity(admin, userId, {
+        kind: "order",
+        title: `Order ${orderNumber} paid`,
+        detail: `${labels.join(" · ")} · $${total.toFixed(2)}`,
+      }).catch(() => undefined);
+    } else if (!admin) {
+      console.info("[stripe:webhook] Supabase not configured — skipped cart persistence");
+    }
+
+    const licenseDocs = buildLicenseDocuments(orderNumber, orderDate, items, artistName);
+
+    await sendOwnerCopy({
+      replyTo: buyerEmail || undefined,
+      subject: `Order paid · ${orderNumber}`,
+      text: formatOwnerBlock([
+        "Beat / exclusive / bundle store order",
+        "",
+        `Order ID: ${orderNumber}`,
+        `Stripe session: ${session.id}`,
+        `Payment intent: ${typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id || "—"}`,
+        `Buyer full legal name: ${legalName || "— (not collected)"}`,
+        `Buyer DOB: ${dob || "— (not collected)"}`,
+        `Buyer email: ${buyerEmail || "—"}`,
+        `User ID: ${userId || "—"}`,
+        `Mastering add-on: ${session.metadata?.mastering === "1" ? "Yes ($5.00)" : "No"}`,
+        `Promo code: ${promoCode || "—"}`,
+        `Promo discount (session): ${moneyFromCents(session.total_details?.amount_discount ?? 0)}`,
+        `Total paid: ${paid}`,
+        `Currency: ${(session.currency || "usd").toUpperCase()}`,
+        `Receipt / invoice URL: ${receiptUrl || "—"}`,
+        "",
+        "Itemized leases:",
+        ...(labels.length ? labels.map((label, index) => `  ${index + 1}. ${label}${items[index] ? ` · $${items[index].price.toFixed(2)}` : ""}`) : ["  (none)"]),
+        "",
+        "License & split-sheet summaries (private owner copy):",
+        licenseDocs || "(none)",
+      ]),
+    }).catch((err) => console.error("[owner-copy:cart]", err));
+
     return;
   }
 
-  if (kind === "membership" && userId) {
+  if (kind === "membership") {
     const tier = session.metadata?.tier === "vip" ? "vip" : "insider";
-    await updateProfileRow(admin, userId, { membership_tier: tier });
-    await insertActivity(admin, userId, {
-      kind: "account",
-      title: "Membership activated",
-      detail: `Tier set to ${tier} via Stripe Checkout`,
-    }).catch(() => undefined);
+    const period = session.mode === "subscription" ? "monthly subscription" : "checkout";
+
+    if (admin && userId) {
+      await updateProfileRow(admin, userId, { membership_tier: tier });
+      await insertActivity(admin, userId, {
+        kind: "account",
+        title: "Membership activated",
+        detail: `Tier set to ${tier} via Stripe Checkout`,
+      }).catch(() => undefined);
+    } else if (!admin) {
+      console.info("[stripe:webhook] Supabase not configured — skipped membership persistence");
+    }
+
+    await sendOwnerCopy({
+      replyTo: buyerEmail || undefined,
+      subject: `Membership activated · ${tier.toUpperCase()}`,
+      text: formatOwnerBlock([
+        "Membership checkout completed",
+        "",
+        `Subscriber name: ${legalName || session.customer_details?.name || "—"}`,
+        `Subscriber email: ${buyerEmail || "—"}`,
+        `User ID: ${userId || "—"}`,
+        `Tier: ${tier === "vip" ? "VIP" : "Insider"}`,
+        `Billing: ${period}`,
+        `Amount paid: ${paid}`,
+        `Stripe session: ${session.id}`,
+        `Subscription: ${typeof session.subscription === "string" ? session.subscription : session.subscription?.id || "—"}`,
+        `Receipt / invoice URL: ${receiptUrl || "—"}`,
+      ]),
+    }).catch((err) => console.error("[owner-copy:membership]", err));
   }
 }
 
@@ -117,8 +288,6 @@ function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {
 
 async function onInvoicePaid(invoice: Stripe.Invoice) {
   const admin = createAdminClient();
-  if (!admin) return;
-
   const subscriptionId = subscriptionIdFromInvoice(invoice);
   if (!subscriptionId) return;
 
@@ -127,26 +296,66 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
   const subscription = await stripe.subscriptions.retrieve(subscriptionId);
   const userId = subscription.metadata?.userId;
   const tier = subscription.metadata?.tier === "vip" ? "vip" : subscription.metadata?.tier === "insider" ? "insider" : null;
-  if (!userId || !tier) return;
+  const email = subscription.metadata?.email || invoice.customer_email || "";
+  const periodStart = invoice.period_start
+    ? new Date(invoice.period_start * 1000).toISOString().slice(0, 10)
+    : "—";
+  const periodEnd = invoice.period_end
+    ? new Date(invoice.period_end * 1000).toISOString().slice(0, 10)
+    : "—";
 
-  await updateProfileRow(admin, userId, { membership_tier: tier });
-  await insertActivity(admin, userId, {
-    kind: "account",
-    title: "Membership invoice paid",
-    detail: `${tier} subscription renewed`,
-  }).catch(() => undefined);
+  if (admin && userId && tier) {
+    await updateProfileRow(admin, userId, { membership_tier: tier });
+    await insertActivity(admin, userId, {
+      kind: "account",
+      title: "Membership invoice paid",
+      detail: `${tier} subscription renewed`,
+    }).catch(() => undefined);
+  }
+
+  await sendOwnerCopy({
+    replyTo: email || undefined,
+    subject: `Membership invoice paid · ${(tier || "member").toUpperCase()}`,
+    text: formatOwnerBlock([
+      "Membership invoice.paid",
+      "",
+      `Subscriber email: ${email || "—"}`,
+      `User ID: ${userId || "—"}`,
+      `Tier: ${tier === "vip" ? "VIP" : tier === "insider" ? "Insider" : "—"}`,
+      `Billing period: ${periodStart} → ${periodEnd}`,
+      `Amount paid: ${moneyFromCents(invoice.amount_paid)}`,
+      `Invoice ID: ${invoice.id}`,
+      `Subscription: ${subscriptionId}`,
+      `Hosted invoice URL: ${invoice.hosted_invoice_url || "—"}`,
+      `Invoice PDF: ${invoice.invoice_pdf || "—"}`,
+    ]),
+  }).catch((err) => console.error("[owner-copy:invoice]", err));
 }
 
 async function onSubscriptionDeleted(subscription: Stripe.Subscription) {
   const admin = createAdminClient();
-  if (!admin) return;
   const userId = subscription.metadata?.userId;
-  if (!userId) return;
+  const email = subscription.metadata?.email || "";
 
-  await updateProfileRow(admin, userId, { membership_tier: "free" });
-  await insertActivity(admin, userId, {
-    kind: "account",
-    title: "Membership ended",
-    detail: "Subscription deleted — tier set to Free",
-  }).catch(() => undefined);
+  if (admin && userId) {
+    await updateProfileRow(admin, userId, { membership_tier: "free" });
+    await insertActivity(admin, userId, {
+      kind: "account",
+      title: "Membership ended",
+      detail: "Subscription deleted — tier set to Free",
+    }).catch(() => undefined);
+  }
+
+  await sendOwnerCopy({
+    replyTo: email || undefined,
+    subject: "Membership ended",
+    text: formatOwnerBlock([
+      "Subscription deleted",
+      "",
+      `Subscriber email: ${email || "—"}`,
+      `User ID: ${userId || "—"}`,
+      `Subscription: ${subscription.id}`,
+      `Previous tier metadata: ${subscription.metadata?.tier || "—"}`,
+    ]),
+  }).catch((err) => console.error("[owner-copy:sub-deleted]", err));
 }

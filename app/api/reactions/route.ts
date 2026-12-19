@@ -5,7 +5,8 @@ import { geocodeLocation } from "@/lib/geocode";
 import { isEmail, isHttpUrl } from "@/lib/format";
 import { collectMediaFromForm } from "@/lib/media-upload";
 import { uploadToR2 } from "@/lib/r2";
-import { getBookingInbox, sendEmail } from "@/lib/resend";
+import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
+import { getBookingInbox } from "@/lib/resend";
 import { insertActivity, insertReaction } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -141,13 +142,12 @@ export async function POST(request: Request) {
     }
   }
 
-  const mail = await sendEmail({
-    to: inbox,
+  const mail = await sendOwnerCopy({
     replyTo: consent === "private" && email ? email : undefined,
     subject: `Listen & React · ${trackTitle} · ${consentLabel}`,
-    text: [
-      `New Listen & React submission`,
-      ``,
+    text: formatOwnerBlock([
+      "New Listen & React submission",
+      "",
       `Artist: ${artistName}`,
       `Track: ${trackTitle}`,
       `Genre: ${genre}`,
@@ -163,12 +163,13 @@ export async function POST(request: Request) {
       `Rights consent: ${rightsCleared ? "granted" : "missing"}`,
       `Attestation hash: ${attestation.attestation_hash}`,
       `Attested at: ${attestation.attested_at}`,
-      ``,
-      `Bio:`,
+      "",
+      "Bio:",
       bio,
-      ``,
+      "",
       `Saved to Supabase: ${persisted ? "yes" : "no"}`,
-    ].join("\n"),
+      `Owner inbox mirror: ${inbox}`,
+    ]),
   });
 
   const baseMessage = persisted

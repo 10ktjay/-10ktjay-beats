@@ -28,6 +28,8 @@ export async function POST(request: Request) {
       mastering?: boolean;
       masteringAddon?: boolean;
       email?: string;
+      legalName?: string;
+      dob?: string;
       promoCode?: string;
       promotionCodeId?: string;
     } | null;
@@ -37,6 +39,14 @@ export async function POST(request: Request) {
     const promoCode = normalizePromoCode(typeof body?.promoCode === "string" ? body.promoCode : "");
     const promotionCodeId =
       typeof body?.promotionCodeId === "string" ? body.promotionCodeId.trim() : "";
+    const legalName = typeof body?.legalName === "string" ? body.legalName.trim().slice(0, 120) : "";
+    const dob = typeof body?.dob === "string" ? body.dob.trim() : "";
+    if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+      return Response.json({ ok: false, error: "Date of birth must be YYYY-MM-DD." }, { status: 400 });
+    }
+    if (legalName && legalName.length < 2) {
+      return Response.json({ ok: false, error: "Enter your full legal name." }, { status: 400 });
+    }
 
     if (items.length === 0) {
       return Response.json({ ok: false, error: "Cart is empty." }, { status: 400 });
@@ -180,6 +190,8 @@ export async function POST(request: Request) {
         kind: "cart",
         userId: user?.id ?? "",
         email: truncateStripeMeta(customerEmail || "", 120),
+        legalName: truncateStripeMeta(legalName || "", 120),
+        dob: truncateStripeMeta(dob || "", 20),
         mastering: mastering ? "1" : "0",
         promoCode: truncateStripeMeta(promoCode || "", 40),
         items: itemsMeta,
