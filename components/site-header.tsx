@@ -37,7 +37,7 @@ export function SiteHeader() {
   }, [accountOpen, navOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-white/10 bg-black/45 backdrop-blur-2xl">
+    <header className="sticky top-0 z-30 border-b border-white/15 bg-[#0d0d11]/88 backdrop-blur-xl">
       <div className="mx-auto flex h-14 min-w-0 max-w-7xl items-center gap-2 px-3 sm:gap-3 sm:px-4">
         <div className="relative shrink-0 md:hidden" ref={navRef}>
           <button

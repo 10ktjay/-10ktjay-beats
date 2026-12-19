@@ -202,7 +202,7 @@ function BookStudioInner() {
             </ul>
           </div>
 
-          <div className="mt-6 grid gap-4 lg:grid-cols-2">
+          <div className="mt-6 space-y-4">
             <ABPlayer />
             <PackageTable items={PACKAGES} selectedId={packageId} onSelect={setPackageId} />
           </div>

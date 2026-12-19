@@ -118,7 +118,7 @@ export function HomeStore() {
 
   return (
     <div>
-      <div className="border-b border-white/10 bg-black/30 backdrop-blur-xl">
+      <div className="border-b border-white/15 bg-[#0d0d11]/88 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3">
           <CollectionPill href="/" active>
             Beats Catalog

@@ -107,12 +107,17 @@ export function AuthModal() {
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
-      <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close auth" onClick={closeAuth} />
+      <button
+        type="button"
+        className="absolute inset-0 bg-black/70 backdrop-blur-md"
+        aria-label="Close auth"
+        onClick={closeAuth}
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-line bg-panel p-5"
+        className="glass-panel relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl p-5"
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id="auth-title" className="font-display text-2xl font-semibold text-foreground">

@@ -3,23 +3,23 @@
 :root {
   --background: #050507;
   --canvas: #050507;
-  --panel: rgba(255, 255, 255, 0.04);
-  --panel-solid: #0c0c10;
-  --panel-hover: rgba(255, 255, 255, 0.07);
-  --row-hover: rgba(255, 255, 255, 0.05);
-  --border: rgba(255, 255, 255, 0.1);
-  --border-soft: rgba(255, 255, 255, 0.06);
+  --panel: rgba(13, 13, 17, 0.88);
+  --panel-solid: #0d0d11;
+  --panel-hover: rgba(255, 255, 255, 0.08);
+  --row-hover: rgba(255, 255, 255, 0.06);
+  --border: rgba(255, 255, 255, 0.15);
+  --border-soft: rgba(255, 255, 255, 0.1);
   --accent-red: #e11d48;
-  --accent-red-bright: #ff2442;
-  --accent-red-glow: #ff3b5c;
-  --accent-red-deep: #881337;
-  --accent-red-velvet: #4c0519;
+  --accent-red-bright: #ff5c7c;
+  --accent-red-glow: #ff5c7c;
+  --accent-red-deep: #7a0c27;
+  --accent-red-velvet: #9e1032;
   /* Keep --gold / text-gold / bg-gold as aliases so existing classes re-theme to crimson */
-  --gold: var(--accent-red);
+  --gold: #ff5c7c;
   --studio: #e11d48;
-  --foreground: #ffffff;
-  --secondary: #a1a1aa;
-  --muted: #71717a;
+  --foreground: #f3f4f6;
+  --secondary: #cbd5e1;
+  --muted: #94a3b8;
   --ink: #050507;
   color-scheme: dark;
 }
@@ -27,17 +27,17 @@
 @theme inline {
   --color-background: #050507;
   --color-canvas: #050507;
-  --color-panel: #0c0c10;
+  --color-panel: #0d0d11;
   --color-panel-hover: #16161c;
   --color-row-hover: #121218;
-  --color-line: rgba(255, 255, 255, 0.1);
-  --color-line-soft: rgba(255, 255, 255, 0.06);
+  --color-line: rgba(255, 255, 255, 0.15);
+  --color-line-soft: rgba(255, 255, 255, 0.1);
   --color-accent: #e11d48;
-  --color-gold: #e11d48;
+  --color-gold: #ff5c7c;
   --color-studio: #e11d48;
-  --color-foreground: #ffffff;
-  --color-secondary: #a1a1aa;
-  --color-muted: #71717a;
+  --color-foreground: #f3f4f6;
+  --color-secondary: #cbd5e1;
+  --color-muted: #94a3b8;
   --color-ink: #050507;
   --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
   --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
@@ -81,8 +81,8 @@ input:-webkit-autofill {
 --------------------------------------------------------------------------- */
 
 .glass-panel {
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(13, 13, 17, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(24px);
   -webkit-backdrop-filter: blur(24px);
   box-shadow:
@@ -91,8 +91,8 @@ input:-webkit-autofill {
 }
 
 .glass-soft {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(13, 13, 17, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.15);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
@@ -158,7 +158,8 @@ input:-webkit-autofill {
   height: 42vw;
   max-width: 520px;
   max-height: 520px;
-  background: radial-gradient(circle, #ff3b5c 0%, #e11d48 40%, transparent 70%);
+  background: radial-gradient(circle, #9e1032 0%, #7a0c27 45%, transparent 72%);
+  opacity: 0.14;
   animation: glow-drift-a 16s ease-in-out infinite;
 }
 
@@ -169,8 +170,8 @@ input:-webkit-autofill {
   height: 38vw;
   max-width: 460px;
   max-height: 460px;
-  background: radial-gradient(circle, #ff2442 0%, #881337 45%, transparent 72%);
-  opacity: 0.11;
+  background: radial-gradient(circle, #9e1032 0%, #7a0c27 48%, transparent 74%);
+  opacity: 0.12;
   animation: glow-drift-b 18s ease-in-out infinite;
 }
 
@@ -181,8 +182,8 @@ input:-webkit-autofill {
   height: 34vw;
   max-width: 420px;
   max-height: 420px;
-  background: radial-gradient(circle, #e11d48 0%, #4c0519 50%, transparent 75%);
-  opacity: 0.1;
+  background: radial-gradient(circle, #7a0c27 0%, #4c0519 55%, transparent 75%);
+  opacity: 0.11;
   animation: glow-drift-c 14s ease-in-out infinite;
 }
 
@@ -342,13 +343,67 @@ input:-webkit-autofill {
   color: #ffffff;
 }
 
+/* ---------------------------------------------------------------------------
+   Dual-deck turntables
+--------------------------------------------------------------------------- */
+
+.tt-platter {
+  background:
+    radial-gradient(circle at 50% 50%, #1a1a1f 0 14%, transparent 15%),
+    repeating-radial-gradient(circle at 50% 50%, #0a0a0c 0 1px, #141418 1px 3px);
+  box-shadow:
+    inset 0 0 0 2px rgba(255, 255, 255, 0.08),
+    inset 0 0 24px rgba(0, 0, 0, 0.65),
+    0 0 0 1px rgba(255, 92, 124, 0.2);
+}
+
+.tt-platter.is-spinning {
+  animation: platter-spin linear infinite;
+}
+
+.tt-strobe {
+  background: repeating-conic-gradient(from 0deg, #ff5c7c 0deg 4deg, transparent 4deg 12deg);
+  opacity: 0.35;
+  mask-image: radial-gradient(circle, transparent 62%, #000 63% 72%, transparent 73%);
+  -webkit-mask-image: radial-gradient(circle, transparent 62%, #000 63% 72%, transparent 73%);
+}
+
+.tt-label {
+  background: linear-gradient(145deg, #2a0a14 0%, #7a0c27 55%, #ff5c7c 140%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.tt-tonearm {
+  transform-origin: 85% 12%;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.tt-tonearm.is-cued {
+  transform: rotate(-8deg);
+}
+
+.tt-tonearm.is-parked {
+  transform: rotate(28deg);
+}
+
+@keyframes platter-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .headline-swap,
   .reveal-up,
   .ambient-orb,
   .pulse-ring,
-  .faq-panel {
+  .faq-panel,
+  .tt-platter.is-spinning {
     animation: none !important;
+  }
+
+  .tt-tonearm,
+  .faq-panel {
     transition: none !important;
   }
 

@@ -82,7 +82,7 @@ export function CartDrawer() {
         aria-labelledby="cart-title"
         inert={cartOpen ? undefined : true}
         className={cx(
-          "absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l border-white/10 bg-black/70 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] backdrop-blur-2xl transition duration-200",
+          "absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l border-white/15 bg-[#0d0d11]/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition duration-200",
           cartOpen ? "translate-x-0" : "translate-x-full",
         )}
       >
