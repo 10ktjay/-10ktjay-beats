@@ -1,7 +1,7 @@
 "use client";
 
+import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
 import { ACCOUNT_TIERS, type AccountTierId } from "@/lib/account-data";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, isEmail, money } from "@/lib/format";
@@ -28,6 +28,13 @@ async function startMembershipCheckout(tier: "insider" | "vip") {
 
 export function AuthModal() {
   const router = useRouter();
+  const formId = useId();
+  const artistInputId = `${formId}-artist`;
+  const emailInputId = `${formId}-email`;
+  const passwordInputId = `${formId}-password`;
+  const artistRef = useRef<HTMLInputElement>(null);
+  const emailRef = useRef<HTMLInputElement>(null);
+  const passwordRef = useRef<HTMLInputElement>(null);
   const {
     authOpen,
     closeAuth,
@@ -38,20 +45,38 @@ export function AuthModal() {
     signIn,
     supabaseReady,
   } = useAuth();
-  const [artistName, setArtistName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
   const [forgotPending, setForgotPending] = useState(false);
 
+  // Keep the sheet mounted while open so iOS autofill / keyboard resize cannot remount and wipe fields.
+  useEffect(() => {
+    if (!authOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prev;
+    };
+  }, [authOpen]);
+
+  useEffect(() => {
+    if (!authOpen) return;
+    setError("");
+    setNote("");
+  }, [authOpen, authMode]);
+
   if (!authOpen) return null;
+
+  function readField(ref: RefObject<HTMLInputElement | null>, fallback = "") {
+    return (ref.current?.value ?? fallback).trim();
+  }
 
   async function onForgotPassword() {
     setError("");
     setNote("");
+    const email = readField(emailRef);
     if (!isEmail(email)) {
       setError("Enter your email above, then tap Forgot password.");
       return;
@@ -64,8 +89,7 @@ export function AuthModal() {
     setForgotPending(true);
     try {
       const redirectTo = `${window.location.origin}/account`;
-      const { error: resetError } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
-        // Supabase appends PKCE ?code= or recovery hash; /account listens for PASSWORD_RECOVERY.
+      const { error: resetError } = await client.auth.resetPasswordForEmail(email.toLowerCase(), {
         redirectTo,
       });
       if (resetError) {
@@ -80,20 +104,31 @@ export function AuthModal() {
     }
   }
 
-  async function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
     setNote("");
+
+    // Read live DOM values so iOS autofill / autocorrect wins over stale React state.
+    const form = event.currentTarget;
+    const data = new FormData(form);
+    const artistName = String(data.get("artistName") ?? readField(artistRef));
+    const email = String(data.get("email") ?? readField(emailRef)).trim().toLowerCase();
+    const password = String(data.get("password") ?? readField(passwordRef));
+
     if (authMode === "signup" && artistName.trim().length < 2) {
-      setError("Add an artist name.");
+      setError("Artist / display name needs at least 2 characters.");
+      artistRef.current?.focus();
       return;
     }
     if (!isEmail(email)) {
       setError("Add a valid email.");
+      emailRef.current?.focus();
       return;
     }
     if (supabaseReady && password.trim().length < 6) {
       setError("Password must be at least 6 characters for Supabase Auth.");
+      passwordRef.current?.focus();
       return;
     }
 
@@ -108,9 +143,10 @@ export function AuthModal() {
           tier,
           daw: "Avid Pro Tools",
         });
-        setArtistName("");
-        setEmail("");
-        setPassword("");
+
+        if (artistRef.current) artistRef.current.value = "";
+        if (emailRef.current) emailRef.current.value = "";
+        if (passwordRef.current) passwordRef.current.value = "";
         setSignupTier("free");
 
         if (tier === "insider" || tier === "vip") {
@@ -129,9 +165,9 @@ export function AuthModal() {
         password,
         tier: "free",
       });
-      setArtistName("");
-      setEmail("");
-      setPassword("");
+      if (artistRef.current) artistRef.current.value = "";
+      if (emailRef.current) emailRef.current.value = "";
+      if (passwordRef.current) passwordRef.current.value = "";
       closeAuth();
       router.push("/studio");
     } catch (err) {
@@ -143,17 +179,17 @@ export function AuthModal() {
 
   return (
     <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
-      <button
-        type="button"
+      <div
         className="absolute inset-0 bg-black/70 backdrop-blur-md"
-        aria-label="Close auth"
+        aria-hidden="true"
         onClick={closeAuth}
       />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
+        className="relative z-10 max-h-[min(90dvh,100%)] w-full max-w-md min-w-0 overflow-y-auto overscroll-contain rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
+        onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id="auth-title" className="font-display text-2xl font-semibold text-white">
@@ -169,16 +205,23 @@ export function AuthModal() {
             : "Choose Free, Insider, or VIP. Free needs no card. Paid tiers continue to Stripe Checkout."}
         </p>
 
-        <form onSubmit={onSubmit} className="mt-5 space-y-4">
+        <form onSubmit={onSubmit} className="mt-5 space-y-4" autoComplete="on">
           {authMode === "signup" ? (
             <>
-              <Field label="Artist / display name" htmlFor="auth-name">
+              <Field label="Artist / display name" htmlFor={artistInputId}>
                 <input
-                  id="auth-name"
-                  value={artistName}
-                  onChange={(event) => setArtistName(event.target.value)}
+                  ref={artistRef}
+                  id={artistInputId}
+                  name="artistName"
+                  type="text"
+                  inputMode="text"
+                  autoCapitalize="words"
+                  autoCorrect="on"
+                  autoComplete="nickname"
+                  enterKeyHint="next"
                   className={inputClass}
                   placeholder="Your artist name"
+                  defaultValue=""
                 />
               </Field>
 
@@ -186,7 +229,7 @@ export function AuthModal() {
                 <legend className="mb-2 text-xs font-semibold tracking-wide text-secondary uppercase">
                   Starting membership
                 </legend>
-                <div className="grid gap-2 sm:grid-cols-3">
+                <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
                   {ACCOUNT_TIERS.map((tier) => {
                     const active = signupTier === tier.id;
                     return (
@@ -228,32 +271,37 @@ export function AuthModal() {
             </>
           ) : null}
 
-          <Field label="Email" htmlFor="auth-email">
+          <Field label="Email" htmlFor={emailInputId}>
             <input
-              id="auth-email"
+              ref={emailRef}
+              id={emailInputId}
+              name="email"
               type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className={inputClass}
+              inputMode="email"
               autoComplete="email"
+              enterKeyHint="next"
+              className={inputClass}
+              defaultValue=""
             />
           </Field>
 
           {supabaseReady ? (
             <div>
-              <Field label="Password" htmlFor="auth-password" hint="Min 6 characters.">
+              <Field label="Password" htmlFor={passwordInputId} hint="Min 6 characters.">
                 <div className="relative">
                   <input
-                    id="auth-password"
+                    ref={passwordRef}
+                    id={passwordInputId}
+                    name="password"
                     type={showPassword ? "text" : "password"}
-                    value={password}
-                    onChange={(event) => setPassword(event.target.value)}
-                    className={cx(inputClass, "pr-12")}
                     autoComplete={authMode === "signup" ? "new-password" : "current-password"}
+                    enterKeyHint="done"
+                    className={cx(inputClass, "pr-12")}
+                    defaultValue=""
                   />
                   <button
                     type="button"
-                    className="absolute top-1/2 right-3 -translate-y-1/2 text-muted transition hover:text-white"
+                    className="absolute top-1/2 right-3 z-10 -translate-y-1/2 text-muted transition hover:text-white"
                     aria-label={showPassword ? "Hide password" : "Show password"}
                     onClick={() => setShowPassword((value) => !value)}
                   >
@@ -310,7 +358,11 @@ export function AuthModal() {
           ) : (
             <>
               Already have an account?{" "}
-              <button type="button" className="font-semibold text-[#C81D48] hover:underline" onClick={() => setAuthMode("signin")}>
+              <button
+                type="button"
+                className="font-semibold text-[#C81D48] hover:underline"
+                onClick={() => setAuthMode("signin")}
+              >
                 Sign in
               </button>
             </>

@@ -175,7 +175,7 @@ export function SiteFooter() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@email.com"
-                className="h-10 min-w-0 flex-1 rounded-full border border-white/12 bg-black/30 px-3 text-sm outline-none focus:border-[#C81D48]"
+                className="input-control h-10 min-w-0 flex-1 rounded-full border border-white/12 bg-black/30 px-3 text-base outline-none focus:border-[#C81D48] sm:text-sm"
               />
               <button type="submit" className={cxPill}>
                 Join

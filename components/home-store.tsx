@@ -140,8 +140,10 @@ export function HomeStore() {
           </div>
         </div>
         <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
-          <p className="text-sm font-semibold tracking-[0.2em] text-[#C81D48] uppercase">Untagged · Instant · Pro Tools Ready</p>
-          <h1 className="mt-4 max-w-4xl font-display text-[clamp(2rem,9vw,4.5rem)] leading-[0.92] font-bold tracking-tight break-words text-white">
+          <p className="text-sm font-semibold tracking-[0.12em] text-[#C81D48] uppercase sm:tracking-[0.2em]">
+            Untagged · Instant · Pro Tools Ready
+          </p>
+          <h1 className="mt-4 max-w-4xl font-display text-[clamp(2rem,8.5vw,4.5rem)] leading-[0.92] font-bold tracking-tight break-words text-white">
             {settings.hero_headline || BRAND_NAME}
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-[#E5E7EB] sm:text-lg">

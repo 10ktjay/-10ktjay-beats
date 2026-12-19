@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 
 export const inputClass =
-  "w-full rounded-xl border border-white/12 bg-[#0f0f13]/88 px-3 py-2.5 text-sm text-white outline-none transition placeholder:text-muted backdrop-blur-xl focus:border-[#C81D48] focus:shadow-[0_0_0_1px_rgba(200,29,72,0.45)]";
+  "input-control w-full rounded-xl border border-white/12 bg-[#0f0f13]/88 px-3 py-2.5 text-base text-white outline-none transition placeholder:text-muted backdrop-blur-xl focus:border-[#C81D48] focus:shadow-[0_0_0_1px_rgba(200,29,72,0.45)] sm:text-sm";
 
 export const primaryButton =
   "btn-crimson inline-flex items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none disabled:transform-none";
