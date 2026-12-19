@@ -14,6 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     "/licensing",
     "/privacy",
     "/terms",
+    "/contact",
     "/refund-policy",
     "/dmca",
   ];

@@ -4,9 +4,10 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { BRAND_SHORT, NAV } from "@/lib/catalog";
+import { NAV } from "@/lib/catalog";
 import { hasAnyAdminAccess } from "@/lib/auth/permissions";
 import { cx } from "@/lib/format";
+import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
 
@@ -95,8 +96,6 @@ export function SiteHeader() {
     requestAnimationFrame(() => setNavOpen(true));
   }
 
-  const brandLabel = narrow ? "10K" : BRAND_SHORT;
-
   const drawer =
     navVisible && mounted
       ? createPortal(
@@ -123,9 +122,13 @@ export function SiteHeader() {
             >
               <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#4A0516]/20 via-transparent to-transparent" aria-hidden="true" />
               <div className="relative flex h-12 items-center justify-between gap-3 px-4">
-                <p className="font-display text-[13px] font-semibold tracking-[0.16em] text-[#F8FAFC] uppercase">
-                  {brandLabel}
-                </p>
+                <BrandLogo
+                  variant="compact"
+                  href="/"
+                  className="w-[8.5rem]"
+                  imgClassName="max-h-10 object-contain object-left"
+                  priority
+                />
                 <button type="button" className={iconBtn} aria-label="Close menu" onClick={closeNav}>
                   <CloseIcon />
                 </button>
@@ -243,13 +246,13 @@ export function SiteHeader() {
         )}
       >
         <div className="mx-auto flex h-12 max-w-7xl items-center gap-1 px-3 md:h-14 md:gap-2 md:px-4">
-          <Link
+          <BrandLogo
+            variant="compact"
             href="/"
-            className="shrink-0 whitespace-nowrap font-display text-[13px] font-semibold tracking-[0.14em] text-[#F8FAFC] uppercase md:text-sm md:tracking-[0.16em]"
-            aria-label={BRAND_SHORT}
-          >
-            {brandLabel}
-          </Link>
+            className={cx("w-[7.25rem] md:w-[9.5rem]", narrow && "w-[6.25rem]")}
+            imgClassName="max-h-9 object-contain object-left md:max-h-11"
+            priority
+          />
 
           <nav className="mx-auto hidden min-w-0 items-center gap-5 md:flex" aria-label="Primary">
             {NAV.map((item) => {

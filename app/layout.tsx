@@ -52,11 +52,20 @@ export const metadata: Metadata = {
     siteName: BRAND_NAME,
     title: BRAND_NAME,
     description: `Type beats, mixing and mastering, and listen-and-react sessions from ${BRAND_NAME}.`,
+    images: [
+      {
+        url: "/brand/logo-full.png",
+        width: 1200,
+        height: 1200,
+        alt: BRAND_NAME,
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: BRAND_NAME,
     description: `Type beats, mixing and mastering, and listen-and-react sessions from ${BRAND_NAME}.`,
+    images: ["/brand/logo-full.png"],
   },
   appleWebApp: {
     capable: true,

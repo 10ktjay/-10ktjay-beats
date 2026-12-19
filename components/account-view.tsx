@@ -14,6 +14,7 @@ import {
 import { isOwnerAccount } from "@/lib/auth/permissions";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, money } from "@/lib/format";
+import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
 import { OwnerCommandCenter } from "@/components/owner-command-center";
 import { SignInGate } from "@/components/sign-in-gate";
@@ -118,6 +119,13 @@ function AccountForm({ welcome }: { welcome: boolean }) {
 
   return (
     <div className="mx-auto max-w-2xl px-4 py-8">
+      <BrandLogo
+        variant="compact"
+        href="/"
+        className="mb-6 w-[10rem] sm:w-[12rem]"
+        imgClassName="object-contain object-left"
+        priority
+      />
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="font-display text-3xl font-semibold text-foreground">Profile & Settings</h1>
