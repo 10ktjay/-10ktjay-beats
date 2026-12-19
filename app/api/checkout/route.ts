@@ -41,15 +41,17 @@ export async function POST(request: Request) {
       typeof body?.promotionCodeId === "string" ? body.promotionCodeId.trim() : "";
     const legalName = typeof body?.legalName === "string" ? body.legalName.trim().slice(0, 120) : "";
     const dob = typeof body?.dob === "string" ? body.dob.trim() : "";
-    if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
-      return Response.json({ ok: false, error: "Date of birth must be YYYY-MM-DD." }, { status: 400 });
-    }
-    if (legalName && legalName.length < 2) {
-      return Response.json({ ok: false, error: "Enter your full legal name." }, { status: 400 });
-    }
 
     if (items.length === 0) {
       return Response.json({ ok: false, error: "Cart is empty." }, { status: 400 });
+    }
+
+    // Licensee PII is required at checkout only — stored on session metadata / owner emails, never public APIs.
+    if (legalName.length < 2) {
+      return Response.json({ ok: false, error: "Enter your full legal name for the license record." }, { status: 400 });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+      return Response.json({ ok: false, error: "Date of birth must be YYYY-MM-DD." }, { status: 400 });
     }
 
     for (const item of items) {
