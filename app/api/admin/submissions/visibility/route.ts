@@ -50,11 +50,12 @@ export async function PATCH(request: Request) {
     nextHidden = !Boolean(current.is_hidden);
   }
 
+  // Only flip visibility — never touch status / completed_at (works for queued + completed alike).
   const { data, error } = await gate.admin
     .from(table)
     .update({ is_hidden: nextHidden })
     .eq("id", id)
-    .select("id,is_hidden")
+    .select("id,is_hidden,status,completed_at")
     .maybeSingle();
 
   if (error) {
@@ -80,6 +81,8 @@ export async function PATCH(request: Request) {
     id: data.id,
     kind,
     isHidden: Boolean(data.is_hidden),
+    status: data.status ?? null,
+    completedAt: data.completed_at ?? null,
     actor: gate.profile.email,
   });
 }

@@ -72,6 +72,7 @@ export async function GET(request: Request) {
       requireHiddenColumn: hiddenOnly,
       withHidden: () => {
         let query = admin.from("reactions").select(`${REACTION_COLS},is_hidden`);
+        // Pending / Completed / Hidden are independent axes (completed+hidden appears in both Completed and Hidden).
         if (filter === "pending") query = query.neq("status", "completed");
         if (filter === "completed") query = query.eq("status", "completed");
         if (hiddenOnly) query = query.eq("is_hidden", true);

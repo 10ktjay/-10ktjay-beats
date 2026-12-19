@@ -27,6 +27,31 @@ const FILTERS: { id: FilterId; label: string }[] = [
   { id: "hidden", label: "Hidden" },
 ];
 
+function isCompletedPin(item: HubPin) {
+  return item.status === "completed" || Boolean(item.completedAt);
+}
+
+function StatusBits({ item }: { item: HubPin }) {
+  const bits: string[] = [];
+  if (isCompletedPin(item)) bits.push("Completed");
+  else if (item.status) bits.push(item.status);
+  if (item.isHidden) bits.push("Hidden");
+  return (
+    <>
+      {bits.map((bit, index) => (
+        <span key={bit}>
+          {index > 0 ? " · " : null}
+          {bit === "Completed" || bit === "Hidden" ? (
+            <span className="font-semibold text-[#C81D48]">{bit}</span>
+          ) : (
+            bit
+          )}
+        </span>
+      ))}
+    </>
+  );
+}
+
 export function SubmissionsDesk({
   streamSafe = false,
   embedded = false,
@@ -50,40 +75,59 @@ export function SubmissionsDesk({
   const allowed =
     canAccessAdminTab(access, "submissions") || canAccessAdminTab(access, "live");
 
-  const load = useCallback(async () => {
-    setError("");
-    setWarning("");
-    try {
-      const response = await fetch(`/api/admin/hub?filter=${filter}`);
-      const data = (await response.json().catch(() => null)) as {
-        ok?: boolean;
-        items?: HubPin[];
-        error?: string;
-        warnings?: string[];
-        partialErrors?: string[];
-      } | null;
-      if (!response.ok || !data?.ok) {
+  const load = useCallback(
+    async (opts?: { keepKey?: string | null; keepPin?: HubPin | null }) => {
+      setError("");
+      setWarning("");
+      const keepKey = opts?.keepKey ?? null;
+      const keepPin = opts?.keepPin ?? null;
+      try {
+        const response = await fetch(`/api/admin/hub?filter=${filter}`);
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          items?: HubPin[];
+          error?: string;
+          warnings?: string[];
+          partialErrors?: string[];
+        } | null;
+        if (!response.ok || !data?.ok) {
+          setItems([]);
+          setError(
+            data?.error
+              ? `${response.status}: ${data.error}`
+              : `Could not load submissions (${response.status}).`,
+          );
+          return;
+        }
+        let next = data.items ?? [];
+        const notes = [...(data.warnings ?? []), ...(data.partialErrors ?? [])];
+        if (notes.length) setWarning(notes.join(" · "));
+
+        // Keep the active card on screen after Complete / Hide even if the current tab would drop it.
+        if (keepKey && keepPin) {
+          const idx = next.findIndex((item) => `${item.kind}:${item.id}` === keepKey);
+          if (idx >= 0) {
+            next = next.map((item, i) => (i === idx ? { ...item, ...keepPin, id: item.id, kind: item.kind } : item));
+          } else {
+            next = [keepPin, ...next];
+          }
+          setItems(next);
+          setActiveKey(keepKey);
+          return;
+        }
+
+        setItems(next);
+        setActiveKey((current) => {
+          if (current && next.some((item) => `${item.kind}:${item.id}` === current)) return current;
+          return next[0] ? `${next[0].kind}:${next[0].id}` : null;
+        });
+      } catch {
         setItems([]);
-        setError(
-          data?.error
-            ? `${response.status}: ${data.error}`
-            : `Could not load submissions (${response.status}).`,
-        );
-        return;
+        setError("Submissions request failed — could not reach the server.");
       }
-      const next = data.items ?? [];
-      setItems(next);
-      const notes = [...(data.warnings ?? []), ...(data.partialErrors ?? [])];
-      if (notes.length) setWarning(notes.join(" · "));
-      setActiveKey((current) => {
-        if (current && next.some((item) => `${item.kind}:${item.id}` === current)) return current;
-        return next[0] ? `${next[0].kind}:${next[0].id}` : null;
-      });
-    } catch {
-      setItems([]);
-      setError("Submissions request failed — could not reach the server.");
-    }
-  }, [filter]);
+    },
+    [filter],
+  );
 
   useEffect(() => {
     void load();
@@ -143,27 +187,31 @@ export function SubmissionsDesk({
 
       if (action === "complete") {
         const completedAt = new Date().toISOString();
-        if (filter === "pending") {
-          const remaining = items.filter((item) => `${item.kind}:${item.id}` !== targetKey);
-          setItems(remaining);
-          setActiveKey(remaining[0] ? `${remaining[0].kind}:${remaining[0].id}` : null);
-        } else {
-          setItems((prev) =>
-            prev.map((item) =>
-              `${item.kind}:${item.id}` === targetKey
-                ? { ...item, status: "completed", completedAt }
-                : item,
-            ),
-          );
-        }
+        const patched: HubPin = {
+          ...target,
+          status: "completed",
+          completedAt,
+          // Preserve visibility — Complete never changes is_hidden.
+          isHidden: Boolean(target.isHidden),
+        };
+        setActiveKey(targetKey);
+        setItems((prev) => {
+          const exists = prev.some((item) => `${item.kind}:${item.id}` === targetKey);
+          if (exists) {
+            return prev.map((item) => (`${item.kind}:${item.id}` === targetKey ? patched : item));
+          }
+          return [patched, ...prev];
+        });
         setAnswer("");
         setNotice("Marked completed.");
+        await load({ keepKey: targetKey, keepPin: patched });
       } else if (action === "answer" || action === "approve") {
         setAnswer("");
         setNotice(action === "answer" ? "Answer published." : "Story approved.");
+        await load({ keepKey: targetKey, keepPin: target });
+      } else {
+        await load({ keepKey: targetKey, keepPin: target });
       }
-
-      await load();
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
     } finally {
@@ -197,6 +245,8 @@ export function SubmissionsDesk({
         ok?: boolean;
         error?: string;
         isHidden?: boolean;
+        status?: string | null;
+        completedAt?: string | null;
       } | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? `Visibility update failed (${response.status}).`);
@@ -204,9 +254,14 @@ export function SubmissionsDesk({
       }
 
       const hidden = Boolean(data.isHidden ?? nextHidden);
-      const patched: HubPin = { ...target, isHidden: hidden };
+      const patched: HubPin = {
+        ...target,
+        isHidden: hidden,
+        // Keep completed/queued status exactly as returned (or as before).
+        status: data.status ?? target.status,
+        completedAt: data.completedAt ?? target.completedAt,
+      };
 
-      // Stay on this card so the same button can immediately undo.
       setActiveKey(targetKey);
       setItems((prev) => {
         const exists = prev.some((item) => `${item.kind}:${item.id}` === targetKey);
@@ -216,28 +271,7 @@ export function SubmissionsDesk({
         return [patched, ...prev];
       });
       setNotice(hidden ? "Hidden from public site." : "Visible on public site again.");
-
-      // Soft refresh without dropping the selected row (Hidden tab would otherwise remove it).
-      try {
-        const refresh = await fetch(`/api/admin/hub?filter=${filter}`);
-        const refreshData = (await refresh.json().catch(() => null)) as {
-          ok?: boolean;
-          items?: HubPin[];
-          error?: string;
-          warnings?: string[];
-          partialErrors?: string[];
-        } | null;
-        if (refresh.ok && refreshData?.ok) {
-          const next = refreshData.items ?? [];
-          const stillThere = next.some((item) => `${item.kind}:${item.id}` === targetKey);
-          setItems(stillThere ? next.map((item) => (`${item.kind}:${item.id}` === targetKey ? { ...item, isHidden: hidden } : item)) : [patched, ...next]);
-          setActiveKey(targetKey);
-          const notes = [...(refreshData.warnings ?? []), ...(refreshData.partialErrors ?? [])];
-          if (notes.length) setWarning(notes.join(" · "));
-        }
-      } catch {
-        // Local toggle state already applied.
-      }
+      await load({ keepKey: targetKey, keepPin: patched });
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
     } finally {
@@ -253,6 +287,8 @@ export function SubmissionsDesk({
     }
     const target = active;
     const targetKey = `${target.kind}:${target.id}`;
+    const remaining = items.filter((item) => `${item.kind}:${item.id}` !== targetKey);
+    const nextKey = remaining[0] ? `${remaining[0].kind}:${remaining[0].id}` : null;
     setPending(true);
     setError("");
     setNotice("");
@@ -266,12 +302,11 @@ export function SubmissionsDesk({
         setError(data?.error ?? `Delete failed (${response.status}).`);
         return;
       }
-      const remaining = items.filter((item) => `${item.kind}:${item.id}` !== targetKey);
       setItems(remaining);
-      setActiveKey(remaining[0] ? `${remaining[0].kind}:${remaining[0].id}` : null);
+      setActiveKey(nextKey);
       setConfirmDelete(false);
       setNotice("Submission permanently deleted.");
-      await load();
+      await load({ keepKey: nextKey, keepPin: remaining[0] ?? null });
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
     } finally {
@@ -384,14 +419,7 @@ export function SubmissionsDesk({
                     </p>
                     <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
                     <p className="truncate text-xs text-muted">
-                      {item.authorName || "Anonymous"} ·{" "}
-                      {item.isHidden ? (
-                        <span className="font-semibold text-[#C81D48]">Hidden</span>
-                      ) : item.status === "completed" || Boolean(item.completedAt) ? (
-                        <span className="font-semibold text-[#C81D48]">Completed</span>
-                      ) : (
-                        item.status
-                      )}
+                      {item.authorName || "Anonymous"} · <StatusBits item={item} />
                     </p>
                   </button>
                 </li>
@@ -403,10 +431,17 @@ export function SubmissionsDesk({
         {active ? (
           <div className="grid min-h-[70dvh] overflow-hidden rounded-2xl border border-line bg-panel lg:grid-cols-2">
             <div className="flex flex-col border-b border-line p-5 lg:border-r lg:border-b-0">
-              <p className="text-xs font-semibold tracking-wide text-gold uppercase">
-                {kindLabel(active.kind)} · Now on stage
+              <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-gold uppercase">
+                <span>
+                  {kindLabel(active.kind)} · Now on stage
+                </span>
+                {isCompletedPin(active) ? (
+                  <span className="rounded-full border border-[#C81D48]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#C81D48]">
+                    Completed
+                  </span>
+                ) : null}
                 {active.isHidden ? (
-                  <span className="ml-2 rounded-full border border-[#C81D48]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#C81D48]">
+                  <span className="rounded-full border border-[#C81D48]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#C81D48]">
                     Hidden
                   </span>
                 ) : null}
@@ -462,12 +497,13 @@ export function SubmissionsDesk({
                 <button
                   type="button"
                   className={cx(primaryButton, "w-full py-4 text-base")}
-                  disabled={pending}
+                  disabled={pending || isCompletedPin(active)}
                   onClick={() => void runAction("complete")}
                 >
-                  {pending ? "Saving…" : "Mark Completed"}
+                  {isCompletedPin(active) ? "Completed" : pending ? "Saving…" : "Mark Completed"}
                 </button>
 
+                {/* Hide / Delete stay available for queued AND completed — never gated on status. */}
                 <div className="grid gap-2 sm:grid-cols-2">
                   <button
                     type="button"
@@ -496,6 +532,7 @@ export function SubmissionsDesk({
                     </p>
                     <p className="mt-1 text-xs text-secondary">
                       This removes the database row and best-effort deletes uploaded media from R2.
+                      {isCompletedPin(active) ? " Works the same for Completed items." : ""}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
                       <button
