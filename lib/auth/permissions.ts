@@ -1,4 +1,4 @@
-export const MASTER_OWNER_EMAIL = "mrtory100@gmail.com";
+export const MASTER_OWNER_EMAIL = "toryg54@gmail.com";
 
 export const PERMISSION_KEYS = [
   "manage_users",
