@@ -13,7 +13,7 @@ export async function GET(request: Request) {
     const { data } = await client
       .from("reactions")
       .select(
-        "id,artist_name,track_title,bio,location,location_text,lat,lng,social_handle,status,created_at,media_attachments,consent_public,track_url",
+        "id,artist_name,track_title,bio,location,location_text,lat,lng,social_handle,status,created_at,completed_at,media_attachments,consent_public,track_url",
       )
       .eq("consent_public", true)
       .order("created_at", { ascending: false })
@@ -21,7 +21,12 @@ export async function GET(request: Request) {
     for (const row of data ?? []) {
       const media = parseMediaAttachments(row.media_attachments);
       if (row.track_url && !media.some((m) => m.url === row.track_url)) {
-        media.unshift({ type: "audio", url: row.track_url, name: "Track" });
+        const isHttp = /^https?:\/\//i.test(String(row.track_url));
+        media.unshift({
+          type: isHttp ? "link" : "audio",
+          url: row.track_url,
+          name: isHttp ? "Track link" : "Track",
+        });
       }
       pins.push({
         id: row.id,
@@ -36,6 +41,7 @@ export async function GET(request: Request) {
         media,
         status: row.status ?? "Queued",
         createdAt: row.created_at ?? "",
+        completedAt: row.completed_at ?? null,
       });
     }
   }
@@ -44,7 +50,7 @@ export async function GET(request: Request) {
     const { data } = await client
       .from("qa_questions")
       .select(
-        "id,author_name,topic,question,answer,status,created_at,location_text,lat,lng,media_attachments,show_name",
+        "id,author_name,topic,question,answer,status,created_at,completed_at,location_text,lat,lng,media_attachments,show_name",
       )
       .eq("status", "answered")
       .order("created_at", { ascending: false })
@@ -63,6 +69,7 @@ export async function GET(request: Request) {
         media: parseMediaAttachments(row.media_attachments),
         status: row.status ?? "answered",
         createdAt: row.created_at ?? "",
+        completedAt: row.completed_at ?? null,
       });
     }
   }
@@ -71,7 +78,7 @@ export async function GET(request: Request) {
     const { data } = await client
       .from("anonymous_stories")
       .select(
-        "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,media_attachments,topic",
+        "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,completed_at,media_attachments,topic",
       )
       .eq("status", "approved")
       .order("created_at", { ascending: false })
@@ -90,6 +97,7 @@ export async function GET(request: Request) {
         media: parseMediaAttachments(row.media_attachments),
         status: row.status ?? "approved",
         createdAt: row.created_at ?? "",
+        completedAt: row.completed_at ?? null,
       });
     }
   }

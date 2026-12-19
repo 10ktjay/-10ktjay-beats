@@ -1,5 +1,6 @@
 import { PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { randomUUID } from "crypto";
+import { resolveContentType } from "@/lib/safe-upload";
 
 export type R2UploadResult =
   | { ok: true; stubbed: false; key: string; url: string | null }
@@ -86,12 +87,13 @@ export async function uploadToR2(
     });
 
     const body = Buffer.from(await file.arrayBuffer());
+    const contentType = resolveContentType(file);
     await client.send(
       new PutObjectCommand({
         Bucket: config.bucket,
         Key: key,
         Body: body,
-        ContentType: file.type || "application/octet-stream",
+        ContentType: contentType,
       }),
     );
 

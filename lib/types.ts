@@ -55,7 +55,15 @@ export type MixPackage = {
 
 export type MapStatus = "In Queue" | "Scheduled" | "Reacted" | "Premiered";
 
-export type SocialPlatform = "Instagram" | "TikTok" | "X" | "YouTube";
+export type SocialPlatform =
+  | "Instagram"
+  | "TikTok"
+  | "YouTube"
+  | "X / Twitter"
+  | "Facebook"
+  | "Threads"
+  | "Word of mouth"
+  | "Other";
 
 export type MapArtist = {
   id: string;

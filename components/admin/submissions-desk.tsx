@@ -210,7 +210,12 @@ export function SubmissionsDesk({
                     </p>
                     <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
                     <p className="truncate text-xs text-muted">
-                      {item.authorName || "Anonymous"} · {item.status}
+                      {item.authorName || "Anonymous"} ·{" "}
+                      {/complete|answered|approved/i.test(item.status) ? (
+                        <span className="font-semibold text-[#C81D48]">Completed</span>
+                      ) : (
+                        item.status
+                      )}
                     </p>
                   </button>
                 </li>

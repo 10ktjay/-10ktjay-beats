@@ -24,6 +24,7 @@ export type HubPin = {
   media: MediaAttachment[];
   status: string;
   createdAt: string;
+  completedAt?: string | null;
 };
 
 export function parseMediaAttachments(value: unknown): MediaAttachment[] {

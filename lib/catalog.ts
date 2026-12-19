@@ -438,7 +438,7 @@ export const ARTISTS: MapArtist[] = [
     lat: 41.8781,
     lng: -87.6298,
     bio: "Drill cadences with a sung chorus. Asking for arrangement notes.",
-    platform: "X",
+    platform: "X / Twitter",
     handle: "@10kdemo_sable",
     track: "Lake Effect",
     status: "Reacted",
@@ -503,7 +503,7 @@ export const ARTISTS: MapArtist[] = [
     lat: 42.3314,
     lng: -83.0458,
     bio: "Soulful rap with a live bass line under the 808.",
-    platform: "X",
+    platform: "X / Twitter",
     handle: "@10kdemo_nia",
     track: "Woodward Lights",
     status: "Premiered",
@@ -618,8 +618,12 @@ export const FEEDBACK_FOCUSES = [
 export const SHOUTOUT_PLATFORMS: SocialPlatform[] = [
   "Instagram",
   "TikTok",
-  "X",
   "YouTube",
+  "X / Twitter",
+  "Facebook",
+  "Threads",
+  "Word of mouth",
+  "Other",
 ];
 
 export function socialHref(platform: string, handle: string) {
@@ -627,10 +631,18 @@ export function socialHref(platform: string, handle: string) {
   switch (platform) {
     case "TikTok":
       return `https://www.tiktok.com/@${name}`;
+    case "X / Twitter":
     case "X":
       return `https://x.com/${name}`;
     case "YouTube":
       return `https://www.youtube.com/@${name}`;
+    case "Facebook":
+      return `https://www.facebook.com/${name}`;
+    case "Threads":
+      return `https://www.threads.net/@${name}`;
+    case "Word of mouth":
+    case "Other":
+      return "#";
     default:
       return `https://instagram.com/${name}`;
   }

@@ -1,13 +1,17 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
-import { FEEDBACK_FOCUSES, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { geocodeLocation } from "@/lib/geocode";
-import { isEmail, isHttpUrl } from "@/lib/format";
-import { collectMediaFromForm } from "@/lib/media-upload";
+import { isEmail } from "@/lib/format";
+import { collectMediaFromForm, friendlyDbError, parseCoords } from "@/lib/media-upload";
+import { validateExternalLink } from "@/lib/link-preview";
 import { uploadToR2 } from "@/lib/r2";
+import { classifySafeUpload } from "@/lib/safe-upload";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox } from "@/lib/resend";
+import { queueReceiptMessage, reactionQueuePosition } from "@/lib/hub-queue";
 import { insertActivity, insertReaction } from "@/lib/supabase/studio";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 const MAX_FILE = 80 * 1024 * 1024;
@@ -20,33 +24,34 @@ export async function POST(request: Request) {
   const artistName = text(form, "artistName");
   const trackTitle = text(form, "trackTitle");
   const genre = text(form, "genre");
-  const location = text(form, "location");
+  const location = text(form, "location") || text(form, "locationText");
   const bio = text(form, "bio");
   const platform = text(form, "platform");
   const handle = text(form, "handle");
-  const focus = text(form, "focus");
-  const trackUrl = text(form, "trackUrl");
+  const trackUrl = text(form, "trackUrl") || text(form, "externalLink");
   const consent = text(form, "consent");
   const email = text(form, "email").toLowerCase();
   const rightsCleared = text(form, "rightsCleared") === "true";
   const upload = form.get("track");
   const file = upload instanceof File && upload.size > 0 ? upload : null;
+  const formCoords = parseCoords(form);
   const inbox = getBookingInbox();
 
-  if (artistName.length < 2) return error("Add the artist name.");
-  if (trackTitle.length < 2) return error("Add the track title.");
-  if (!GENRES.includes(genre)) return error("Pick a genre.");
-  if (location.length < 2) return error("Add a city and state, or a city and country.");
-  if (bio.length < 8 || bio.length > 240) return error("Keep the bio between 8 and 240 characters.");
-  if (!SHOUTOUT_PLATFORMS.includes(platform as (typeof SHOUTOUT_PLATFORMS)[number])) {
-    return error("Pick a shoutout platform.");
+  if (!artistName) return error("Add the artist name.");
+  if (!trackTitle) return error("Add the track title.");
+  if (genre && !GENRES.includes(genre)) return error("Pick a genre from the list.");
+  if (platform && !SHOUTOUT_PLATFORMS.includes(platform as (typeof SHOUTOUT_PLATFORMS)[number])) {
+    return error("Pick a shoutout platform from the list.");
   }
-  if (handle.length < 2) return error("Add the social handle.");
-  if (!FEEDBACK_FOCUSES.includes(focus as (typeof FEEDBACK_FOCUSES)[number])) {
-    return error("Pick a feedback focus.");
+  if (trackUrl) {
+    const preview = validateExternalLink(trackUrl);
+    if (!preview.ok) return error(preview.error);
   }
-  if (trackUrl && !isHttpUrl(trackUrl)) return error("Track links need to start with http:// or https://.");
   if (file && file.size > MAX_FILE) return error("File is over 80 MB. Paste a link instead.", 413);
+  if (file) {
+    const safe = classifySafeUpload(file);
+    if (!safe.ok) return error(safe.error);
+  }
   if (consent !== "public" && consent !== "private") return error("Choose a consent option.");
   if (consent === "private" && !isEmail(email)) return error("Private feedback needs an email.");
   if (!rightsCleared) {
@@ -63,22 +68,21 @@ export async function POST(request: Request) {
   let r2Stubbed = false;
   if (file) {
     const uploaded = await uploadToR2(file, "reactions");
-    if (!uploaded.ok) {
-      return error(`Could not store track upload: ${uploaded.error}`, 502);
-    }
+    if (!uploaded.ok) return error("Could not store that track upload. Try again or paste a link.", 502);
     r2Key = uploaded.key;
     r2Url = uploaded.url;
     r2Stubbed = uploaded.stubbed;
+    const safe = classifySafeUpload(file);
     collected.media.unshift({
-      type: "audio",
+      type: safe.ok ? safe.kind : "audio",
       url: uploaded.url || `r2://${uploaded.key}`,
       r2_key: uploaded.key,
-      mime: file.type,
+      mime: safe.ok ? safe.contentType : file.type,
       name: file.name,
     });
   }
 
-  if (trackUrl) {
+  if (trackUrl && !collected.media.some((m) => m.type === "link" && m.url === trackUrl)) {
     collected.media.unshift({ type: "link", url: trackUrl, name: "Track link" });
   }
 
@@ -92,15 +96,19 @@ export async function POST(request: Request) {
     r2Url ||
     (r2Key ? `r2://${r2Key}` : "");
   const assetLabel = file?.name || trackUrl || storedTrackUrl || trackTitle;
-  const coords = await geocodeLocation(location);
+  const coords =
+    formCoords.lat != null && formCoords.lng != null
+      ? { lat: formCoords.lat, lng: formCoords.lng }
+      : location
+        ? await geocodeLocation(location)
+        : null;
 
-  let persisted = false;
-  const supabase = await createClientOrNull();
+  const supabaseUser = await createClientOrNull();
   let userId: string | null = null;
-  if (supabase) {
+  if (supabaseUser) {
     const {
       data: { user },
-    } = await supabase.auth.getUser();
+    } = await supabaseUser.auth.getUser();
     userId = user?.id ?? null;
   }
 
@@ -110,39 +118,45 @@ export async function POST(request: Request) {
     consentGranted: rightsCleared,
   });
 
-  if (supabase) {
-    try {
-      await insertReaction(supabase, {
-        userId,
-        artistName,
-        trackTitle,
-        genre,
-        location,
-        bio,
-        handle: `${platform}:${handle}`,
-        focus,
-        trackUrl: storedTrackUrl,
-        consentPublic: consent === "public",
-        email,
-        attestation,
-        mediaAttachments: collected.media,
-        lat: coords?.lat ?? null,
-        lng: coords?.lng ?? null,
-      });
-      persisted = true;
-      if (userId) {
-        await insertActivity(supabase, userId, {
-          kind: "submission",
-          title: "Listen & React submitted",
-          detail: `${trackTitle} · ${consentLabel} · Queued`,
-        }).catch(() => undefined);
-      }
-    } catch (err) {
-      console.info("Reaction Supabase insert skipped:", err instanceof Error ? err.message : err);
+  const admin = createAdminClient();
+  if (!admin) return error("Studio desk is temporarily unavailable. Try again soon.", 503);
+
+  let persisted = false;
+  let submissionId = "";
+  let queuePosition = 1;
+  try {
+    const row = await insertReaction(admin, {
+      userId,
+      artistName,
+      trackTitle,
+      genre: genre || "Other",
+      location: location || "Unknown",
+      bio,
+      handle: platform ? `${platform}:${handle}` : handle || "—",
+      focus: "",
+      trackUrl: storedTrackUrl,
+      consentPublic: consent === "public",
+      email,
+      attestation,
+      mediaAttachments: collected.media,
+      lat: coords?.lat ?? null,
+      lng: coords?.lng ?? null,
+    });
+    submissionId = String(row.id);
+    persisted = true;
+    queuePosition = await reactionQueuePosition(admin);
+    if (userId && supabaseUser) {
+      await insertActivity(supabaseUser, userId, {
+        kind: "submission",
+        title: "Listen & React submitted",
+        detail: `${trackTitle} · ${consentLabel} · #${queuePosition} in line`,
+      }).catch(() => undefined);
     }
+  } catch (err) {
+    return error(friendlyDbError(err), 500);
   }
 
-  const mail = await sendOwnerCopy({
+  await sendOwnerCopy({
     replyTo: consent === "private" && email ? email : undefined,
     subject: `Listen & React · ${trackTitle} · ${consentLabel}`,
     text: formatOwnerBlock([
@@ -150,60 +164,38 @@ export async function POST(request: Request) {
       "",
       `Artist: ${artistName}`,
       `Track: ${trackTitle}`,
-      `Genre: ${genre}`,
-      `Location: ${location}`,
-      `Social: ${platform} ${handle}`,
-      `Feedback focus: ${focus}`,
+      `Genre: ${genre || "—"}`,
+      `Location: ${location || "—"}`,
+      `Social: ${platform || "—"} ${handle || ""}`.trim(),
       `Track link: ${trackUrl || "—"}`,
       `Upload: ${file?.name ?? "none"}`,
       `R2 key: ${r2Key || "—"}`,
-      `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
+      `R2 url: ${r2Url || (r2Stubbed ? "(stubbed)" : "—")}`,
       `Consent: ${consentLabel}`,
-      `Private email: ${consent === "private" ? email : "—"}`,
-      `Rights consent: ${rightsCleared ? "granted" : "missing"}`,
-      `Attestation hash: ${attestation.attestation_hash}`,
-      `Attested at: ${attestation.attested_at}`,
+      `Queue: #${queuePosition}`,
+      `Receipt: ${submissionId}`,
+      `Owner inbox: ${inbox}`,
       "",
-      "Bio:",
-      bio,
-      "",
-      `Saved to Supabase: ${persisted ? "yes" : "no"}`,
-      `Owner inbox mirror: ${inbox}`,
+      "About:",
+      bio || "—",
     ]),
-  });
+  }).catch(() => undefined);
 
-  const baseMessage = persisted
-    ? consent === "public"
-      ? `${trackTitle} is saved to the react queue with public consent. After review it can be featured on the map. Track it in Your studio → Submissions.`
-      : `${trackTitle} is saved as private. It will not get a map pin. Feedback stays off the map.`
-    : consent === "public"
-      ? `${trackTitle} is in the react queue. After review it can be featured, and a map pin can be added.`
-      : `${trackTitle} is marked private. It will not get a map pin. Feedback would go only to ${email}.`;
-
-  const mailNote = mail.ok
-    ? mail.stubbed
-      ? " Studio email stubbed (Resend key missing)."
-      : ` Studio notified at ${inbox}.`
-    : ` Studio email failed (${mail.error}).`;
-
-  const r2Note = file
-    ? r2Stubbed
-      ? " Track upload stubbed (R2 env incomplete)."
-      : r2Key
-        ? ` Track stored in R2 (${r2Key}).`
-        : ""
-    : "";
+  const receipt = queueReceiptMessage("Reaction", queuePosition, submissionId);
+  const baseMessage =
+    consent === "public"
+      ? `${trackTitle} is in the react queue. ${receipt}. After review it can be featured on the map.`
+      : `${trackTitle} is marked private. ${receipt}. It will not get a map pin.`;
 
   return Response.json({
     ok: true,
     consent,
     mapPin: consent === "public",
     persisted,
-    emailed: mail.ok && !mail.stubbed,
-    r2Key,
-    attestationHash: attestation.attestation_hash,
-    attestedAt: attestation.attested_at,
-    message: `${baseMessage}${mailNote}${r2Note}`,
+    id: submissionId,
+    queuePosition,
+    receipt,
+    message: baseMessage,
   });
 }
 

@@ -1,26 +1,31 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { geocodeLocation } from "@/lib/geocode";
-import { collectMediaFromForm } from "@/lib/media-upload";
+import { collectMediaFromForm, friendlyDbError, parseCoords } from "@/lib/media-upload";
+import { validateExternalLink } from "@/lib/link-preview";
+import { qaQueuePosition, queueReceiptMessage } from "@/lib/hub-queue";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 const TOPICS = ["Mixing", "Beats", "Industry", "General"] as const;
 
 export async function GET() {
-  const client = (await createClientOrNull()) ?? createAdminClient();
+  const client = createAdminClient() ?? (await createClientOrNull());
   if (!client) return Response.json({ ok: true, questions: [] });
 
   const { data, error } = await client
     .from("qa_questions")
     .select(
-      "id,author_name,topic,question,answer,status,created_at,answered_at,location_text,lat,lng,media_attachments,show_name",
+      "id,author_name,topic,question,answer,status,created_at,answered_at,location_text,lat,lng,media_attachments,show_name,completed_at",
     )
     .eq("status", "answered")
     .order("answered_at", { ascending: false })
     .limit(50);
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) {
+    console.error("[qa:get]", error.message);
+    return Response.json({ ok: true, questions: [] });
+  }
   return Response.json({ ok: true, questions: data ?? [] });
 }
 
@@ -35,6 +40,8 @@ export async function POST(request: Request) {
   let authorName: string | null = null;
   let locationText = "";
   let rightsCleared = false;
+  let lat: number | null = null;
+  let lng: number | null = null;
   let media: Awaited<ReturnType<typeof collectMediaFromForm>>["media"] = [];
 
   if (contentType.includes("multipart/form-data")) {
@@ -43,8 +50,11 @@ export async function POST(request: Request) {
     question = String(form.get("question") ?? "").trim();
     showName = String(form.get("showName") ?? "") === "true";
     authorName = showName ? String(form.get("authorName") ?? "").trim() || null : null;
-    locationText = String(form.get("locationText") ?? "").trim();
+    locationText = String(form.get("locationText") ?? form.get("location") ?? "").trim();
     rightsCleared = String(form.get("rightsCleared") ?? "") === "true";
+    const coords = parseCoords(form);
+    lat = coords.lat;
+    lng = coords.lng;
     const collected = await collectMediaFromForm(form, "misc");
     if (collected.error) return Response.json({ ok: false, error: collected.error }, { status: 400 });
     media = collected.media;
@@ -57,6 +67,8 @@ export async function POST(request: Request) {
       locationText?: string;
       externalLink?: string;
       rightsCleared?: boolean;
+      lat?: number;
+      lng?: number;
     } | null;
     topic = body?.topic?.trim() || "General";
     question = body?.question?.trim() ?? "";
@@ -64,23 +76,32 @@ export async function POST(request: Request) {
     authorName = showName ? body?.authorName?.trim() || null : null;
     locationText = body?.locationText?.trim() ?? "";
     rightsCleared = Boolean(body?.rightsCleared);
+    lat = body?.lat ?? null;
+    lng = body?.lng ?? null;
     if (body?.externalLink?.trim()) {
-      media = [{ type: "link", url: body.externalLink.trim(), name: "External link" }];
+      const preview = validateExternalLink(body.externalLink);
+      if (!preview.ok) return Response.json({ ok: false, error: preview.error }, { status: 400 });
+      media = [{ type: "link", url: preview.url, name: preview.platform }];
     }
   }
 
   if (!TOPICS.includes(topic as (typeof TOPICS)[number])) topic = "General";
-  if (question.length < 8) {
-    return Response.json({ ok: false, error: "Question needs at least 8 characters." }, { status: 400 });
+  if (!question) {
+    return Response.json({ ok: false, error: "Add your question." }, { status: 400 });
   }
-  if (showName && (!authorName || authorName.length < 2)) {
+  if (showName && !authorName) {
     return Response.json({ ok: false, error: "Add a name/alias or uncheck include name." }, { status: 400 });
   }
   if (media.length > 0 && !rightsCleared) {
     return Response.json({ ok: false, error: "Confirm rights for uploaded media or links." }, { status: 400 });
   }
 
-  const coords = locationText ? await geocodeLocation(locationText) : null;
+  const coords =
+    lat != null && lng != null
+      ? { lat, lng }
+      : locationText
+        ? await geocodeLocation(locationText)
+        : null;
   const subject =
     ("userId" in banned && banned.userId) || ("email" in banned && banned.email) || "anonymous";
   const attestation =
@@ -93,10 +114,11 @@ export async function POST(request: Request) {
       : null;
 
   const admin = createAdminClient();
-  const client = admin ?? (await createClientOrNull());
-  if (!client) return Response.json({ ok: false, error: "Database unavailable." }, { status: 503 });
+  if (!admin) {
+    return Response.json({ ok: false, error: "Studio desk is temporarily unavailable. Try again soon." }, { status: 503 });
+  }
 
-  const { data, error } = await client
+  const { data, error } = await admin
     .from("qa_questions")
     .insert({
       user_id: "userId" in banned ? banned.userId : null,
@@ -111,9 +133,21 @@ export async function POST(request: Request) {
       media_attachments: media,
       attestation_hash: attestation?.attestation_hash ?? null,
     })
-    .select("id")
+    .select("id,created_at")
     .single();
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
-  return Response.json({ ok: true, id: data.id, message: "Question submitted for review." });
+  if (error) {
+    return Response.json({ ok: false, error: friendlyDbError(error) }, { status: 500 });
+  }
+
+  const queuePosition = await qaQueuePosition(admin, data.created_at);
+  const receipt = queueReceiptMessage("Q&A", queuePosition, String(data.id));
+
+  return Response.json({
+    ok: true,
+    id: data.id,
+    queuePosition,
+    receipt,
+    message: `Question submitted for review. ${receipt}.`,
+  });
 }
