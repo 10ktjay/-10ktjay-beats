@@ -44,6 +44,8 @@ function CommunityHubInner() {
   const [mapFilter, setMapFilter] = useState<MapFilter>("all");
   const [pins, setPins] = useState<HubPin[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [feedError, setFeedError] = useState("");
+  const [feedWarning, setFeedWarning] = useState("");
   const [submitType, setSubmitType] = useState<SubmitType>(
     tab === "qa" ? "qa" : tab === "stories" ? "story" : "reaction",
   );
@@ -57,15 +59,42 @@ function CommunityHubInner() {
   useEffect(() => {
     const filter =
       mapFilter === "all" ? "all" : mapFilter === "reactions" ? "reactions" : mapFilter === "qa" ? "qa" : "stories";
+    let cancelled = false;
+    setFeedError("");
+    setFeedWarning("");
     void fetch(`/api/hub/feed?filter=${filter}`)
-      .then((r) => r.json())
-      .then((data: { ok?: boolean; pins?: HubPin[] }) => {
-        if (data.ok) {
-          setPins(data.pins ?? []);
-          if (data.pins?.[0]) setSelectedId(`${data.pins[0].kind}:${data.pins[0].id}`);
+      .then(async (response) => {
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          pins?: HubPin[];
+          error?: string;
+          warnings?: string[];
+          partialErrors?: string[];
+        } | null;
+        if (cancelled) return;
+        if (!response.ok || !data?.ok) {
+          setPins([]);
+          setFeedError(
+            data?.error
+              ? `${response.status}: ${data.error}`
+              : `Feed failed (${response.status}).`,
+          );
+          return;
         }
+        setPins(data.pins ?? []);
+        if (data.pins?.[0]) setSelectedId(`${data.pins[0].kind}:${data.pins[0].id}`);
+        const notes = [...(data.warnings ?? []), ...(data.partialErrors ?? [])];
+        if (notes.length) setFeedWarning(notes.join(" · "));
       })
-      .catch(() => undefined);
+      .catch(() => {
+        if (!cancelled) {
+          setPins([]);
+          setFeedError("Could not reach the Reactions feed. Check your connection and try again.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [mapFilter]);
 
   const mapArtists = useMemo(() => {
@@ -91,6 +120,17 @@ function CommunityHubInner() {
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         One map for reactions, answered questions, and moderated anonymous stories — with audio, video, photos, and links.
       </p>
+
+      {feedError ? (
+        <div className="mt-4">
+          <Banner tone="error">{feedError}</Banner>
+        </div>
+      ) : null}
+      {feedWarning && !feedError ? (
+        <div className="mt-4">
+          <Banner tone="ok">{feedWarning}</Banner>
+        </div>
+      ) : null}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-line bg-panel">
         <div className="flex flex-wrap gap-2 border-b border-line px-3 py-2">

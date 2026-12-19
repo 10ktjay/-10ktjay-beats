@@ -4,30 +4,50 @@ import { geocodeLocation } from "@/lib/geocode";
 import { collectMediaFromForm, friendlyDbError, parseCoords } from "@/lib/media-upload";
 import { validateExternalLink } from "@/lib/link-preview";
 import { qaQueuePosition, queueReceiptMessage } from "@/lib/hub-queue";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
+import { withOptionalHiddenColumn } from "@/lib/hub-query";
 
 const TOPICS = ["Mixing", "Beats", "Industry", "General"] as const;
 
+const QA_PUBLIC_COLS =
+  "id,author_name,topic,question,answer,status,created_at,answered_at,location_text,lat,lng,media_attachments,show_name,completed_at";
+
 export async function GET() {
-  const client = createAdminClient() ?? (await createClientOrNull());
-  if (!client) return Response.json({ ok: true, questions: [] });
-
-  const { data, error } = await client
-    .from("qa_questions")
-    .select(
-      "id,author_name,topic,question,answer,status,created_at,answered_at,location_text,lat,lng,media_attachments,show_name,completed_at",
-    )
-    .eq("status", "answered")
-    .eq("is_hidden", false)
-    .order("answered_at", { ascending: false })
-    .limit(50);
-
-  if (error) {
-    console.error("[qa:get]", error.message);
-    return Response.json({ ok: true, questions: [] });
+  const client = createServiceRoleClient() ?? createAdminClient() ?? (await createClientOrNull());
+  if (!client) {
+    return Response.json({ ok: false, error: "Database client unavailable.", questions: [] }, { status: 503 });
   }
-  return Response.json({ ok: true, questions: data ?? [] });
+
+  const result = await withOptionalHiddenColumn({
+    withHidden: () =>
+      client
+        .from("qa_questions")
+        .select(`${QA_PUBLIC_COLS},is_hidden`)
+        .eq("status", "answered")
+        .or("is_hidden.is.null,is_hidden.eq.false")
+        .order("answered_at", { ascending: false })
+        .limit(50),
+    withoutHidden: () =>
+      client
+        .from("qa_questions")
+        .select(QA_PUBLIC_COLS)
+        .eq("status", "answered")
+        .order("answered_at", { ascending: false })
+        .limit(50),
+  });
+
+  if (result.error) {
+    console.error("[qa:get]", result.error);
+    return Response.json({ ok: false, error: result.error, questions: [] }, { status: 500 });
+  }
+  return Response.json({
+    ok: true,
+    questions: result.data,
+    warnings: result.hideColumnMissing
+      ? ["qa_questions.is_hidden missing — run submissions_hide_flag.sql"]
+      : undefined,
+  });
 }
 
 export async function POST(request: Request) {

@@ -4,27 +4,47 @@ import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { collectMediaFromForm, friendlyDbError, parseCoords } from "@/lib/media-upload";
 import { validateExternalLink } from "@/lib/link-preview";
 import { queueReceiptMessage, storyQueuePosition } from "@/lib/hub-queue";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
+import { withOptionalHiddenColumn } from "@/lib/hub-query";
+
+const STORY_PUBLIC_COLS =
+  "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,media_attachments,topic,completed_at";
 
 export async function GET() {
-  const client = createAdminClient();
-  if (!client) return Response.json({ ok: true, stories: [] });
-
-  const { data, error } = await client
-    .from("anonymous_stories")
-    .select(
-      "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,media_attachments,topic,completed_at",
-    )
-    .eq("status", "approved")
-    .eq("is_hidden", false)
-    .order("created_at", { ascending: false })
-    .limit(80);
-
-  if (error) {
-    console.error("[stories:get]", error.message);
-    return Response.json({ ok: true, stories: [] });
+  const client = createServiceRoleClient() ?? createAdminClient();
+  if (!client) {
+    return Response.json({ ok: false, error: "Database client unavailable.", stories: [] }, { status: 503 });
   }
-  return Response.json({ ok: true, stories: data ?? [] });
+
+  const result = await withOptionalHiddenColumn({
+    withHidden: () =>
+      client
+        .from("anonymous_stories")
+        .select(`${STORY_PUBLIC_COLS},is_hidden`)
+        .eq("status", "approved")
+        .or("is_hidden.is.null,is_hidden.eq.false")
+        .order("created_at", { ascending: false })
+        .limit(80),
+    withoutHidden: () =>
+      client
+        .from("anonymous_stories")
+        .select(STORY_PUBLIC_COLS)
+        .eq("status", "approved")
+        .order("created_at", { ascending: false })
+        .limit(80),
+  });
+
+  if (result.error) {
+    console.error("[stories:get]", result.error);
+    return Response.json({ ok: false, error: result.error, stories: [] }, { status: 500 });
+  }
+  return Response.json({
+    ok: true,
+    stories: result.data,
+    warnings: result.hideColumnMissing
+      ? ["anonymous_stories.is_hidden missing — run submissions_hide_flag.sql"]
+      : undefined,
+  });
 }
 
 export async function POST(request: Request) {

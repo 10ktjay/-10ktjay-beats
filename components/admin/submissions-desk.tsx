@@ -43,6 +43,7 @@ export function SubmissionsDesk({
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [warning, setWarning] = useState("");
   const [pending, setPending] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
@@ -51,25 +52,36 @@ export function SubmissionsDesk({
 
   const load = useCallback(async () => {
     setError("");
+    setWarning("");
     try {
       const response = await fetch(`/api/admin/hub?filter=${filter}`);
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
         items?: HubPin[];
         error?: string;
+        warnings?: string[];
+        partialErrors?: string[];
       } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "Could not load submissions.");
+        setItems([]);
+        setError(
+          data?.error
+            ? `${response.status}: ${data.error}`
+            : `Could not load submissions (${response.status}).`,
+        );
         return;
       }
       const next = data.items ?? [];
       setItems(next);
+      const notes = [...(data.warnings ?? []), ...(data.partialErrors ?? [])];
+      if (notes.length) setWarning(notes.join(" · "));
       setActiveKey((current) => {
         if (current && next.some((item) => `${item.kind}:${item.id}` === current)) return current;
         return next[0] ? `${next[0].kind}:${next[0].id}` : null;
       });
     } catch {
-      setError("Submissions request failed.");
+      setItems([]);
+      setError("Submissions request failed — could not reach the server.");
     }
   }, [filter]);
 
@@ -306,6 +318,11 @@ export function SubmissionsDesk({
       {error ? (
         <div className={cx("pt-2", !embedded && "mx-auto max-w-7xl px-4")}>
           <Banner tone="error">{error}</Banner>
+        </div>
+      ) : null}
+      {warning && !error ? (
+        <div className={cx("pt-2", !embedded && "mx-auto max-w-7xl px-4")}>
+          <Banner tone="ok">{warning}</Banner>
         </div>
       ) : null}
       {notice ? (

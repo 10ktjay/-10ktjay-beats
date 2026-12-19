@@ -123,17 +123,31 @@ export async function fetchReactions(
 }
 
 export async function fetchPublicReactions(client: SupabaseClient): Promise<ReactSubmission[]> {
-  const { data, error } = await client
+  const cols =
+    "id,user_id,artist_name,track_title,genre,location,bio,track_url,status,created_at,social_handle,consent_public,feedback_focus";
+  const withHidden = await client
     .from("reactions")
-    .select(
-      "id,user_id,artist_name,track_title,genre,location,bio,track_url,status,created_at,social_handle,consent_public,feedback_focus",
-    )
+    .select(`${cols},is_hidden`)
     .eq("consent_public", true)
-    .eq("is_hidden", false)
+    .or("is_hidden.is.null,is_hidden.eq.false")
     .order("created_at", { ascending: false })
     .limit(40);
-  if (error) throw error;
-  return (data ?? []).map(mapReactionRow);
+  if (!withHidden.error) return (withHidden.data ?? []).map(mapReactionRow);
+
+  const message = withHidden.error.message.toLowerCase();
+  const missingHidden =
+    message.includes("is_hidden") &&
+    (message.includes("does not exist") || message.includes("could not find") || message.includes("schema cache"));
+  if (!missingHidden) throw withHidden.error;
+
+  const fallback = await client
+    .from("reactions")
+    .select(cols)
+    .eq("consent_public", true)
+    .order("created_at", { ascending: false })
+    .limit(40);
+  if (fallback.error) throw fallback.error;
+  return (fallback.data ?? []).map(mapReactionRow);
 }
 
 export async function fetchActivity(client: SupabaseClient, userId: string): Promise<HistoryEvent[]> {
