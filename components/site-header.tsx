@@ -10,6 +10,9 @@ import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
 
+const iconBtn =
+  "grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#F8FAFC] transition hover:bg-white/[0.08] active:scale-95";
+
 export function SiteHeader() {
   const pathname = usePathname();
   const router = useRouter();
@@ -18,11 +21,27 @@ export function SiteHeader() {
   const [searchOpen, setSearchOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [navOpen, setNavOpen] = useState(false);
+  const [navVisible, setNavVisible] = useState(false);
   const [mounted, setMounted] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  const [narrow, setNarrow] = useState(false);
   const accountRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setMounted(true);
+  }, []);
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 24);
+    const onResize = () => setNarrow(window.innerWidth < 420);
+    onScroll();
+    onResize();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    window.addEventListener("resize", onResize, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", onScroll);
+      window.removeEventListener("resize", onResize);
+    };
   }, []);
 
   useEffect(() => {
@@ -51,41 +70,67 @@ export function SiteHeader() {
   useEffect(() => {
     if (!navOpen) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setNavOpen(false);
+      if (event.key === "Escape") closeNav();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [navOpen]);
 
+  useEffect(() => {
+    if (navOpen) {
+      setNavVisible(true);
+      return;
+    }
+    if (!navVisible) return;
+    const timer = window.setTimeout(() => setNavVisible(false), 220);
+    return () => window.clearTimeout(timer);
+  }, [navOpen, navVisible]);
+
+  function closeNav() {
+    setNavOpen(false);
+  }
+
+  function openNav() {
+    setNavVisible(true);
+    requestAnimationFrame(() => setNavOpen(true));
+  }
+
+  const brandLabel = narrow ? "10K" : BRAND_SHORT;
+
   const drawer =
-    navOpen && mounted
+    navVisible && mounted
       ? createPortal(
           <div
-            className="fixed inset-0 z-[60] md:hidden"
+            className={cx(
+              "fixed inset-0 z-[60] md:hidden transition-opacity duration-200",
+              navOpen ? "opacity-100" : "pointer-events-none opacity-0",
+            )}
             role="dialog"
             aria-modal="true"
             aria-label="Mobile menu"
           >
             <button
               type="button"
-              className="absolute inset-0 bg-black/80"
+              className="absolute inset-0 bg-black/55 backdrop-blur-sm"
               aria-label="Close menu"
-              onClick={() => setNavOpen(false)}
+              onClick={closeNav}
             />
-            <div className="absolute inset-0 flex flex-col border-r border-white/12 bg-[#09090d]/95 shadow-[0_0_60px_rgba(74,5,22,0.45)] backdrop-blur-2xl sm:inset-y-0 sm:left-0 sm:right-auto sm:w-[min(100%,22rem)]">
-              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#4A0516]/25 via-transparent to-transparent" aria-hidden="true" />
-              <div className="relative flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3.5">
-                <p className="font-display text-sm font-bold tracking-[0.18em] text-white uppercase">{BRAND_SHORT}</p>
-                <button
-                  type="button"
-                  className="grid h-11 w-11 place-items-center rounded-full border border-white/12 text-lg text-[#D1D5DB] transition hover:border-[#C81D48]/40 hover:text-white"
-                  aria-label="Close menu"
-                  onClick={() => setNavOpen(false)}
-                >
-                  ×
+            <div
+              className={cx(
+                "absolute inset-y-0 right-0 flex w-full max-w-[min(100%,20rem)] flex-col border-l border-white/[0.08] bg-[#08080d]/92 shadow-[0_0_48px_rgba(0,0,0,0.55)] backdrop-blur-2xl transition-transform duration-200 ease-out",
+                navOpen ? "translate-x-0" : "translate-x-full",
+              )}
+            >
+              <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#4A0516]/20 via-transparent to-transparent" aria-hidden="true" />
+              <div className="relative flex h-12 items-center justify-between gap-3 px-4">
+                <p className="font-display text-[13px] font-semibold tracking-[0.16em] text-[#F8FAFC] uppercase">
+                  {brandLabel}
+                </p>
+                <button type="button" className={iconBtn} aria-label="Close menu" onClick={closeNav}>
+                  <CloseIcon />
                 </button>
               </div>
-              <nav className="relative mt-2 flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-3" aria-label="Mobile primary">
+              <nav className="relative flex flex-1 flex-col gap-0.5 overflow-y-auto px-2 py-2" aria-label="Mobile primary">
                 {NAV.map((item) => {
                   const href = item.href;
                   const pathOnly = href.split("#")[0] || "/";
@@ -97,37 +142,75 @@ export function SiteHeader() {
                     <Link
                       key={item.label}
                       href={href}
-                      onClick={() => setNavOpen(false)}
+                      onClick={closeNav}
                       aria-current={active ? "page" : undefined}
                       className={cx(
-                        "flex min-h-12 w-full items-center justify-between rounded-xl px-4 py-3.5 text-lg font-semibold transition",
+                        "flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-[15px] font-medium transition",
                         active
-                          ? "bg-[#C81D48]/15 text-white shadow-[inset_0_0_0_1px_rgba(200,29,72,0.35)]"
-                          : "text-[#F3F4F6] hover:bg-white/[0.05]",
+                          ? "bg-[#C81D48]/12 text-[#F8FAFC] shadow-[inset_3px_0_0_0_#C81D48]"
+                          : "text-[#E5E7EB] hover:bg-white/[0.05] hover:text-[#F8FAFC]",
                       )}
                     >
                       <span>{item.label}</span>
                       {"vaultDot" in item && item.vaultDot ? (
-                        <span className="h-2 w-2 rounded-full bg-[#C81D48]" aria-hidden="true" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#C81D48]" aria-hidden="true" />
                       ) : null}
                     </Link>
                   );
                 })}
-                <Link
-                  href="/account"
-                  onClick={() => setNavOpen(false)}
-                  className="flex min-h-12 w-full items-center justify-between rounded-xl px-4 py-3.5 text-lg font-semibold text-[#F3F4F6] transition hover:bg-white/[0.05]"
-                >
-                  Account
-                </Link>
+                {user ? (
+                  <>
+                    <Link
+                      href="/account"
+                      onClick={closeNav}
+                      className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
+                    >
+                      Account
+                    </Link>
+                    <Link
+                      href="/studio?tab=orders"
+                      onClick={closeNav}
+                      className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
+                    >
+                      Orders
+                    </Link>
+                    {hasAnyAdminAccess({ email: user.email, permissions: user.permissions }) ? (
+                      <Link
+                        href="/admin"
+                        onClick={closeNav}
+                        className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
+                      >
+                        Admin
+                      </Link>
+                    ) : null}
+                    <button
+                      type="button"
+                      className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
+                      onClick={() => {
+                        closeNav();
+                        void signOut();
+                      }}
+                    >
+                      Sign out
+                    </button>
+                  </>
+                ) : (
+                  <Link
+                    href="/account"
+                    onClick={closeNav}
+                    className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
+                  >
+                    Account
+                  </Link>
+                )}
               </nav>
               {!user ? (
-                <div className="relative mt-auto space-y-3 border-t border-white/10 px-4 py-5">
+                <div className="relative mt-auto space-y-2 border-t border-white/[0.08] px-4 py-4">
                   <button
                     type="button"
-                    className="inline-flex h-12 w-full items-center justify-center rounded-full border border-white/15 bg-white/[0.04] text-sm font-semibold text-white backdrop-blur-xl"
+                    className="inline-flex h-10 w-full items-center justify-center rounded-full text-sm font-semibold text-[#F8FAFC] transition hover:bg-white/[0.08]"
                     onClick={() => {
-                      setNavOpen(false);
+                      closeNav();
                       openAuth("signin");
                     }}
                   >
@@ -135,26 +218,16 @@ export function SiteHeader() {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex h-12 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] text-sm font-semibold text-white shadow-[0_0_24px_rgba(158,16,50,0.45)]"
+                    className="inline-flex h-10 w-full items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] text-sm font-semibold text-white"
                     onClick={() => {
-                      setNavOpen(false);
+                      closeNav();
                       openAuth("signup");
                     }}
                   >
                     Sign up
                   </button>
                 </div>
-              ) : (
-                <div className="relative mt-auto border-t border-white/10 px-4 py-5">
-                  <Link
-                    href="/account"
-                    onClick={() => setNavOpen(false)}
-                    className="inline-flex h-12 w-full items-center justify-center rounded-full border border-white/15 text-sm font-semibold text-white"
-                  >
-                    Account
-                  </Link>
-                </div>
-              )}
+              ) : null}
             </div>
           </div>,
           document.body,
@@ -163,26 +236,22 @@ export function SiteHeader() {
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/12 bg-[#0f0f13]/90 backdrop-blur-xl">
-        <div className="mx-auto flex h-16 min-h-[64px] min-w-0 max-w-7xl items-center gap-2 px-4 py-2.5 sm:gap-3 sm:px-4 md:h-14 md:min-h-0 md:py-0">
-          <button
-            type="button"
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-foreground transition hover:border-[#C81D48]/40 hover:bg-white/[0.07] active:scale-[0.98] md:hidden"
-            aria-expanded={navOpen}
-            aria-label={navOpen ? "Close menu" : "Open menu"}
-            onClick={() => setNavOpen((open) => !open)}
-          >
-            <HamburgerIcon open={navOpen} />
-          </button>
-
+      <header
+        className={cx(
+          "sticky top-0 z-50 border-b border-white/[0.08] backdrop-blur-2xl transition-[background-color] duration-300",
+          scrolled ? "bg-[#07070b]/72" : "bg-[#07070b]/55",
+        )}
+      >
+        <div className="mx-auto flex h-12 max-w-7xl items-center gap-1 px-3 md:h-14 md:gap-2 md:px-4">
           <Link
             href="/"
-            className="min-w-0 shrink truncate font-display text-sm font-bold tracking-[0.18em] text-white uppercase sm:text-base"
+            className="shrink-0 whitespace-nowrap font-display text-[13px] font-semibold tracking-[0.14em] text-[#F8FAFC] uppercase md:text-sm md:tracking-[0.16em]"
+            aria-label={BRAND_SHORT}
           >
-            {BRAND_SHORT}
+            {brandLabel}
           </Link>
 
-          <nav className="mx-auto hidden min-w-0 items-center gap-4 lg:gap-5 md:flex" aria-label="Primary">
+          <nav className="mx-auto hidden min-w-0 items-center gap-5 md:flex" aria-label="Primary">
             {NAV.map((item) => {
               const href = item.href;
               const pathOnly = href.split("#")[0] || "/";
@@ -196,8 +265,8 @@ export function SiteHeader() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap text-sm transition",
-                    active ? "text-white" : "text-secondary hover:text-white",
+                    "inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition",
+                    active ? "text-[#F8FAFC]" : "text-[#CBD5E1] hover:text-[#F8FAFC]",
                   )}
                 >
                   {item.label}
@@ -209,7 +278,7 @@ export function SiteHeader() {
             })}
           </nav>
 
-          <div className="ml-auto flex min-w-0 shrink-0 items-center gap-1.5 sm:gap-2">
+          <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
             {searchOpen ? (
               <input
                 autoFocus
@@ -221,26 +290,39 @@ export function SiteHeader() {
                 onBlur={() => {
                   if (!catalogQuery) setSearchOpen(false);
                 }}
-                placeholder="Search beats…"
-                className="h-10 w-[7rem] rounded-full border border-white/12 bg-[#0f0f13] px-3 text-sm outline-none focus:border-[#C81D48] sm:h-9 sm:w-44 md:w-52"
+                placeholder="Search…"
+                className="h-8 w-[7.5rem] rounded-full border border-white/[0.1] bg-white/[0.06] px-3 text-sm text-[#F8FAFC] outline-none backdrop-blur-xl placeholder:text-[#94A3B8] focus:border-[#C81D48]/50 sm:w-44 md:w-52"
                 aria-label="Search beats"
               />
             ) : (
-              <button
-                type="button"
-                className="grid h-10 w-10 place-items-center rounded-full text-secondary transition hover:bg-panel hover:text-white sm:h-9 sm:w-9 md:h-9 md:w-9"
-                aria-label="Search"
-                onClick={() => setSearchOpen(true)}
-              >
+              <button type="button" className={iconBtn} aria-label="Search" onClick={() => setSearchOpen(true)}>
                 <SearchIcon />
               </button>
             )}
 
+            <button
+              type="button"
+              className={cx(iconBtn, "relative")}
+              aria-expanded={cartOpen}
+              aria-controls="cart-title"
+              aria-label={`Cart, ${items.length} items`}
+              onClick={() => setCartOpen(true)}
+            >
+              <CartIcon />
+              {items.length > 0 ? (
+                <span className="absolute top-1 right-1 grid h-3.5 min-w-3.5 place-items-center rounded-full bg-[#C81D48] px-0.5 text-[9px] font-bold leading-none text-white">
+                  {items.length > 9 ? "9+" : items.length}
+                </span>
+              ) : (
+                <span className="absolute top-1.5 right-1.5 h-1.5 w-1.5 rounded-full bg-[#C81D48]/80" aria-hidden="true" />
+              )}
+            </button>
+
             {user ? (
-              <div className="relative" ref={accountRef}>
+              <div className="relative hidden md:block" ref={accountRef}>
                 <button
                   type="button"
-                  className="grid h-10 w-10 place-items-center rounded-full border border-white/12 bg-[#0f0f13] text-sm font-semibold text-white sm:h-9 sm:w-9"
+                  className={cx(iconBtn, "text-[12px] font-semibold")}
                   aria-expanded={accountOpen}
                   aria-haspopup="menu"
                   aria-label={`${user.displayName} account menu`}
@@ -251,11 +333,11 @@ export function SiteHeader() {
                 {accountOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 z-40 mt-2 w-56 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/95 py-1 shadow-xl backdrop-blur-xl"
+                    className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#08080d]/95 py-1 shadow-xl backdrop-blur-2xl"
                   >
-                    <div className="border-b border-white/10 px-4 py-2.5">
-                      <p className="truncate text-sm font-semibold text-white">{user.displayName}</p>
-                      <p className="truncate text-xs text-muted">{user.email}</p>
+                    <div className="border-b border-white/[0.08] px-4 py-2.5">
+                      <p className="truncate text-sm font-semibold text-[#F8FAFC]">{user.displayName}</p>
+                      <p className="truncate text-xs text-[#94A3B8]">{user.email}</p>
                     </div>
                     <MenuLink href="/account" onClick={() => setAccountOpen(false)}>
                       Profile
@@ -280,7 +362,7 @@ export function SiteHeader() {
                     <button
                       type="button"
                       role="menuitem"
-                      className="block w-full px-4 py-2.5 text-left text-sm text-secondary transition hover:bg-white/[0.04] hover:text-white"
+                      className="block w-full px-4 py-2.5 text-left text-sm text-[#CBD5E1] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
                       onClick={() => {
                         setAccountOpen(false);
                         void signOut();
@@ -292,18 +374,18 @@ export function SiteHeader() {
                 ) : null}
               </div>
             ) : (
-              <div className="hidden items-center gap-1.5 sm:flex">
+              <div className="hidden items-center gap-1 md:flex">
                 <button
                   type="button"
                   onClick={() => openAuth("signin")}
-                  className="inline-flex h-9 items-center rounded-full border border-white/12 bg-transparent px-3 text-sm font-semibold text-white transition hover:border-[#C81D48]/40"
+                  className="inline-flex h-8 items-center rounded-full px-3 text-[13px] font-medium text-[#F8FAFC] transition hover:bg-white/[0.08]"
                 >
                   Log in
                 </button>
                 <button
                   type="button"
                   onClick={() => openAuth("signup")}
-                  className="hidden h-9 items-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-3 text-sm font-semibold text-white shadow-[0_0_18px_rgba(158,16,50,0.4)] md:inline-flex"
+                  className="inline-flex h-8 items-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-3 text-[13px] font-semibold text-white"
                 >
                   Sign up
                 </button>
@@ -312,16 +394,12 @@ export function SiteHeader() {
 
             <button
               type="button"
-              className="relative grid h-11 w-11 shrink-0 place-items-center rounded-full border border-white/12 bg-white/[0.04] text-white transition hover:border-[#C81D48]/40 hover:bg-white/[0.07] active:scale-[0.98] sm:h-10 sm:w-10"
-              aria-expanded={cartOpen}
-              aria-controls="cart-title"
-              aria-label={`Cart, ${items.length} items`}
-              onClick={() => setCartOpen(true)}
+              className={cx(iconBtn, "md:hidden")}
+              aria-expanded={navOpen}
+              aria-label={navOpen ? "Close menu" : "Open menu"}
+              onClick={() => (navOpen ? closeNav() : openNav())}
             >
-              <CartIcon />
-              <span className="absolute top-0 right-0 grid h-4 min-w-4 translate-x-0.5 -translate-y-0.5 place-items-center rounded-full bg-[#C81D48] px-1 text-[10px] font-bold text-white shadow-[0_0_12px_rgba(158,16,50,0.45)]">
-                {items.length}
-              </span>
+              <MenuEqualsIcon open={navOpen} />
             </button>
           </div>
         </div>
@@ -337,21 +415,29 @@ function MenuLink({ href, onClick, children }: { href: string; onClick: () => vo
       href={href}
       role="menuitem"
       onClick={onClick}
-      className="block px-4 py-2.5 text-sm text-secondary transition hover:bg-white/[0.04] hover:text-white"
+      className="block px-4 py-2.5 text-sm text-[#CBD5E1] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
     >
       {children}
     </Link>
   );
 }
 
-function HamburgerIcon({ open }: { open: boolean }) {
+function MenuEqualsIcon({ open }: { open: boolean }) {
+  if (open) return <CloseIcon />;
   return (
     <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
-      {open ? (
-        <path fill="currentColor" d="M6.2 5.8 12 11.6l5.8-5.8 1.4 1.4L13.4 13l5.8 5.8-1.4 1.4L12 14.4l-5.8 5.8-1.4-1.4L10.6 13 4.8 7.2z" />
-      ) : (
-        <path fill="currentColor" d="M4 7h16v2H4zm0 4h16v2H4zm0 4h16v2H4z" />
-      )}
+      <path fill="currentColor" d="M5 8h14v1.6H5zm0 6.4h14V16H5z" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-4 w-4" aria-hidden="true">
+      <path
+        fill="currentColor"
+        d="M6.2 5.8 12 11.6l5.8-5.8 1.4 1.4L13.4 13l5.8 5.8-1.4 1.4L12 14.4l-5.8 5.8-1.4-1.4L10.6 13 4.8 7.2z"
+      />
     </svg>
   );
 }
@@ -362,7 +448,7 @@ function SearchIcon() {
       <path
         fill="none"
         stroke="currentColor"
-        strokeWidth="2"
+        strokeWidth="1.75"
         d="M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm6.5-1.5L21 21"
       />
     </svg>

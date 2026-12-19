@@ -114,8 +114,8 @@ export function HomeStore() {
 
   return (
     <div>
-      <div className="relative z-30 border-b border-white/15 bg-[#0d0d11]/92 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 py-3">
+      <div className="relative z-30 border-b border-white/[0.08] bg-[#07070b]/45 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-3 py-2 md:px-4">
           <CollectionPill href="/" active>
             Beats Catalog
           </CollectionPill>
@@ -443,10 +443,10 @@ function CollectionPill({
     <Link
       href={href}
       className={cx(
-        "shrink-0 rounded-full border px-4 py-1.5 text-sm font-semibold transition",
+        "shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition",
         active
-          ? "border-gold bg-gold text-white shadow-[0_0_20px_rgba(225,29,72,0.35)]"
-          : "glass-soft text-secondary hover:-translate-y-0.5 hover:border-gold/40 hover:text-foreground",
+          ? "border-[#C81D48]/50 bg-[#C81D48] text-white shadow-[0_0_16px_rgba(158,16,50,0.3)]"
+          : "border-white/[0.1] bg-white/[0.04] text-[#CBD5E1] hover:border-[#C81D48]/35 hover:text-[#F8FAFC]",
       )}
     >
       {children}
