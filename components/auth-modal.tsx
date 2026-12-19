@@ -65,6 +65,7 @@ export function AuthModal() {
     try {
       const redirectTo = `${window.location.origin}/account`;
       const { error: resetError } = await client.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+        // Supabase appends PKCE ?code= or recovery hash; /account listens for PASSWORD_RECOVERY.
         redirectTo,
       });
       if (resetError) {

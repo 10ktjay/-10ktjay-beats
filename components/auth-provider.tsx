@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import {
   ACCOUNT_TIERS,
   DEFAULT_NOTIFICATIONS,
@@ -27,6 +28,7 @@ import {
   updateProfileRow,
   upsertProfile,
 } from "@/lib/supabase/studio";
+import { readAuthCallbackFromLocation, stripAuthParamsFromUrl } from "@/lib/auth/recovery";
 import { createClientOrNull } from "@/utils/supabase/client";
 
 export type { AuthUser };
@@ -54,6 +56,8 @@ type AuthContextValue = {
   authOpen: boolean;
   supabaseReady: boolean;
   loading: boolean;
+  /** True while the user arrived via a Supabase password-recovery link. */
+  passwordRecovery: boolean;
   openAuth: (mode?: "signin" | "signup", tier?: AccountTierId) => void;
   closeAuth: () => void;
   authMode: "signin" | "signup";
@@ -64,6 +68,7 @@ type AuthContextValue = {
   signOut: () => Promise<void>;
   updateProfile: (input: UpdateProfileInput) => Promise<void>;
   setTier: (tier: AccountTierId) => Promise<{ stubCheckout: boolean }>;
+  completePasswordRecovery: (password: string) => Promise<void>;
   justSignedUp: boolean;
   clearJustSignedUp: () => void;
   refreshStudioData: () => Promise<void>;
@@ -112,6 +117,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [signupTier, setSignupTier] = useState<AccountTierId>("free");
   const [justSignedUp, setJustSignedUp] = useState(false);
   const [loading, setLoading] = useState(supabaseReady);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
 
   const pushLocalLog = useCallback((event: Omit<HistoryEvent, "id"> & { id?: string }) => {
     setActivityLog((prev) => [
@@ -138,51 +144,132 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [user?.id]);
 
   useEffect(() => {
-    const client = createClientOrNull();
-    if (!client) {
+    const maybeClient = createClientOrNull();
+    if (!maybeClient) {
       setLoading(false);
       return;
     }
+    // Explicit type so nested async closures keep a non-null client.
+    const supabase: SupabaseClient = maybeClient;
 
     let active = true;
+    let recoveryMode = false;
 
-    async function hydrate(userId: string) {
+    async function hydrate(userId: string, options?: { clearLoading?: boolean }) {
+      const clearLoading = options?.clearLoading ?? true;
       try {
-        const profile = await fetchProfile(client!, userId);
+        const profile = await fetchProfile(supabase, userId);
         if (!active) return;
         if (profile) {
           if (profile.isBanned) {
             setUser(null);
             setActivityLog([]);
-            await client!.auth.signOut().catch(() => undefined);
-            if (active) setLoading(false);
+            setPasswordRecovery(false);
+            recoveryMode = false;
+            await supabase.auth.signOut().catch(() => undefined);
             return;
           }
           setUser(profile);
-          const remote = await fetchActivity(client!, userId);
+          const remote = await fetchActivity(supabase, userId);
           if (active) setActivityLog(remote);
         }
       } catch {
-        /* mock / offline */
+        /* mock / offline — recovery UI must not wait on profile */
       } finally {
-        if (active) setLoading(false);
+        if (active && clearLoading) setLoading(false);
       }
     }
 
-    client.auth.getSession().then(({ data }) => {
-      const sessionUser = data.session?.user;
-      if (sessionUser) void hydrate(sessionUser.id);
-      else if (active) setLoading(false);
-    });
+    function enterRecovery(userId?: string) {
+      recoveryMode = true;
+      setPasswordRecovery(true);
+      setLoading(false);
+      if (userId) void hydrate(userId, { clearLoading: false });
+    }
+
+    async function consumeAuthCallback() {
+      const callback = readAuthCallbackFromLocation();
+      if (callback.isRecovery) {
+        recoveryMode = true;
+      }
+
+      if (callback.tokenHash && callback.type === "recovery") {
+        const { data, error } = await supabase.auth.verifyOtp({
+          type: "recovery",
+          token_hash: callback.tokenHash,
+        });
+        if (!error && data.session?.user) {
+          if (callback.hasAuthParams) stripAuthParamsFromUrl("/account");
+          enterRecovery(data.session.user.id);
+          return data.session;
+        }
+      }
+
+      // getSession awaits client initialize (PKCE/implicit URL detection).
+      let {
+        data: { session },
+      } = await supabase.auth.getSession();
+
+      // Fallback when initialize did not consume a lingering ?code=.
+      if (!session && callback.code) {
+        const exchanged = await supabase.auth.exchangeCodeForSession(callback.code);
+        if (!exchanged.error) session = exchanged.data.session;
+      }
+
+      if (callback.hasAuthParams) stripAuthParamsFromUrl("/account");
+
+      if (session?.user && (recoveryMode || callback.isRecovery)) {
+        enterRecovery(session.user.id);
+        return session;
+      }
+
+      return session;
+    }
+
+    void (async () => {
+      try {
+        const session = await consumeAuthCallback();
+        if (!active) return;
+        if (recoveryMode) return;
+        if (session?.user) {
+          await hydrate(session.user.id);
+        } else if (active) {
+          setLoading(false);
+        }
+      } catch {
+        if (active) setLoading(false);
+      }
+    })();
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
-      if (!session?.user) {
-        setUser(null);
-        setLoading(false);
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") {
+        enterRecovery(session?.user?.id);
         return;
       }
+
+      if (event === "TOKEN_REFRESHED" || event === "USER_UPDATED") {
+        return;
+      }
+
+      if (!session?.user) {
+        if (event === "SIGNED_OUT") {
+          setUser(null);
+          setPasswordRecovery(false);
+          recoveryMode = false;
+          setActivityLog([]);
+        }
+        if (active) setLoading(false);
+        return;
+      }
+
+      // INITIAL_SESSION / SIGNED_IN after recovery bootstrap — keep recovery UI.
+      if (recoveryMode) {
+        enterRecovery(session.user.id);
+        return;
+      }
+
       void hydrate(session.user.id);
     });
 
@@ -307,9 +394,60 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const client = createClientOrNull();
     if (client) await client.auth.signOut();
     setUser(null);
+    setPasswordRecovery(false);
     setJustSignedUp(false);
     setActivityLog([]);
   }, []);
+
+  const completePasswordRecovery = useCallback(async (password: string) => {
+    const client = createClientOrNull();
+    if (!client) {
+      throw new Error("Password reset needs Supabase Auth configured.");
+    }
+    const next = password.trim();
+    if (next.length < 6) {
+      throw new Error("Password must be at least 6 characters.");
+    }
+    const { error } = await client.auth.updateUser({ password: next });
+    if (error) throw error;
+
+    setPasswordRecovery(false);
+
+    const {
+      data: { session },
+    } = await client.auth.getSession();
+    const userId = session?.user?.id;
+    if (!userId) return;
+
+    try {
+      let profile = await fetchProfile(client, userId);
+      if (!profile) {
+        const email = session.user.email?.toLowerCase() ?? "";
+        const displayName =
+          (session.user.user_metadata?.display_name as string | undefined)?.trim() ||
+          email.split("@")[0] ||
+          "Producer";
+        profile = await upsertProfile(client, userId, {
+          display_name: displayName,
+          email,
+          daw: "Avid Pro Tools",
+          membership_tier: "free",
+          email_notifications: true,
+        });
+      }
+      setUser(profile);
+      const remote = await fetchActivity(client, userId).catch(() => [] as HistoryEvent[]);
+      setActivityLog(remote);
+      pushLocalLog({
+        kind: "account",
+        title: "Password updated",
+        detail: "Password reset completed from recovery link",
+        at: stamp(),
+      });
+    } catch {
+      /* session is valid even if profile hydrate fails */
+    }
+  }, [pushLocalLog]);
 
   const updateProfile = useCallback(
     async (input: UpdateProfileInput) => {
@@ -431,6 +569,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authOpen,
       supabaseReady,
       loading,
+      passwordRecovery,
       openAuth,
       closeAuth,
       authMode,
@@ -441,6 +580,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       updateProfile,
       setTier,
+      completePasswordRecovery,
       justSignedUp,
       clearJustSignedUp,
       refreshStudioData,
@@ -451,6 +591,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       authOpen,
       supabaseReady,
       loading,
+      passwordRecovery,
       openAuth,
       closeAuth,
       authMode,
@@ -459,6 +600,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       signOut,
       updateProfile,
       setTier,
+      completePasswordRecovery,
       justSignedUp,
       clearJustSignedUp,
       refreshStudioData,

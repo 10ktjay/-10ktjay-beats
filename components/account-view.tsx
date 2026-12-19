@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { Suspense, useEffect, useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import {
   ACCOUNT_TIERS,
   DAW_OPTIONS,
@@ -17,21 +16,29 @@ import { cx, money } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
 import { OwnerCommandCenter } from "@/components/owner-command-center";
+import { ResetPasswordForm } from "@/components/reset-password-form";
 import { SignInGate } from "@/components/sign-in-gate";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 export function AccountView() {
-  return (
-    <Suspense fallback={<div className="mx-auto max-w-2xl px-4 py-16 text-sm text-muted">Loading account…</div>}>
-      <AccountViewInner />
-    </Suspense>
-  );
-}
+  const { user, passwordRecovery, loading } = useAuth();
+  const [welcome] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return new URLSearchParams(window.location.search).get("welcome") === "1";
+  });
 
-function AccountViewInner() {
-  const { user } = useAuth();
-  const searchParams = useSearchParams();
-  const welcome = searchParams.get("welcome") === "1";
+  // Recovery UI first — never bounce through Suspense / Members Only.
+  if (passwordRecovery) {
+    return <ResetPasswordForm />;
+  }
+
+  if (loading) {
+    return (
+      <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-muted">
+        Checking your session…
+      </div>
+    );
+  }
 
   return (
     <SignInGate

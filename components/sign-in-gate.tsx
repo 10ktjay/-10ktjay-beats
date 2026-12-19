@@ -14,7 +14,12 @@ export function SignInGate({
   title?: string;
   description?: string;
 }) {
-  const { user, loading, openAuth } = useAuth();
+  const { user, loading, passwordRecovery, openAuth } = useAuth();
+
+  // Recovery is handled by AccountView — never bounce into Members Only mid-reset.
+  if (passwordRecovery) {
+    return null;
+  }
 
   if (loading) {
     return (
