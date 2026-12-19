@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPoi
 import { AUDIO_EVENT, claimAudio, type AudioSource } from "@/lib/audio-bus";
 import { clock, cx } from "@/lib/format";
 
-const SOURCES = {
+const DEFAULT_SOURCES = {
   raw: "/audio/raw-mix.wav",
   master: "/audio/mastered-mix.wav",
 } as const;
@@ -82,6 +82,7 @@ export function ABPlayer() {
   const [peaksB, setPeaksB] = useState<Peaks | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState("");
+  const [sources, setSources] = useState<{ raw: string; master: string }>({ ...DEFAULT_SOURCES });
   const reducedMotion = usePrefersReducedMotion();
 
   const applyGains = useCallback((value: number) => {
@@ -142,7 +143,24 @@ export function ABPlayer() {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([extractPeaks(SOURCES.raw), extractPeaks(SOURCES.master)])
+    fetch("/api/ab-demos")
+      .then((res) => res.json())
+      .then((data: { ok?: boolean; demo?: { raw_url?: string; master_url?: string } | null }) => {
+        if (cancelled) return;
+        if (data?.demo?.raw_url && data?.demo?.master_url) {
+          setSources({ raw: data.demo.raw_url, master: data.demo.master_url });
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    setReady(false);
+    Promise.all([extractPeaks(sources.raw), extractPeaks(sources.master)])
       .then(([raw, master]) => {
         if (cancelled) return;
         setPeaksA(raw.peaks);
@@ -151,12 +169,15 @@ export function ABPlayer() {
         setReady(true);
       })
       .catch(() => {
-        if (!cancelled) setError("Could not decode A/B waveforms. Playback still works.");
+        if (!cancelled) {
+          setError("Could not decode A/B waveforms. Playback still works.");
+          setReady(true);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [sources]);
 
   useEffect(() => {
     playingRef.current = playing;
@@ -478,8 +499,8 @@ export function ABPlayer() {
         </div>
       </div>
 
-      <audio ref={rawRef} src={SOURCES.raw} preload="auto" crossOrigin="anonymous" className="hidden" />
-      <audio ref={masterRef} src={SOURCES.master} preload="auto" crossOrigin="anonymous" className="hidden" />
+      <audio ref={rawRef} src={sources.raw} preload="auto" crossOrigin="anonymous" className="hidden" />
+      <audio ref={masterRef} src={sources.master} preload="auto" crossOrigin="anonymous" className="hidden" />
     </div>
   );
 }

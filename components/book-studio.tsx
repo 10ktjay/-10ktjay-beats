@@ -15,6 +15,7 @@ import {
 import { cx, isEmail, isHttpUrl, money } from "@/lib/format";
 import type { MixPackage } from "@/lib/types";
 import { ABPlayer } from "@/components/ab-player";
+import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
 type TabId = "mix" | "video";
@@ -216,6 +217,13 @@ function BookStudioInner() {
               Grade using your footage.
             </p>
 
+            <VideoPreviewShowcase
+              onBookStyle={(nextPackageId) => {
+                setPackageId(nextPackageId);
+                document.getElementById("book-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+              }}
+            />
+
             <h3 className="mt-5 text-sm font-semibold tracking-wide text-gold uppercase">Short-Form Clips</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {CLIP_PACKAGES.map((item) => (
@@ -243,7 +251,7 @@ function BookStudioInner() {
         </>
       )}
 
-      <form onSubmit={onSubmit} className="mt-8 border border-line bg-panel p-4 sm:p-5">
+      <form id="book-form" onSubmit={onSubmit} className="mt-8 border border-line bg-panel p-4 sm:p-5">
         <h2 className="font-display text-xl font-semibold text-foreground">Book a session</h2>
         <p className="mt-1 text-sm text-muted">
           Submissions post to /api/bookings. When Resend is connected, a notice goes to {STUDIO_EMAIL}.

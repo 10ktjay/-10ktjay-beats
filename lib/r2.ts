@@ -53,6 +53,8 @@ export type R2Folder =
   | "packs"
   | "vault"
   | "covers"
+  | "videos"
+  | "ab-demos"
   | "misc";
 
 export async function uploadToR2(

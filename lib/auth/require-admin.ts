@@ -1,5 +1,10 @@
 import type { PermissionKey } from "@/lib/auth/permissions";
-import { hasAnyAdminAccess, hasPermission, normalizePermissions } from "@/lib/auth/permissions";
+import {
+  hasAnyAdminAccess,
+  hasPermission,
+  isOwnerAccount,
+  normalizePermissions,
+} from "@/lib/auth/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -94,6 +99,16 @@ export async function requireAdminSession(permission?: PermissionKey): Promise<A
   }
 
   return { ok: true, profile };
+}
+
+/** Strict gate for Media Previews / A/B demo uploads. */
+export async function requireMasterOwnerSession(): Promise<AdminAuthResult> {
+  const auth = await requireAdminSession();
+  if (!auth.ok) return auth;
+  if (!isOwnerAccount({ email: auth.profile.email, role: auth.profile.role })) {
+    return { ok: false, status: 403, error: "Master Owner access required." };
+  }
+  return auth;
 }
 
 export async function requireUserNotBanned(): Promise<AdminAuthResult | { ok: true; userId: string | null; email: string }> {

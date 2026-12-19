@@ -1,6 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { isOwnerAccount } from "@/lib/auth/permissions";
+import { useAuth } from "@/components/auth-provider";
+import { OwnerMediaPreviews } from "@/components/owner-media-previews";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 type UploadKind = "beat" | "pack" | "vault" | "photo";
@@ -16,6 +19,8 @@ type UploadRow = {
 };
 
 export function UploadsPanel() {
+  const { user } = useAuth();
+  const owner = isOwnerAccount({ email: user?.email, role: user?.role });
   const [kind, setKind] = useState<UploadKind>("beat");
   const [title, setTitle] = useState("");
   const [status, setStatus] = useState<"draft" | "published">("draft");
@@ -108,6 +113,8 @@ export function UploadsPanel() {
   }
 
   return (
+    <div className="space-y-8">
+      {owner ? <OwnerMediaPreviews /> : null}
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div>
         <h2 className="font-display text-2xl font-semibold text-foreground">Upload Center</h2>
@@ -244,6 +251,7 @@ export function UploadsPanel() {
           )}
         </ul>
       </aside>
+    </div>
     </div>
   );
 }

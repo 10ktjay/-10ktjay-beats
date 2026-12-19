@@ -28,6 +28,12 @@ export function isMasterOwner(email: string | null | undefined) {
   return (email ?? "").trim().toLowerCase() === MASTER_OWNER_EMAIL;
 }
 
+/** Master Owner email or profiles.role === 'owner'. */
+export function isOwnerAccount(input: { email?: string | null; role?: string | null }) {
+  if (isMasterOwner(input.email)) return true;
+  return (input.role ?? "").trim().toLowerCase() === "owner";
+}
+
 export function normalizePermissions(value: unknown): PermissionsMap {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const out: PermissionsMap = {};
