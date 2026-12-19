@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 import { CommunityHub } from "@/components/community-hub";
 
 export const metadata: Metadata = {
-  title: "React · Q&A · Stories",
+  title: "Reactions",
   description:
-    "Unified community hub for listen & react submissions, Q&A, and anonymous stories — with map pins, audio, video, photos, and links.",
+    "Send a listen & react, ask a question, or share an anonymous story — with map pins, audio, video, photos, and links.",
 };
 
 export default function ReactPage() {

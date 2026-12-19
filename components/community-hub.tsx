@@ -83,8 +83,8 @@ function CommunityHubInner() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
-      <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community hub</p>
-      <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">React · Q&amp;A · Stories</h1>
+      <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
+      <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Reactions</h1>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         One map for reactions, answered questions, and moderated anonymous stories — with audio, video, photos, and links.
       </p>
