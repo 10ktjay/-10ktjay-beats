@@ -45,7 +45,8 @@ function BookStudioInner() {
   const [date, setDate] = useState("");
   const [rush, setRush] = useState(false);
   const [reference, setReference] = useState("");
-  const [notes, setNotes] = useState("");
+  const [mixNotes, setMixNotes] = useState("");
+  const [editingNotes, setEditingNotes] = useState("");
   const [stemLink, setStemLink] = useState("");
   const [footageLink, setFootageLink] = useState("");
   const [file, setFile] = useState<File | null>(null);
@@ -92,7 +93,7 @@ function BookStudioInner() {
     if (title.trim().length < 2) return setError("Add a project title.");
     if (!date) return setError("Pick the date you want delivery.");
     if (reference.trim() && !isHttpUrl(reference)) {
-      return setError("Reference links need to start with http:// or https://.");
+      return setError("Reference song/video links need to start with http:// or https://.");
     }
 
     if (isMix) {
@@ -103,11 +104,10 @@ function BookStudioInner() {
         return setError("That file is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.");
       }
     } else {
-      const footage = footageLink.trim() || reference.trim();
-      if (!footage) {
-        return setError("Add a footage / reference link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
+      if (!footageLink.trim()) {
+        return setError("Add a footage link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
       }
-      if (!isHttpUrl(footage)) return setError("Footage links need to start with http:// or https://.");
+      if (!isHttpUrl(footageLink.trim())) return setError("Footage links need to start with http:// or https://.");
     }
 
     if (!rightsCleared) {
@@ -121,9 +121,11 @@ function BookStudioInner() {
     body.set("packageId", selected.id);
     body.set("date", date);
     body.set("rush", rush ? "true" : "false");
-    body.set("referenceUrl", reference.trim() || footageLink.trim());
-    body.set("notes", notes.trim());
-    body.set("stemLink", isMix ? stemLink.trim() : footageLink.trim() || reference.trim());
+    body.set("referenceUrl", reference.trim());
+    body.set("mixNotes", isMix ? mixNotes.trim() : "");
+    body.set("editingNotes", isMix ? "" : editingNotes.trim());
+    body.set("stemLink", isMix ? stemLink.trim() : "");
+    body.set("footageLink", isMix ? "" : footageLink.trim());
     body.set("payment", payment);
     body.set("rightsCleared", "true");
     if (isMix && file) body.set("stems", file);
@@ -290,31 +292,19 @@ function BookStudioInner() {
               className={inputClass}
             />
           </Field>
-          {isMix ? (
-            <Field label="Reference track URL" htmlFor="reference-url" hint="Optional.">
-              <input
-                id="reference-url"
-                value={reference}
-                onChange={(event) => setReference(event.target.value)}
-                placeholder="https://"
-                className={inputClass}
-              />
-            </Field>
-          ) : (
-            <Field
-              label="Footage / Reference Link"
-              htmlFor="footage-link"
-              hint="Google Drive, Dropbox, YouTube, Instagram, TikTok, etc."
-            >
-              <input
-                id="footage-link"
-                value={footageLink}
-                onChange={(event) => setFootageLink(event.target.value)}
-                placeholder="https://drive.google.com/… or https://youtube.com/…"
-                className={inputClass}
-              />
-            </Field>
-          )}
+          <Field
+            label="Reference Song / Video (Optional)"
+            htmlFor="reference-url"
+            hint="Optional sound or look reference."
+          >
+            <input
+              id="reference-url"
+              value={reference}
+              onChange={(event) => setReference(event.target.value)}
+              placeholder="Optional — paste a YouTube, Spotify, TikTok, IG, or Drive link showing the sound or look you want"
+              className={inputClass}
+            />
+          </Field>
         </div>
 
         <label className="mt-4 flex items-start gap-3 text-sm text-secondary">
@@ -332,16 +322,29 @@ function BookStudioInner() {
         {dateWarning ? <p className="mt-3 text-sm text-gold">{dateWarning}</p> : null}
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          <Field label={isMix ? "Mix notes" : "Project notes"} htmlFor="mix-notes">
-            <textarea
-              id="mix-notes"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              rows={4}
-              className={inputClass}
-              placeholder={isMix ? undefined : "Timing notes, caption style, brand colors, export aspect ratios…"}
-            />
-          </Field>
+          {isMix ? (
+            <Field label="Mixing Notes" htmlFor="mix-notes">
+              <textarea
+                id="mix-notes"
+                value={mixNotes}
+                onChange={(event) => setMixNotes(event.target.value)}
+                rows={4}
+                className={inputClass}
+                placeholder="Balance, effects, loudness targets, arrangement notes…"
+              />
+            </Field>
+          ) : (
+            <Field label="Editing Notes" htmlFor="editing-notes">
+              <textarea
+                id="editing-notes"
+                value={editingNotes}
+                onChange={(event) => setEditingNotes(event.target.value)}
+                rows={4}
+                className={inputClass}
+                placeholder="Share timestamps to cut, pacing/vibe, caption style, color look, text overlays, or any specific edits you want..."
+              />
+            </Field>
+          )}
           {isMix ? (
             <div className="space-y-4">
               <Field
@@ -367,12 +370,27 @@ function BookStudioInner() {
               </Field>
             </div>
           ) : (
-            <div className="rounded-xl border border-line bg-canvas p-4 text-sm leading-6 text-secondary">
-              <p className="font-semibold text-foreground">Remote delivery only</p>
-              <p className="mt-2">
-                Share finished audio and any client footage via the link field. There is no shoot location — all video
-                services are remote edit, color grade, visualizer, and short-form clips.
-              </p>
+            <div className="space-y-4">
+              <Field
+                label="Footage Link"
+                htmlFor="footage-link"
+                hint="Google Drive, Dropbox, YouTube, Instagram, TikTok, etc."
+              >
+                <input
+                  id="footage-link"
+                  value={footageLink}
+                  onChange={(event) => setFootageLink(event.target.value)}
+                  placeholder="https://drive.google.com/… or https://youtube.com/…"
+                  className={inputClass}
+                />
+              </Field>
+              <div className="rounded-xl border border-line bg-canvas p-4 text-sm leading-6 text-secondary">
+                <p className="font-semibold text-foreground">Remote delivery only</p>
+                <p className="mt-2">
+                  Share finished audio and client footage via the footage link. There is no shoot location — all video
+                  services are remote edit, color grade, visualizer, and short-form clips.
+                </p>
+              </div>
             </div>
           )}
         </div>

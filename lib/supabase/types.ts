@@ -56,6 +56,7 @@ export type BookingRow = {
   reference_url: string | null;
   stems_url: string | null;
   mix_notes: string | null;
+  editing_notes?: string | null;
   client_email: string | null;
   payment_option: string | null;
   quoted_price_cents?: number | null;

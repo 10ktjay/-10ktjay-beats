@@ -339,16 +339,38 @@ function StudioDashboardSignedIn() {
                     </div>
                     <MixStatusBadge status={item.status} />
                   </div>
-                  {item.notes ? <p className="mt-3 text-sm leading-6 text-secondary">{item.notes}</p> : null}
+                  {item.notes ? (
+                    <p className="mt-3 text-sm leading-6 text-secondary">
+                      <span className="font-semibold text-foreground">Mixing notes: </span>
+                      {item.notes}
+                    </p>
+                  ) : null}
+                  {item.editingNotes ? (
+                    <p className="mt-2 text-sm leading-6 text-secondary">
+                      <span className="font-semibold text-foreground">Editing notes: </span>
+                      {item.editingNotes}
+                    </p>
+                  ) : null}
+                  {item.referenceUrl ? (
+                    <p className="mt-2 text-sm">
+                      <span className="font-semibold text-foreground">Reference: </span>
+                      <a
+                        href={item.referenceUrl}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="break-all font-semibold text-gold hover:underline"
+                      >
+                        {item.referenceUrl}
+                      </a>
+                    </p>
+                  ) : null}
                   <div className="mt-3 flex flex-wrap gap-3">
                     {item.masterHref ? (
                       <a href={item.masterHref} className={cx(primaryButton, "h-9 px-3")} download>
                         Download master
                       </a>
                     ) : (
-                      <button type="button" className={ghostButton}>
-                        View notes
-                      </button>
+                      <span className={cx(ghostButton, "pointer-events-none opacity-70")}>In queue</span>
                     )}
                   </div>
                 </li>

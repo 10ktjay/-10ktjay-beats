@@ -56,7 +56,7 @@ export function hasAnyAdminAccess(input: {
 
 export function canAccessAdminTab(
   input: { email?: string | null; permissions?: PermissionsMap | null },
-  tab: "users" | "uploads" | "qa" | "stories" | "live" | "submissions",
+  tab: "users" | "uploads" | "qa" | "stories" | "live" | "submissions" | "bookings",
 ) {
   if (isMasterOwner(input.email)) return true;
   switch (tab) {
@@ -64,6 +64,8 @@ export function canAccessAdminTab(
       return hasPermission(input, "manage_users") || hasPermission(input, "manage_memberships");
     case "uploads":
       return hasPermission(input, "manage_uploads");
+    case "bookings":
+      return hasPermission(input, "manage_uploads") || hasPermission(input, "manage_users");
     case "qa":
       return hasPermission(input, "manage_qa");
     case "stories":

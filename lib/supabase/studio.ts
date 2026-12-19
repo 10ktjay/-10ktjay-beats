@@ -99,7 +99,7 @@ export async function fetchBookings(client: SupabaseClient, userId: string): Pro
   const { data, error } = await client
     .from("bookings")
     .select(
-      "id,user_id,client_name,project_title,package_name,rush,status,created_at,reference_url,stems_url,mix_notes,client_email,payment_option",
+      "id,user_id,client_name,project_title,package_id,package_name,rush,status,created_at,reference_url,stems_url,mix_notes,editing_notes,client_email,payment_option,quoted_price_cents,due_today_cents",
     )
     .eq("user_id", userId)
     .order("created_at", { ascending: false });
@@ -202,7 +202,8 @@ export async function insertBooking(
     payment: "deposit" | "full";
     quotedPriceCents: number;
     dueTodayCents: number;
-    notes: string;
+    mixNotes?: string;
+    editingNotes?: string;
     stemLink: string;
     referenceUrl: string;
     attestation?: AttestationRecord;
@@ -222,7 +223,8 @@ export async function insertBooking(
       quoted_price_cents: input.quotedPriceCents,
       due_today_cents: input.dueTodayCents,
       status: "Awaiting Stems",
-      mix_notes: input.notes || null,
+      mix_notes: input.mixNotes || null,
+      editing_notes: input.editingNotes || null,
       stems_url: input.stemLink || null,
       reference_url: input.referenceUrl || null,
       attestation_hash: input.attestation?.attestation_hash ?? null,

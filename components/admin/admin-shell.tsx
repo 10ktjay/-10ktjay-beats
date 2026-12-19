@@ -8,10 +8,11 @@ import { SignInGate } from "@/components/sign-in-gate";
 import { UsersPanel } from "@/components/admin/users-panel";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
 import { BookPricesPanel } from "@/components/admin/book-prices-panel";
+import { BookingsPanel } from "@/components/admin/bookings-panel";
 import { SubmissionsDesk } from "@/components/admin/submissions-desk";
 import { cx } from "@/lib/format";
 
-type TabId = "users" | "uploads" | "submissions";
+type TabId = "users" | "uploads" | "bookings" | "submissions";
 
 export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
   const { user, loading } = useAuth();
@@ -28,6 +29,7 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
         [
           { id: "users" as const, label: "Users & Members" },
           { id: "uploads" as const, label: "Uploads" },
+          { id: "bookings" as const, label: "Bookings" },
           { id: "submissions" as const, label: "Submissions & Live Desk" },
         ] as const
       ).filter((item) => canAccessAdminTab(access, item.id)),
@@ -90,6 +92,7 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
                 <BookPricesPanel />
               </>
             ) : null}
+            {tab === "bookings" && canAccessAdminTab(access, "bookings") ? <BookingsPanel /> : null}
             {tab === "submissions" && canAccessAdminTab(access, "submissions") ? (
               <SubmissionsDesk embedded />
             ) : null}

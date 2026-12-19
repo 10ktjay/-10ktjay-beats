@@ -26,8 +26,10 @@ export async function POST(request: Request) {
   const date = text(form, "date");
   const rush = text(form, "rush") === "true";
   const referenceUrl = text(form, "referenceUrl");
-  const notes = text(form, "notes");
+  const mixNotes = text(form, "mixNotes") || text(form, "notes");
+  const editingNotes = text(form, "editingNotes");
   const stemLink = text(form, "stemLink");
+  const footageLink = text(form, "footageLink");
   const payment = text(form, "payment");
   const rightsCleared = text(form, "rightsCleared") === "true";
   const upload = form.get("stems");
@@ -44,7 +46,9 @@ export async function POST(request: Request) {
   if (!rightsCleared) {
     return error("Confirm you have cleared rights for the stems, track, and/or footage you are submitting.");
   }
-  if (referenceUrl && !isHttpUrl(referenceUrl)) return error("Reference links need to start with http:// or https://.");
+  if (referenceUrl && !isHttpUrl(referenceUrl)) {
+    return error("Reference song/video links need to start with http:// or https://.");
+  }
 
   const isMix = pack.category === "mix";
   if (isMix) {
@@ -54,11 +58,10 @@ export async function POST(request: Request) {
       return error("File is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.", 413);
     }
   } else {
-    const footage = stemLink || referenceUrl;
-    if (!footage) {
-      return error("Add a footage / reference link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
+    if (!footageLink) {
+      return error("Add a footage link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
     }
-    if (!isHttpUrl(footage)) return error("Footage links need to start with http:// or https://.");
+    if (!isHttpUrl(footageLink)) return error("Footage links need to start with http:// or https://.");
     if (file) return error("Video bookings are remote-only — send a footage link instead of uploading a shoot file.");
   }
 
@@ -81,8 +84,9 @@ export async function POST(request: Request) {
     r2Stubbed = uploaded.stubbed;
   }
 
-  const stemsStored = r2Url || (r2Key ? `r2://${r2Key}` : "") || stemLink;
-  const assetLabel = file?.name || stemLink || stemsStored || projectTitle;
+  const mediaLink = isMix ? stemLink : footageLink;
+  const stemsStored = r2Url || (r2Key ? `r2://${r2Key}` : "") || mediaLink;
+  const assetLabel = file?.name || mediaLink || stemsStored || projectTitle;
 
   let persisted = false;
   const supabase = await createClientOrNull();
@@ -113,7 +117,8 @@ export async function POST(request: Request) {
         payment: payment as "deposit" | "full",
         quotedPriceCents,
         dueTodayCents,
-        notes,
+        mixNotes: isMix ? mixNotes : "",
+        editingNotes: isMix ? "" : editingNotes || mixNotes,
         stemLink: stemsStored,
         referenceUrl,
         attestation,
@@ -154,12 +159,13 @@ export async function POST(request: Request) {
       `Due today cents: ${dueTodayCents}`,
       `Total: $${total.toFixed(2)}`,
       `Due today: $${dueToday.toFixed(2)}`,
-      `Reference / footage: ${referenceUrl || stemLink || "—"}`,
-      `Stems / media link: ${stemLink || "—"}`,
+      `Reference song/video: ${referenceUrl || "—"}`,
+      `Stems / footage link: ${mediaLink || "—"}`,
       `Upload: ${file?.name ?? "none"}`,
       `R2 key: ${r2Key || "—"}`,
       `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
-      `Notes: ${notes || "—"}`,
+      `Mixing notes: ${isMix ? mixNotes || "—" : "—"}`,
+      `Editing notes: ${isMix ? "—" : editingNotes || mixNotes || "—"}`,
       `Rights consent: ${rightsCleared ? "granted" : "missing"}`,
       `Attestation hash: ${attestation.attestation_hash}`,
       `Attested at: ${attestation.attested_at}`,
@@ -211,7 +217,7 @@ export async function POST(request: Request) {
     r2Key,
     attestationHash: attestation.attestation_hash,
     attestedAt: attestation.attested_at,
-    notesReceived: notes.length > 0,
+    notesReceived: mixNotes.length > 0 || editingNotes.length > 0,
     message: mailed
       ? `Booking received for ${projectTitle}. Confirmation emailed to ${email}; studio notice sent to ${inbox}. Due today: $${dueToday.toFixed(2)}.${r2Note}`
       : mailFailed

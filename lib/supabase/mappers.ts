@@ -86,6 +86,8 @@ export function mapBookingRow(row: BookingRow): MixBooking {
     payment,
     status: normalizeBookingStatus(row.status),
     notes: row.mix_notes ?? undefined,
+    editingNotes: row.editing_notes ?? undefined,
+    referenceUrl: row.reference_url ?? undefined,
     masterHref: undefined,
   };
 }

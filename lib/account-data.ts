@@ -47,6 +47,8 @@ export type MixBooking = {
   payment: "deposit" | "full";
   status: "Awaiting Stems" | "In Progress" | "Revision" | "Delivered";
   notes?: string;
+  editingNotes?: string;
+  referenceUrl?: string;
   masterHref?: string;
 };
 
