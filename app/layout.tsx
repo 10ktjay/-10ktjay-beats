@@ -8,7 +8,10 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StudioProvider } from "@/components/studio-provider";
 import { BRAND_NAME, STUDIO_EMAIL } from "@/lib/brand";
+import { getConfiguredSiteUrl } from "@/lib/site-url";
 import "./globals.css";
+
+const siteUrl = getConfiguredSiteUrl();
 
 const syne = Syne({
   subsets: ["latin"],
@@ -33,12 +36,28 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
+  metadataBase: new URL(siteUrl),
   title: {
     default: BRAND_NAME,
     template: `%s · ${BRAND_NAME}`,
   },
   description: `Type beats, mixing and mastering, and listen-and-react sessions from ${BRAND_NAME}. Bookings: ${STUDIO_EMAIL}.`,
   applicationName: BRAND_NAME,
+  alternates: {
+    canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    url: siteUrl,
+    siteName: BRAND_NAME,
+    title: BRAND_NAME,
+    description: `Type beats, mixing and mastering, and listen-and-react sessions from ${BRAND_NAME}.`,
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: BRAND_NAME,
+    description: `Type beats, mixing and mastering, and listen-and-react sessions from ${BRAND_NAME}.`,
+  },
   appleWebApp: {
     capable: true,
     title: BRAND_NAME,
