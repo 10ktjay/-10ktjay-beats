@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { SOCIALS, STUDIO_EMAIL } from "@/lib/catalog";
 import { isEmail } from "@/lib/format";
@@ -88,6 +89,26 @@ export function ContactSection() {
               </li>
             ))}
           </ul>
+
+          <figure className="mt-6 max-w-sm">
+            <div className="relative aspect-[4/5] max-h-72 w-full overflow-hidden rounded-2xl border border-white/15 bg-[#0f0f13]/88 shadow-[0_0_28px_rgba(158,16,50,0.22)] backdrop-blur-xl">
+              <Image
+                src="/images/owner-portrait.jpg"
+                alt="10KTJay — Owner & Engineer"
+                fill
+                sizes="(max-width: 1024px) 100vw, 24rem"
+                className="object-cover object-top"
+                priority={false}
+              />
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#09090d]/85 via-transparent to-transparent"
+                aria-hidden="true"
+              />
+            </div>
+            <figcaption className="mt-2.5 text-sm text-[#E5E7EB]">
+              10KTJay · Mixing, Mastering &amp; Remote Edits
+            </figcaption>
+          </figure>
         </div>
 
         <form onSubmit={onSubmit} className="space-y-3">
