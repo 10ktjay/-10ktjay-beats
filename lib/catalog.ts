@@ -2,14 +2,15 @@ import type {
   Beat,
   BeatSection,
   LicenseId,
+  LicenseTerms,
   MapArtist,
   MemberTier,
   MixPackage,
   SocialPlatform,
   VaultFile,
 } from "@/lib/types";
-
-export { STUDIO_EMAIL, BRAND_NAME, BRAND_SHORT } from "@/lib/brand";
+export { STUDIO_EMAIL, BRAND_NAME, BRAND_SHORT, PRODUCER_CREDIT, PRODUCER_NAME } from "@/lib/brand";
+import { PRODUCER_CREDIT } from "@/lib/brand";
 
 export const SOCIALS = [
   { label: "Discord", href: "https://discord.gg/cZxTJV4Vf" },
@@ -52,6 +53,7 @@ export const BEATS: Beat[] = [
     tags: ["808", "piano", "night"],
     audio: "/audio/night-shift.wav",
     gradient: "linear-gradient(145deg, #1a1208 0%, #7c4a12 55%, #f59e0b 140%)",
+    publishedAt: "2026-01-12",
   },
   {
     id: "gold-hour",
@@ -64,6 +66,7 @@ export const BEATS: Beat[] = [
     tags: ["chords", "smooth", "keys"],
     audio: "/audio/gold-hour.wav",
     gradient: "linear-gradient(160deg, #2a1218 0%, #9a4d3a 50%, #f59e0b 130%)",
+    publishedAt: "2026-02-03",
   },
   {
     id: "cold-block",
@@ -76,6 +79,7 @@ export const BEATS: Beat[] = [
     tags: ["slide", "drill", "dark"],
     audio: "/audio/cold-block.wav",
     gradient: "linear-gradient(150deg, #0e141c 0%, #243044 60%, #8ea2b8 140%)",
+    publishedAt: "2026-02-28",
   },
   {
     id: "velvet-room",
@@ -88,6 +92,7 @@ export const BEATS: Beat[] = [
     tags: ["sample", "dust", "soul"],
     audio: "/audio/velvet-room.wav",
     gradient: "linear-gradient(155deg, #1c1014 0%, #6b2d3c 55%, #e8b4a2 140%)",
+    publishedAt: "2026-03-18",
   },
   {
     id: "red-alert",
@@ -100,6 +105,7 @@ export const BEATS: Beat[] = [
     tags: ["rage", "synth", "energy"],
     audio: "/audio/red-alert.wav",
     gradient: "linear-gradient(145deg, #1a0a0c 0%, #8f1d2c 50%, #f59e0b 130%)",
+    publishedAt: "2026-04-09",
   },
   {
     id: "sun-circuit",
@@ -112,6 +118,7 @@ export const BEATS: Beat[] = [
     tags: ["percussion", "sun", "groove"],
     audio: "/audio/sun-circuit.wav",
     gradient: "linear-gradient(150deg, #102018 0%, #1f7a4d 48%, #f59e0b 125%)",
+    publishedAt: "2026-05-22",
   },
   {
     id: "quiet-money",
@@ -124,6 +131,7 @@ export const BEATS: Beat[] = [
     tags: ["dust", "tape", "calm"],
     audio: "/audio/quiet-money.wav",
     gradient: "linear-gradient(160deg, #14160f 0%, #3d4a32 55%, #c2b48a 140%)",
+    publishedAt: "2026-06-14",
   },
   {
     id: "boardwalk",
@@ -136,6 +144,7 @@ export const BEATS: Beat[] = [
     tags: ["club", "bounce", "drums"],
     audio: "/audio/boardwalk.wav",
     gradient: "linear-gradient(145deg, #160818 0%, #7a2e78 50%, #f59e0b 130%)",
+    publishedAt: "2026-07-08",
   },
   {
     id: "glass-heart",
@@ -148,6 +157,7 @@ export const BEATS: Beat[] = [
     tags: ["topline", "bright", "pop"],
     audio: "/audio/glass-heart.wav",
     gradient: "linear-gradient(155deg, #101820 0%, #3d6d86 52%, #f2d2b3 135%)",
+    publishedAt: "2026-08-19",
   },
   {
     id: "after-hours",
@@ -160,6 +170,7 @@ export const BEATS: Beat[] = [
     tags: ["bells", "space", "plugg"],
     audio: "/audio/after-hours.wav",
     gradient: "linear-gradient(150deg, #120818 0%, #4c2d73 55%, #f59e0b 135%)",
+    publishedAt: "2026-09-30",
   },
 ];
 
@@ -181,6 +192,7 @@ export const LICENSES: Array<{
   price: number;
   blurb: string;
   specs: Array<{ label: string; value: string }>;
+  terms: LicenseTerms;
 }> = [
   {
     id: "basic",
@@ -190,11 +202,17 @@ export const LICENSES: Array<{
     blurb: "Untagged MP3 for one song, with a smaller release cap.",
     specs: [
       { label: "Streams", value: "50,000" },
-      { label: "Sales", value: "2,000" },
+      { label: "Downloads / sales", value: "2,000" },
       { label: "Videos", value: "1" },
-      { label: "Radio", value: "None" },
+      { label: "Commercial / sync", value: "Not included" },
       { label: "Files", value: "MP3" },
     ],
+    terms: {
+      advance: "$29.99 lease fee (non-exclusive)",
+      masterRoyalty: "0% of master points on non-exclusive leases (producer retains the instrumental master)",
+      publishingSplit: "50% writer’s share to 10KTJay / 50% to artist (adjustable for co-producers)",
+      credit: PRODUCER_CREDIT,
+    },
   },
   {
     id: "premium",
@@ -204,25 +222,38 @@ export const LICENSES: Array<{
     blurb: "24-bit WAV, tracked stems for Pro Tools and other DAWs, and room for a wider release.",
     specs: [
       { label: "Streams", value: "500,000" },
-      { label: "Sales", value: "10,000" },
+      { label: "Downloads / sales", value: "10,000" },
       { label: "Videos", value: "2" },
-      { label: "Radio", value: "Yes" },
+      { label: "Commercial / sync", value: "One commercial release of that song; sync by request" },
       { label: "Files", value: "24-bit WAV + Stems" },
     ],
+    terms: {
+      advance: "$99.99 lease fee (non-exclusive)",
+      masterRoyalty: "0% of master points on non-exclusive leases (producer retains the instrumental master)",
+      publishingSplit: "50% writer’s share to 10KTJay / 50% to artist (adjustable for co-producers)",
+      credit: PRODUCER_CREDIT,
+    },
   },
   {
     id: "exclusive",
     name: "Exclusive Rights",
-    detail: "Full buyout",
+    detail: "Exclusive license",
     price: 499,
-    blurb: "The beat leaves the store. You get the exclusive 24-bit WAV + stems instrumental license.",
+    blurb:
+      "The beat leaves the store under an exclusive instrumental license. Outright copyright buyouts are not the default — request custom paper when a label needs it.",
     specs: [
       { label: "Streams", value: "Unlimited" },
-      { label: "Sales", value: "Unlimited" },
+      { label: "Downloads / sales", value: "Unlimited" },
       { label: "Videos", value: "Unlimited" },
-      { label: "Radio", value: "Unlimited" },
+      { label: "Commercial / sync", value: "Unlimited for the licensed song; sync/LOD by request" },
       { label: "Files", value: "24-bit WAV + Stems + Exclusive" },
     ],
+    terms: {
+      advance: "$499 exclusive license fee (buyout not default)",
+      masterRoyalty: "Custom negotiated points or share of net receipts — not an automatic buyout",
+      publishingSplit: "50% writer’s share to 10KTJay / 50% to artist unless a signed agreement says otherwise",
+      credit: PRODUCER_CREDIT,
+    },
   },
 ];
 

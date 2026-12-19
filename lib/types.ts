@@ -18,6 +18,15 @@ export type Beat = {
   tags: string[];
   audio: string;
   gradient: string;
+  /** ISO date (YYYY-MM-DD) when the beat was first published to the store. */
+  publishedAt: string;
+};
+
+export type LicenseTerms = {
+  advance: string;
+  masterRoyalty: string;
+  publishingSplit: string;
+  credit: string;
 };
 
 export type CartItem = {

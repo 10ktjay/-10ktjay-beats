@@ -1,4 +1,5 @@
 import { BEATS, LICENSES, MEMBER_TIERS } from "@/lib/catalog";
+import type { LicenseId } from "@/lib/types";
 
 export type AccountTierId = "free" | "insider" | "vip";
 
@@ -13,12 +14,20 @@ export type LibraryItem = {
   gradient: string;
 };
 
+export type OrderLine = {
+  beatId?: string;
+  title: string;
+  licenseId: LicenseId;
+  publishedAt?: string;
+};
+
 export type OrderRecord = {
   id: string;
   date: string;
   itemCount: number;
   total: number;
   items: string[];
+  lines?: OrderLine[];
 };
 
 export type ReactSubmission = {
@@ -97,6 +106,14 @@ export const MOCK_ORDERS: OrderRecord[] = [
     itemCount: 1,
     total: premium.price,
     items: [`${night.title} · ${premium.name}`],
+    lines: [
+      {
+        beatId: night.id,
+        title: night.title,
+        licenseId: "premium",
+        publishedAt: night.publishedAt,
+      },
+    ],
   },
   {
     id: "#10K-77104",
@@ -104,6 +121,14 @@ export const MOCK_ORDERS: OrderRecord[] = [
     itemCount: 1,
     total: basic.price,
     items: [`${gold.title} · ${basic.name}`],
+    lines: [
+      {
+        beatId: gold.id,
+        title: gold.title,
+        licenseId: "basic",
+        publishedAt: gold.publishedAt,
+      },
+    ],
   },
   {
     id: "#10K-65092",
@@ -111,6 +136,14 @@ export const MOCK_ORDERS: OrderRecord[] = [
     itemCount: 1,
     total: premium.price,
     items: [`${cold.title} · ${premium.name}`],
+    lines: [
+      {
+        beatId: cold.id,
+        title: cold.title,
+        licenseId: "premium",
+        publishedAt: cold.publishedAt,
+      },
+    ],
   },
 ];
 

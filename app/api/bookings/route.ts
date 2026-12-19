@@ -19,6 +19,7 @@ export async function POST(request: Request) {
   const notes = text(form, "notes");
   const stemLink = text(form, "stemLink");
   const payment = text(form, "payment");
+  const rightsCleared = text(form, "rightsCleared") === "true";
   const upload = form.get("stems");
   const file = upload instanceof File && upload.size > 0 ? upload : null;
   const pack = packageById(packageId);
@@ -30,6 +31,9 @@ export async function POST(request: Request) {
   if (!pack) return error("Pick a package.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return error("Pick a valid date.");
   if (payment !== "deposit" && payment !== "full") return error("Choose a deposit or pay-in-full.");
+  if (!rightsCleared) {
+    return error("Confirm you have cleared rights/agreements for the stems you are uploading.");
+  }
   if (referenceUrl && !isHttpUrl(referenceUrl)) return error("Reference links need to start with http:// or https://.");
   if (!file && !stemLink) return error("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
   if (stemLink && !isHttpUrl(stemLink)) return error("The stem link needs to start with http:// or https://.");

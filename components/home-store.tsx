@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BEATS, GENRES, LICENSES } from "@/lib/catalog";
 import { BRAND_NAME, licenseById } from "@/lib/catalog";
+import { PRODUCER_CREDIT } from "@/lib/brand";
+import { formatPublishDate } from "@/lib/rights";
 import { cx, money } from "@/lib/format";
 import type { Beat } from "@/lib/types";
 import { CoverArt } from "@/components/cover-art";
@@ -15,7 +17,7 @@ import { createClientOrNull } from "@/utils/supabase/client";
 const FAQS = [
   {
     q: "What license do I need?",
-    a: "Basic Lease (MP3, $29.99) for smaller releases; Premium Lease (WAV + Stems, $99.99) when you need untagged WAV and tracked-out stems; Exclusive Rights ($499.00) pulls the beat from the store and gives you the exclusive instrumental license.",
+    a: `Basic Lease (MP3, $29.99) for smaller releases; Premium Lease (WAV + Stems, $99.99) when you need untagged WAV and stems; Exclusive Rights ($499.00) is an exclusive instrumental license (buyouts are not default). All tiers show advance, master points, publishing split, and required credit “${PRODUCER_CREDIT}”.`,
   },
   {
     q: "How do I receive my files?",
@@ -171,6 +173,7 @@ export function HomeStore() {
                   <tr>
                     <th className="px-3 py-2 font-semibold">Play</th>
                     <th className="px-3 py-2 font-semibold">Title</th>
+                    <th className="hidden px-3 py-2 font-semibold lg:table-cell">Published</th>
                     <th className="hidden px-3 py-2 font-semibold md:table-cell">BPM</th>
                     <th className="hidden px-3 py-2 font-semibold md:table-cell">Key</th>
                     <th className="px-3 py-2 font-semibold text-right">Buy</th>
@@ -199,6 +202,12 @@ export function HomeStore() {
                           <p className="text-xs text-muted">
                             {beat.genre} · {beat.tags.slice(0, 2).join(" · ")}
                           </p>
+                          <p className="mt-1 text-[11px] text-muted lg:hidden">
+                            First published {formatPublishDate(beat.publishedAt)}
+                          </p>
+                        </td>
+                        <td className="hidden px-3 py-2 text-xs text-secondary lg:table-cell">
+                          {formatPublishDate(beat.publishedAt)}
                         </td>
                         <td className="hidden px-3 py-2 text-secondary md:table-cell">{beat.bpm}</td>
                         <td className="hidden px-3 py-2 text-secondary md:table-cell">{beat.key}</td>

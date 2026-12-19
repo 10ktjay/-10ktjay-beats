@@ -21,6 +21,7 @@ export function ServicesStudio() {
   const [stemLink, setStemLink] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [payment, setPayment] = useState<Payment>("deposit");
+  const [rightsCleared, setRightsCleared] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [pending, setPending] = useState(false);
@@ -46,6 +47,9 @@ export function ServicesStudio() {
     if (file && file.size > 30 * 1024 * 1024) {
       return setError("That file is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.");
     }
+    if (!rightsCleared) {
+      return setError("Confirm you have cleared rights/agreements for the stems you are uploading.");
+    }
 
     const body = new FormData();
     body.set("name", name.trim());
@@ -58,6 +62,7 @@ export function ServicesStudio() {
     body.set("notes", notes.trim());
     body.set("stemLink", link);
     body.set("payment", payment);
+    body.set("rightsCleared", "true");
     if (file) body.set("stems", file);
 
     setPending(true);
@@ -241,6 +246,20 @@ export function ServicesStudio() {
           </div>
         </fieldset>
 
+        <label className="mt-5 flex items-start gap-3 border border-line bg-canvas p-3 text-sm leading-6 text-secondary">
+          <input
+            type="checkbox"
+            checked={rightsCleared}
+            onChange={(event) => setRightsCleared(event.target.checked)}
+            className="mt-1 h-4 w-4 accent-gold"
+            required
+          />
+          <span>
+            I confirm I have cleared rights/agreements for the stems I&apos;m uploading and understand mixing/mastering
+            does not include copyright or sample clearance.
+          </span>
+        </label>
+
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
           <div className="text-sm text-secondary">
             <div className="flex justify-between gap-6">
@@ -252,7 +271,7 @@ export function ServicesStudio() {
               <span>{money(due)}</span>
             </div>
           </div>
-          <button type="submit" className={primaryButton} disabled={pending || Boolean(success)}>
+          <button type="submit" className={primaryButton} disabled={pending || Boolean(success) || !rightsCleared}>
             {pending ? "Sending request…" : `Book Now · ${money(due)} due`}
           </button>
         </div>

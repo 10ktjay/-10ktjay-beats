@@ -1,11 +1,20 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LICENSES } from "@/lib/catalog";
+import { LICENSES, STUDIO_EMAIL } from "@/lib/catalog";
+import { PRODUCER_CREDIT } from "@/lib/brand";
+import { formatPublishDate } from "@/lib/rights";
 import { cx, money } from "@/lib/format";
 import type { Beat, LicenseId } from "@/lib/types";
 import { useStudio } from "@/components/studio-provider";
 import { primaryButton } from "@/components/ui";
+
+const TERM_LABELS = [
+  { key: "advance", label: "Advance / Lease Fee" },
+  { key: "masterRoyalty", label: "Master Royalty / Points" },
+  { key: "publishingSplit", label: "Publishing Split" },
+  { key: "credit", label: "Required Credit" },
+] as const;
 
 export function LicenseModal() {
   const { licenseBeat, closeLicense, addToCart } = useStudio();
@@ -48,6 +57,11 @@ function LicenseDialog({
   const [tier, setTier] = useState<LicenseId>("premium");
   const [agreed, setAgreed] = useState(false);
   const selected = LICENSES.find((item) => item.id === tier) ?? LICENSES[1];
+  const exclusiveMailto = `mailto:${STUDIO_EMAIL}?subject=${encodeURIComponent(
+    `Exclusive paper · ${beat.title}`,
+  )}&body=${encodeURIComponent(
+    `I'd like to request custom producer agreement / SoundExchange LOD / prior-lease clearance for "${beat.title}".`,
+  )}`;
 
   return (
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-3 sm:items-center" role="presentation">
@@ -56,7 +70,7 @@ function LicenseDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="license-title"
-        className="relative z-10 max-h-[90vh] w-full max-w-4xl overflow-y-auto rounded-lg border border-line bg-panel p-5 sm:p-6"
+        className="relative z-10 max-h-[90vh] w-full max-w-5xl overflow-y-auto rounded-lg border border-line bg-panel p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
           <div>
@@ -67,13 +81,17 @@ function LicenseDialog({
             <p className="mt-1 text-sm text-secondary">
               {beat.bpm} BPM · {beat.key} · {beat.style}
             </p>
+            <p className="mt-2 text-xs text-muted">
+              First published {formatPublishDate(beat.publishedAt)}
+              <span className="text-secondary"> · store timestamp only — not Copyright Office registration</span>
+            </p>
           </div>
           <button type="button" onClick={onClose} className="text-sm text-secondary transition hover:text-foreground">
             Close
           </button>
         </div>
 
-        <div className="mt-5 grid gap-3 md:grid-cols-3">
+        <div className="mt-5 grid gap-3 lg:grid-cols-3">
           {LICENSES.map((license) => {
             const active = license.id === tier;
             const exclusive = license.id === "exclusive";
@@ -88,12 +106,23 @@ function LicenseDialog({
                 aria-pressed={active}
                 className={cx(
                   "rounded-lg border bg-background p-4 text-left transition",
-                  exclusive ? "border-gold" : active ? "border-gold" : "border-line hover:border-secondary",
+                  exclusive || active ? "border-gold" : "border-line hover:border-secondary",
                 )}
               >
                 <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{license.detail}</span>
                 <span className="mt-1 block text-sm font-semibold text-foreground">{license.name}</span>
                 <span className="mt-3 block font-display text-3xl text-gold">{money(license.price)}</span>
+                <p className="mt-2 text-xs leading-5 text-secondary">{license.blurb}</p>
+
+                <ul className="mt-4 space-y-2.5 border-t border-line pt-3 text-xs leading-5">
+                  {TERM_LABELS.map((term) => (
+                    <li key={term.key}>
+                      <span className="block font-semibold tracking-wide text-gold uppercase">{term.label}</span>
+                      <span className="mt-0.5 block text-secondary">{license.terms[term.key]}</span>
+                    </li>
+                  ))}
+                </ul>
+
                 <ul className="mt-4 space-y-2 border-t border-line pt-3 text-sm text-secondary">
                   {license.specs.map((spec) => (
                     <li key={spec.label} className="flex justify-between gap-3">
@@ -106,6 +135,19 @@ function LicenseDialog({
             );
           })}
         </div>
+
+        {tier === "exclusive" ? (
+          <div className="mt-4 border border-gold/50 bg-canvas px-4 py-3">
+            <p className="text-sm font-semibold text-foreground">Label-ready?</p>
+            <p className="mt-1 text-sm leading-6 text-secondary">
+              Request a custom producer agreement, SoundExchange LOD, or prior-lease clearance. Exclusive licenses are not
+              automatic copyright buyouts.
+            </p>
+            <a href={exclusiveMailto} className="mt-3 inline-flex text-sm font-semibold text-gold hover:underline">
+              Email {STUDIO_EMAIL}
+            </a>
+          </div>
+        ) : null}
 
         <label className="mt-5 flex items-start gap-3 border border-line bg-background p-3 text-sm leading-6 text-secondary">
           <input
@@ -124,8 +166,8 @@ function LicenseDialog({
             >
               {selected.name} terms
             </a>
-            . Non-exclusive leases require a Prod. 10K Undergroundmix credit. Exclusive Rights pull this beat from the store
-            after the order is confirmed.
+            . Non-exclusive leases require “{PRODUCER_CREDIT}”. Exclusive Rights pull this beat from the store after the
+            order is confirmed.
           </span>
         </label>
 

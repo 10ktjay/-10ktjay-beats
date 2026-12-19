@@ -37,6 +37,7 @@ export function mapBeatRow(row: BeatRow): Beat {
     gradient: row.cover_url?.startsWith("linear-gradient")
       ? row.cover_url
       : DEFAULT_GRADIENT,
+    publishedAt: (row.created_at ?? "2026-01-01").slice(0, 10),
   };
 }
 

@@ -19,6 +19,7 @@ import { cx, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { CoverArt } from "@/components/cover-art";
 import { Banner, ghostButton, primaryButton } from "@/components/ui";
+import { SplitSheetCard } from "@/components/split-sheet-card";
 import { fetchBookings, fetchOrders, fetchReactions } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/client";
 
@@ -52,6 +53,7 @@ export function StudioDashboard() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const tab = parseTab(searchParams.get("tab"));
+  const checkoutSuccess = searchParams.get("checkout") === "success";
   const [libraryQuery, setLibraryQuery] = useState("");
   const [librarySort, setLibrarySort] = useState<"newest" | "az">("newest");
   const [historyQuery, setHistoryQuery] = useState("");
@@ -254,25 +256,34 @@ export function StudioDashboard() {
       {tab === "orders" ? (
         <div className="mt-6 space-y-4">
           <p className="text-sm text-secondary">
-            Receipts for every checkout. Licensed files also appear under Library for re-download (stubbed locally until
-            Stripe/R2; live orders include email delivery).
+            Receipts for every checkout, plus a copyable Split Sheet & License Summary. Licensed files also appear under
+            Library for re-download.
           </p>
-          <ul className="space-y-3">
-            {orders.map((order) => (
-              <li
-                key={order.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line bg-panel px-4 py-4"
-              >
+          {checkoutSuccess ? (
+            <Banner tone="ok">
+              Checkout complete. Review your Split Sheet below before you upload to a distributor — lock credits and
+              PRO/MLC/SoundExchange registrations first.
+            </Banner>
+          ) : null}
+          <ul className="space-y-4">
+            {orders.map((order, index) => (
+              <li key={order.id} className="space-y-3 rounded-2xl border border-line bg-panel p-4">
                 <div>
                   <p className="font-semibold text-foreground">{order.id}</p>
-                  <p className="text-sm text-muted">
-                    {order.date} · {order.itemCount} item{order.itemCount === 1 ? "" : "s"} · {money(order.total)}
+                  <p className="mt-1 text-sm text-muted">
+                    Ordered / uploaded {order.date} · {order.itemCount} item
+                    {order.itemCount === 1 ? "" : "s"} · {money(order.total)}
                   </p>
                   <p className="mt-1 text-xs text-secondary">{order.items.join(" · ")}</p>
+                  <p className="mt-2 text-[11px] leading-5 text-muted">
+                    Upload timestamp is a publication trail only — not a substitute for Copyright Office registration.
+                  </p>
                 </div>
-                <button type="button" className={ghostButton}>
-                  Receipt
-                </button>
+                <SplitSheetCard
+                  order={order}
+                  artistName={user?.artistName ?? user?.displayName}
+                  defaultOpen={checkoutSuccess && index === 0}
+                />
               </li>
             ))}
           </ul>

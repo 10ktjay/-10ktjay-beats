@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import { VAULT_FILES } from "@/lib/catalog";
+import { ROYALTIES_GUIDE } from "@/lib/rights";
 import { cx } from "@/lib/format";
 
 export function VaultView() {
   const [unlocked, setUnlocked] = useState(false);
+  const [openGuide, setOpenGuide] = useState<string | null>(ROYALTIES_GUIDE[0]?.id ?? null);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -71,6 +73,36 @@ export function VaultView() {
           </div>
         )}
       </div>
+
+      <section className="mt-8 border border-line bg-panel">
+        <div className="border-b border-line px-4 py-4">
+          <p className="text-xs font-semibold tracking-wide text-gold uppercase">Royalties & Paperwork</p>
+          <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Know the money lanes</h2>
+          <p className="mt-2 text-sm leading-6 text-secondary">
+            A plain-English map of master vs. composition royalties, writer vs. publisher shares, and why split sheets
+            should be locked before release.
+          </p>
+        </div>
+        <div className="divide-y divide-line">
+          {ROYALTIES_GUIDE.map((item) => {
+            const open = openGuide === item.id;
+            return (
+              <div key={item.id}>
+                <button
+                  type="button"
+                  className="flex w-full items-center justify-between gap-4 px-4 py-4 text-left"
+                  aria-expanded={open}
+                  onClick={() => setOpenGuide(open ? null : item.id)}
+                >
+                  <span className="text-sm font-semibold text-foreground">{item.title}</span>
+                  <span className="text-gold">{open ? "−" : "+"}</span>
+                </button>
+                {open ? <p className="px-4 pb-4 text-sm leading-6 text-secondary">{item.body}</p> : null}
+              </div>
+            );
+          })}
+        </div>
+      </section>
 
       <Link href="/members" className="mt-6 inline-flex text-sm text-gold hover:underline">
         Back to memberships

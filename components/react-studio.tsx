@@ -237,6 +237,10 @@ export function ReactStudio() {
             title="I Do Not Consent — Private Email Feedback Only"
             detail="No map pin. Feedback stays in a private email."
           />
+          <p className="pt-1 text-xs leading-5 text-muted">
+            Submitting a track for reaction does not transfer any rights. Any collaboration that comes from a stream
+            still needs a signed split sheet before release.
+          </p>
         </fieldset>
 
         {consent === "private" ? (
