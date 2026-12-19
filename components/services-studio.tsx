@@ -272,11 +272,12 @@ export function ServicesStudio() {
             </div>
           </div>
           <button type="submit" className={primaryButton} disabled={pending || Boolean(success) || !rightsCleared}>
-            {pending ? "Sending request…" : `Book Now · ${money(due)} due`}
+            {pending ? "Sending request…" : `Checkout booking · ${money(due)} due`}
           </button>
         </div>
         <p className="mt-3 text-xs text-muted">
-          No card is charged in this local build. Stripe keys in .env.example turn the deposit into a real checkout.
+          Mixing packages check out through this booking form (deposit or pay in full) — they are not added to the beat
+          lease cart. Stripe keys in .env turn the deposit into a real payment link when wired.
         </p>
         {error ? <div className="mt-3"><Banner tone="error">{error}</Banner></div> : null}
         {success ? <div className="mt-3"><Banner tone="ok">{success}</Banner></div> : null}

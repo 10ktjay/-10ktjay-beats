@@ -14,6 +14,7 @@ import {
 import { usePathname } from "next/navigation";
 import { AUDIO_EVENT, claimAudio, type AudioSource } from "@/lib/audio-bus";
 import { licenseById } from "@/lib/catalog";
+import type { AppliedPromo } from "@/lib/promo";
 import type { Beat, BeatSection, CartItem, LicenseId } from "@/lib/types";
 import { AudioDock } from "@/components/audio-dock";
 import { CartDrawer } from "@/components/cart-drawer";
@@ -38,8 +39,12 @@ type StudioContextValue = {
   setCartOpen: (open: boolean) => void;
   mastering: boolean;
   setMastering: (on: boolean) => void;
-  addToCart: (beat: Beat, license: LicenseId) => void;
+  addToCart: (beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => void;
   removeFromCart: (beatId: string) => void;
+  lastAddedId: string | null;
+  promo: AppliedPromo | null;
+  setPromo: (promo: AppliedPromo | null) => void;
+  clearPromo: () => void;
   licenseBeat: Beat | null;
   openLicense: (beat: Beat) => void;
   closeLicense: () => void;
@@ -68,6 +73,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [mastering, setMastering] = useState(false);
   const [licenseBeat, setLicenseBeat] = useState<Beat | null>(null);
   const [catalogQuery, setCatalogQuery] = useState("");
+  const [promo, setPromo] = useState<AppliedPromo | null>(null);
+  const [lastAddedId, setLastAddedId] = useState<string | null>(null);
 
   if (route !== pathname) {
     setRoute(pathname);
@@ -198,7 +205,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
 
   const clearLoop = useCallback(() => setLoop(null), []);
 
-  const addToCart = useCallback((beat: Beat, license: LicenseId) => {
+  const addToCart = useCallback((beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => {
     const tier = licenseById(license);
     setItems((prev) => [
       ...prev.filter((item) => item.beatId !== beat.id),
@@ -210,13 +217,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         price: tier.price,
       },
     ]);
+    setLastAddedId(beat.id);
+    window.setTimeout(() => setLastAddedId((current) => (current === beat.id ? null : current)), 2200);
     setLicenseBeat(null);
-    setCartOpen(true);
+    if (options?.openCart !== false) setCartOpen(true);
   }, []);
 
   const removeFromCart = useCallback((beatId: string) => {
     setItems((prev) => prev.filter((item) => item.beatId !== beatId));
   }, []);
+
+  const clearPromo = useCallback(() => setPromo(null), []);
 
   const openLicense = useCallback((beat: Beat) => setLicenseBeat(beat), []);
   const closeLicense = useCallback(() => setLicenseBeat(null), []);
@@ -242,6 +253,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setMastering,
       addToCart,
       removeFromCart,
+      lastAddedId,
+      promo,
+      setPromo,
+      clearPromo,
       licenseBeat,
       openLicense,
       closeLicense,
@@ -265,6 +280,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       mastering,
       addToCart,
       removeFromCart,
+      lastAddedId,
+      promo,
+      clearPromo,
       licenseBeat,
       openLicense,
       closeLicense,

@@ -6,11 +6,13 @@ import { BEATS, GENRES, LICENSES } from "@/lib/catalog";
 import { BRAND_NAME, licenseById } from "@/lib/catalog";
 import { PRODUCER_CREDIT } from "@/lib/brand";
 import { formatPublishDate } from "@/lib/rights";
+import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import type { Beat } from "@/lib/types";
 import { CoverArt } from "@/components/cover-art";
+import { PromoCodeField } from "@/components/promo-code-field";
 import { useStudio } from "@/components/studio-provider";
-import { playButton, primaryButton } from "@/components/ui";
+import { ghostButton, playButton, primaryButton } from "@/components/ui";
 import { fetchBeats } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/client";
 
@@ -38,8 +40,19 @@ const FAQS = [
 ];
 
 export function HomeStore() {
-  const { track, playing, playTrack, openLicense, items, removeFromCart, catalogQuery, setCatalogQuery, setCartOpen } =
-    useStudio();
+  const {
+    track,
+    playing,
+    playTrack,
+    openLicense,
+    items,
+    removeFromCart,
+    catalogQuery,
+    setCatalogQuery,
+    setCartOpen,
+    lastAddedId,
+    promo,
+  } = useStudio();
   const [genre, setGenre] = useState("All");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [catalog, setCatalog] = useState<Beat[]>(BEATS);
@@ -176,12 +189,14 @@ export function HomeStore() {
                     <th className="hidden px-3 py-2 font-semibold lg:table-cell">Published</th>
                     <th className="hidden px-3 py-2 font-semibold md:table-cell">BPM</th>
                     <th className="hidden px-3 py-2 font-semibold md:table-cell">Key</th>
-                    <th className="px-3 py-2 font-semibold text-right">Buy</th>
+                    <th className="px-3 py-2 font-semibold text-right">Cart</th>
                   </tr>
                 </thead>
                 <tbody>
                   {results.map((beat) => {
                     const active = track?.id === beat.id;
+                    const inCart = items.some((item) => item.beatId === beat.id);
+                    const justAdded = lastAddedId === beat.id;
                     return (
                       <tr key={beat.id} className={cx("border-b border-line-soft last:border-b-0 hover:bg-row-hover", active && "bg-row-hover")}>
                         <td className="px-3 py-2">
@@ -205,6 +220,11 @@ export function HomeStore() {
                           <p className="mt-1 text-[11px] text-muted lg:hidden">
                             First published {formatPublishDate(beat.publishedAt)}
                           </p>
+                          {justAdded ? (
+                            <p className="mt-1 text-[11px] font-semibold text-gold">Added to cart ✓</p>
+                          ) : inCart ? (
+                            <p className="mt-1 text-[11px] font-semibold text-gold">In cart</p>
+                          ) : null}
                         </td>
                         <td className="hidden px-3 py-2 text-xs text-secondary lg:table-cell">
                           {formatPublishDate(beat.publishedAt)}
@@ -212,10 +232,14 @@ export function HomeStore() {
                         <td className="hidden px-3 py-2 text-secondary md:table-cell">{beat.bpm}</td>
                         <td className="hidden px-3 py-2 text-secondary md:table-cell">{beat.key}</td>
                         <td className="px-3 py-2">
-                          <div className="flex items-center justify-end gap-2">
+                          <div className="flex flex-wrap items-center justify-end gap-2">
                             <span className="text-sm font-semibold text-gold">{money(basic.price)}</span>
-                            <button type="button" className={cx(primaryButton, "h-8 px-3")} onClick={() => openLicense(beat)}>
-                              Buy
+                            <button
+                              type="button"
+                              className={cx(primaryButton, "h-8 px-3")}
+                              onClick={() => openLicense(beat)}
+                            >
+                              {inCart ? "Update cart" : "Add to cart"}
                             </button>
                           </div>
                         </td>
@@ -241,7 +265,7 @@ export function HomeStore() {
                     <CoverArt key={beat.id} title={beat.title} gradient={beat.gradient} className="h-12 w-12 rounded-xl border border-line" />
                   ))}
                 </div>
-                <p className="text-sm text-muted">Your cart is empty. Add a lease from the catalog.</p>
+                <p className="text-sm text-muted">Your cart is empty. Use Add to cart on a beat row.</p>
               </div>
             ) : (
               <ul className="mt-4 space-y-3">
@@ -263,8 +287,39 @@ export function HomeStore() {
                 })}
               </ul>
             )}
-            <Link href="/services" className="mt-4 inline-flex text-sm text-gold hover:underline">
-              Need a mix? Book Mixing & Mastering
+            {(() => {
+              const sideSubtotal = items.reduce((sum, item) => sum + item.price, 0);
+              const sideDiscount = discountFromPromo(sideSubtotal, promo);
+              const sideTotal = Math.max(0, sideSubtotal - sideDiscount);
+              return (
+                <div className="mt-4 space-y-3">
+                  <PromoCodeField subtotal={sideSubtotal} />
+                  {items.length > 0 ? (
+                    <div className="space-y-1 text-sm">
+                      <div className="flex justify-between text-secondary">
+                        <span>Subtotal</span>
+                        <span>{money(sideSubtotal)}</span>
+                      </div>
+                      {sideDiscount > 0 ? (
+                        <div className="flex justify-between text-gold">
+                          <span>Promo</span>
+                          <span>−{money(sideDiscount)}</span>
+                        </div>
+                      ) : null}
+                      <div className="flex justify-between font-semibold text-foreground">
+                        <span>Total</span>
+                        <span className="text-gold">{money(sideTotal)}</span>
+                      </div>
+                    </div>
+                  ) : null}
+                  <button type="button" className={cx(primaryButton, "w-full")} onClick={() => setCartOpen(true)} disabled={items.length === 0}>
+                    {items.length === 0 ? "Cart is empty" : "Checkout in cart drawer"}
+                  </button>
+                </div>
+              );
+            })()}
+            <Link href="/services" className={cx(ghostButton, "mt-3 w-full")}>
+              Need a mix? Book Mixing
             </Link>
           </aside>
         </div>

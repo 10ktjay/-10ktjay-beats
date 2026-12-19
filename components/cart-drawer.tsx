@@ -3,20 +3,24 @@
 import { useState } from "react";
 import Link from "next/link";
 import { licenseById } from "@/lib/catalog";
+import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
+import { PromoCodeField } from "@/components/promo-code-field";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
 import { ghostButton, primaryButton } from "@/components/ui";
 
 export function CartDrawer() {
-  const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering } = useStudio();
+  const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering, promo } = useStudio();
   const { user } = useAuth();
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
   const beatTotal = items.reduce((sum, item) => sum + item.price, 0);
   const upsell = mastering && items.length > 0 ? 5 : 0;
-  const total = beatTotal + upsell;
+  const subtotal = beatTotal + upsell;
+  const discount = discountFromPromo(subtotal, promo);
+  const total = Math.max(0, subtotal - discount);
 
   async function onCheckout() {
     if (items.length === 0 || pending) return;
@@ -35,6 +39,8 @@ export function CartDrawer() {
           })),
           mastering,
           email: user?.email,
+          promoCode: promo?.code ?? "",
+          promotionCodeId: promo?.promotionCodeId ?? "",
         }),
       });
       const data = (await response.json().catch(() => null)) as {
@@ -143,6 +149,8 @@ export function CartDrawer() {
             </span>
           </label>
 
+          <PromoCodeField subtotal={subtotal} />
+
           <Link href="/services" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
             Need a real mix? Book Mixing
           </Link>
@@ -157,6 +165,12 @@ export function CartDrawer() {
             <span>AI mastering</span>
             <span>{money(upsell)}</span>
           </div>
+          {discount > 0 ? (
+            <div className="flex items-center justify-between text-sm text-gold">
+              <span>Promo ({promo?.code})</span>
+              <span>−{money(discount)}</span>
+            </div>
+          ) : null}
           <div className="flex items-center justify-between text-base font-semibold text-foreground">
             <span>Total</span>
             <span className="text-gold">{money(total)}</span>

@@ -1,4 +1,5 @@
 import { licenseById } from "@/lib/catalog";
+import { normalizePromoCode, stubPromoLookup } from "@/lib/promo";
 import { dollarsToCents, getSiteUrl, getStripe, isStripeConfigured } from "@/lib/stripe";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -14,10 +15,16 @@ export async function POST(request: Request) {
     items?: CartLine[];
     mastering?: boolean;
     email?: string;
+    promoCode?: string;
+    promotionCodeId?: string;
   } | null;
 
   const items = Array.isArray(body?.items) ? body.items : [];
   const mastering = Boolean(body?.mastering);
+  const promoCode = normalizePromoCode(typeof body?.promoCode === "string" ? body.promoCode : "");
+  const promotionCodeId =
+    typeof body?.promotionCodeId === "string" ? body.promotionCodeId.trim() : "";
+
   if (items.length === 0) {
     return Response.json({ ok: false, error: "Cart is empty." }, { status: 400 });
   }
@@ -41,16 +48,20 @@ export async function POST(request: Request) {
     (typeof body?.email === "string" && body.email.trim()) || user?.email || undefined;
 
   if (!isStripeConfigured()) {
+    const stub = promoCode ? stubPromoLookup(promoCode) : null;
     console.info("[stripe:stub] checkout payment", {
       items: items.map((item) => `${item.title}:${item.license}`),
       mastering,
+      promo: stub?.code ?? null,
       userId: user?.id ?? null,
     });
     return Response.json({
       ok: true,
       stubbed: true,
       url: successUrl,
-      message: "Stripe secret key missing — stubbed local checkout.",
+      message: stub
+        ? `Stripe stubbed — ${stub.label} noted for ${stub.code}. Redirecting to Your studio orders.`
+        : "Stripe secret key missing — stubbed local checkout.",
     });
   }
 
@@ -96,16 +107,30 @@ export async function POST(request: Request) {
     });
   }
 
+  let resolvedPromotionId = promotionCodeId.startsWith("stub_") ? "" : promotionCodeId;
+  if (!resolvedPromotionId && promoCode) {
+    const listed = await stripe.promotionCodes.list({ code: promoCode, active: true, limit: 1 });
+    const match = listed.data[0];
+    if (!match) {
+      return Response.json({ ok: false, error: "That promo code is invalid or expired." }, { status: 400 });
+    }
+    resolvedPromotionId = match.id;
+  }
+
   const session = await stripe.checkout.sessions.create({
     mode: "payment",
     line_items: lineItems,
     success_url: successUrl,
     cancel_url: cancelUrl,
     customer_email: customerEmail,
+    ...(resolvedPromotionId
+      ? { discounts: [{ promotion_code: resolvedPromotionId }] }
+      : { allow_promotion_codes: true }),
     metadata: {
       kind: "cart",
       userId: user?.id ?? "",
       mastering: mastering ? "1" : "0",
+      promoCode: promoCode || "",
       items: JSON.stringify(
         items.map((item) => ({
           beatId: item.beatId,

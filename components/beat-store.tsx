@@ -205,7 +205,7 @@ export function BeatStore() {
                         <div className="flex items-center justify-end gap-2">
                           <span className="text-sm font-semibold text-gold">{money(BASIC_PRICE)}</span>
                           <button type="button" className={cx(primaryButton, "h-8 px-3")} onClick={() => openLicense(beat)}>
-                            Buy
+                            Add to cart
                           </button>
                         </div>
                       </td>

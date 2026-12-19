@@ -380,7 +380,7 @@ export function AudioDock() {
             className="w-full rounded-full bg-[#D4AF37] py-2.5 text-sm font-semibold text-ink transition hover:brightness-110"
             onClick={() => openLicense(track)}
           >
-            Buy
+            Add to cart
           </button>
         </div>
       </div>

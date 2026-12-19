@@ -52,7 +52,7 @@ function LicenseDialog({
 }: {
   beat: Beat;
   onClose: () => void;
-  onAdd: (beat: Beat, license: LicenseId) => void;
+  onAdd: (beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => void;
 }) {
   const [tier, setTier] = useState<LicenseId>("premium");
   const [agreed, setAgreed] = useState(false);
@@ -172,9 +172,18 @@ function LicenseDialog({
         </label>
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted">{agreed ? "License accepted." : "Accept the license agreement to continue."}</p>
-          <button type="button" className={primaryButton} disabled={!agreed} onClick={() => onAdd(beat, tier)}>
-            Add to Cart · {money(selected.price)}
+          <p className="text-sm text-muted">
+            {agreed
+              ? "License accepted. Add to cart updates the header badge and opens Your cart."
+              : "Accept the license agreement to continue."}
+          </p>
+          <button
+            type="button"
+            className={primaryButton}
+            disabled={!agreed}
+            onClick={() => onAdd(beat, tier, { openCart: true })}
+          >
+            Add to cart · {money(selected.price)}
           </button>
         </div>
       </div>

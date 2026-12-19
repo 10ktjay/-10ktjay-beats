@@ -1,0 +1,70 @@
+import { normalizePromoCode, stubPromoLookup, type AppliedPromo } from "@/lib/promo";
+import { getStripe, isStripeConfigured } from "@/lib/stripe";
+
+export async function POST(request: Request) {
+  const body = (await request.json().catch(() => null)) as { code?: unknown } | null;
+  const raw = typeof body?.code === "string" ? body.code : "";
+  const code = normalizePromoCode(raw);
+  if (!code) {
+    return Response.json({ ok: false, error: "Enter a promo code." }, { status: 400 });
+  }
+
+  if (!isStripeConfigured()) {
+    const stub = stubPromoLookup(code);
+    if (!stub) {
+      return Response.json(
+        { ok: false, error: "That code is not valid. Try SAVE20 while Stripe is stubbed." },
+        { status: 404 },
+      );
+    }
+    return Response.json({ ok: true, stubbed: true, promo: stub });
+  }
+
+  const stripe = getStripe();
+  if (!stripe) {
+    return Response.json({ ok: false, error: "Stripe is not available." }, { status: 500 });
+  }
+
+  try {
+    const listed = await stripe.promotionCodes.list({
+      code,
+      active: true,
+      limit: 1,
+      expand: ["data.promotion.coupon"],
+    });
+    const match = listed.data[0];
+    if (!match || !match.active) {
+      return Response.json({ ok: false, error: "That promo code is invalid or expired." }, { status: 404 });
+    }
+
+    const couponRaw = match.promotion?.coupon;
+    const coupon =
+      typeof couponRaw === "object" && couponRaw && "id" in couponRaw
+        ? couponRaw
+        : typeof couponRaw === "string"
+          ? await stripe.coupons.retrieve(couponRaw)
+          : null;
+
+    const percentOff = coupon && typeof coupon.percent_off === "number" ? coupon.percent_off : null;
+    const amountOffCents = coupon && typeof coupon.amount_off === "number" ? coupon.amount_off : null;
+    const amountOff = amountOffCents != null ? amountOffCents / 100 : null;
+
+    const promo: AppliedPromo = {
+      code: match.code,
+      promotionCodeId: match.id,
+      percentOff,
+      amountOff,
+      label:
+        percentOff != null
+          ? `${percentOff}% off`
+          : amountOff != null
+            ? `$${amountOff.toFixed(2)} off`
+            : match.code,
+    };
+
+    return Response.json({ ok: true, stubbed: false, promo });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not validate that promo code.";
+    return Response.json({ ok: false, error: message }, { status: 502 });
+  }
+}
