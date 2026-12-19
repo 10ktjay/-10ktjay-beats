@@ -1,6 +1,11 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
-import { packageById } from "@/lib/catalog";
+import {
+  packageById,
+  packageDueTodayCents,
+  packageQuotedPriceCents,
+  packageTurnaroundLabel,
+} from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
 import { uploadToR2 } from "@/lib/r2";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
@@ -57,9 +62,10 @@ export async function POST(request: Request) {
     if (file) return error("Video bookings are remote-only — send a footage link instead of uploading a shoot file.");
   }
 
-  const rushFee = rush ? pack.rush : 0;
-  const total = pack.price + rushFee;
-  const dueToday = payment === "full" ? total : total / 2;
+  const quotedPriceCents = packageQuotedPriceCents(pack, rush);
+  const dueTodayCents = packageDueTodayCents(quotedPriceCents, payment as "deposit" | "full");
+  const total = quotedPriceCents / 100;
+  const dueToday = dueTodayCents / 100;
   const paymentLabel = payment === "full" ? "Paid in Full" : "50% Deposit";
 
   let r2Key: string | null = null;
@@ -101,9 +107,12 @@ export async function POST(request: Request) {
         clientName: name,
         email,
         projectTitle,
+        packageId: pack.id,
         packageName: pack.name,
         rush,
         payment: payment as "deposit" | "full",
+        quotedPriceCents,
+        dueTodayCents,
         notes,
         stemLink: stemsStored,
         referenceUrl,
@@ -135,10 +144,14 @@ export async function POST(request: Request) {
       `Email: ${email}`,
       `Project: ${projectTitle}`,
       `Package: ${pack.name}`,
+      `Package ID: ${pack.id}`,
       `Category: ${pack.category}`,
+      `Turnaround: ${packageTurnaroundLabel(pack)}`,
       `Desired date: ${date}`,
       `Rush: ${rush ? "Yes" : "No"}`,
       `Payment: ${paymentLabel}`,
+      `Quoted price cents: ${quotedPriceCents}`,
+      `Due today cents: ${dueTodayCents}`,
       `Total: $${total.toFixed(2)}`,
       `Due today: $${dueToday.toFixed(2)}`,
       `Reference / footage: ${referenceUrl || stemLink || "—"}`,
@@ -189,6 +202,9 @@ export async function POST(request: Request) {
     notify: inbox,
     total,
     dueToday,
+    quotedPriceCents,
+    dueTodayCents,
+    packageId: pack.id,
     persisted,
     emailed: mailed,
     stubbed,

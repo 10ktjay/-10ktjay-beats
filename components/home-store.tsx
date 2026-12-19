@@ -31,7 +31,7 @@ const FAQS = [
   },
   {
     q: "How long does mixing take?",
-    a: "Stereo Mastering is 2 days (+$35 rush), Vocal Mix & Master is 4 days (+$50 rush), and Full Stem Mix & Master is 7 days (+$75 rush). Upload stems on the booking form or share a Google Drive, Dropbox, or WeTransfer link.",
+    a: "Stereo Mastering is 2 days (+$35 rush), Vocal Mix & Master is 4 days (+$50 rush), Full Stem Mix & Master is 7 days (+$75 rush), and Full Album Mix & Master is 21 days (+$350 rush). Upload stems on the booking form or share a Google Drive, Dropbox, or WeTransfer link.",
   },
   {
     q: "What is the refund policy?",

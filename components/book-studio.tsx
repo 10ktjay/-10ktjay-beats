@@ -5,10 +5,12 @@ import { useRouter, useSearchParams } from "next/navigation";
 import {
   ALL_BOOK_PACKAGES,
   BUNDLE_PACKAGES,
+  CLIP_PACKAGES,
   PACKAGES,
   STUDIO_EMAIL,
   VIDEO_PACKAGES,
   packageById,
+  packageTurnaroundLabel,
 } from "@/lib/catalog";
 import { cx, isEmail, isHttpUrl, money } from "@/lib/format";
 import type { MixPackage } from "@/lib/types";
@@ -191,7 +193,7 @@ function BookStudioInner() {
               </li>
               <li>
                 Turnaround: Stereo Mastering 2 days (+$35 rush), Vocal Mix &amp; Master 4 days (+$50 rush), Full Stem Mix
-                &amp; Master 7 days (+$75 rush).
+                &amp; Master 7 days (+$75 rush), Full Album Mix &amp; Master 21 days (+$350 rush).
               </li>
             </ul>
           </div>
@@ -206,11 +208,20 @@ function BookStudioInner() {
           <div className="mt-6">
             <h2 className="font-display text-lg font-semibold text-foreground">Video Production &amp; Clips</h2>
             <p className="mt-1 text-sm text-secondary">
-              Remote editing only — Short-Form Clips, Visualizer / Lyric Video, and Video Editing &amp; Color Grade using
-              your footage.
+              Remote editing only — Short-Form Clips (tiered), Visualizer / Lyric Video, and Video Editing &amp; Color
+              Grade using your footage.
             </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {VIDEO_PACKAGES.map((item) => (
+
+            <h3 className="mt-5 text-sm font-semibold tracking-wide text-gold uppercase">Short-Form Clips</h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {CLIP_PACKAGES.map((item) => (
+                <PackageCard key={item.id} item={item} active={item.id === packageId} onSelect={setPackageId} />
+              ))}
+            </div>
+
+            <h3 className="mt-6 text-sm font-semibold tracking-wide text-gold uppercase">Other video</h3>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              {VIDEO_PACKAGES.filter((item) => !item.id.startsWith("clip-")).map((item) => (
                 <PackageCard key={item.id} item={item} active={item.id === packageId} onSelect={setPackageId} />
               ))}
             </div>
@@ -265,7 +276,7 @@ function BookStudioInner() {
             >
               {catalog.map((item) => (
                 <option key={item.id} value={item.id}>
-                  {item.name} · {money(item.price)} · {item.days} days
+                  {item.name} · {money(item.price)} · {packageTurnaroundLabel(item)}
                 </option>
               ))}
             </select>
@@ -315,7 +326,7 @@ function BookStudioInner() {
           />
           <span>
             Rush this project. Adds {money(selected.rush)} on top of {selected.name}. Standard turnaround is{" "}
-            {selected.days} days.
+            {packageTurnaroundLabel(selected)}.
           </span>
         </label>
         {dateWarning ? <p className="mt-3 text-sm text-gold">{dateWarning}</p> : null}
@@ -470,7 +481,7 @@ function PackageTable({
                   </button>
                 </td>
                 <td className="px-4 py-3 text-secondary">
-                  {item.days} days
+                  {packageTurnaroundLabel(item)}
                   <span className="block text-xs text-muted">rush +{money(item.rush)}</span>
                 </td>
                 <td className="px-4 py-3 text-right font-semibold text-gold">{money(item.price)}</td>
@@ -517,7 +528,7 @@ function PackageCard({
         ))}
       </ul>
       <p className="mt-3 text-xs text-secondary">
-        {item.days} days · rush +{money(item.rush)}
+        {packageTurnaroundLabel(item)} · rush +{money(item.rush)}
       </p>
     </button>
   );

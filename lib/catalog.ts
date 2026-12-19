@@ -288,20 +288,60 @@ export const PACKAGES: MixPackage[] = [
     summary: "A full mix from stems (Pro Tools–friendly WAVs), printed and mastered for release.",
     includes: ["Stem session mix", "Mastered WAV print", "Two revisions"],
   },
+  {
+    id: "album",
+    category: "mix",
+    name: "Full Album Mix & Master",
+    price: 2000,
+    days: 21,
+    rush: 350,
+    summary: "Full album / project mix and master from stems — priced for a complete body of work.",
+    includes: [
+      "Album / project stem mix",
+      "Mastered WAV print per track",
+      "Consistent loudness across the project",
+      "Two revision rounds",
+    ],
+  },
+];
+
+/** Short-form clip tiers (9:16 remote edits). */
+export const CLIP_PACKAGES: MixPackage[] = [
+  {
+    id: "clip-single",
+    category: "video",
+    name: "Single Clip (9:16)",
+    price: 10,
+    days: 3,
+    rush: 5,
+    summary: "One vertical short-form cut with captions and a platform-ready export.",
+    includes: ["Captions / text overlays", "Platform-ready export", "1 revision"],
+  },
+  {
+    id: "clip-6",
+    category: "video",
+    name: "Buy 5, Get 1 Free (6 Clips)",
+    price: 50,
+    days: 5,
+    rush: 15,
+    summary: "Six 9:16 short-form clips — pay for five, get the sixth free.",
+    includes: ["6 short-form cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
+  },
+  {
+    id: "clip-20",
+    category: "video",
+    name: "20-Clip Pack",
+    price: 175,
+    days: 7,
+    rush: 40,
+    summary: "Twenty vertical clips cut from your track and footage for Reels, TikTok, and Shorts.",
+    includes: ["20 short-form cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
+  },
 ];
 
 /** Remote-only video services — no on-location filming or music video shoots. */
 export const VIDEO_PACKAGES: MixPackage[] = [
-  {
-    id: "clips",
-    category: "video",
-    name: "Short-Form Clips",
-    price: 125,
-    days: 5,
-    rush: 40,
-    summary: "Cut vertical clips from your track and footage for Reels, TikTok, and Shorts.",
-    includes: ["Up to 5 short-form cuts", "Captions / text overlays", "Platform-ready exports", "One revision"],
-  },
+  ...CLIP_PACKAGES,
   {
     id: "visualizer",
     category: "video",
@@ -329,9 +369,10 @@ export const BUNDLE_PACKAGES: MixPackage[] = [
     id: "remote-drop",
     category: "bundle",
     name: "Complete Remote Drop Bundle",
-    price: 399,
-    days: 10,
-    rush: 100,
+    price: 700,
+    days: 7,
+    daysMax: 14,
+    rush: 150,
     summary:
       "Remote-only release pack: beat lease, mix & master, edit/grade of your footage, plus five short-form clips. No on-location filming.",
     includes: [
@@ -344,6 +385,23 @@ export const BUNDLE_PACKAGES: MixPackage[] = [
 ];
 
 export const ALL_BOOK_PACKAGES: MixPackage[] = [...PACKAGES, ...VIDEO_PACKAGES, ...BUNDLE_PACKAGES];
+
+export function packageTurnaroundLabel(pkg: MixPackage) {
+  if (pkg.daysMax != null && pkg.daysMax !== pkg.days) {
+    return `${pkg.days}–${pkg.daysMax} days`;
+  }
+  return `${pkg.days} ${pkg.days === 1 ? "day" : "days"}`;
+}
+
+export function packageQuotedPriceCents(pkg: MixPackage, rush: boolean) {
+  const total = pkg.price + (rush ? pkg.rush : 0);
+  return Math.round(total * 100);
+}
+
+export function packageDueTodayCents(quotedPriceCents: number, payment: "deposit" | "full") {
+  if (payment === "full") return quotedPriceCents;
+  return Math.round(quotedPriceCents / 2);
+}
 
 export const ARTISTS: MapArtist[] = [
   {
@@ -585,5 +643,12 @@ export function licenseById(id: LicenseId) {
 }
 
 export function packageById(id: string) {
+  if (id === "clips") return CLIP_PACKAGES.find((item) => item.id === "clip-6") ?? null;
   return ALL_BOOK_PACKAGES.find((item) => item.id === id) ?? null;
+}
+
+/** Admin / Stripe lookup: package id → price in USD cents (before rush). */
+export function bookPackagePriceCents(id: string) {
+  const pack = packageById(id);
+  return pack ? Math.round(pack.price * 100) : null;
 }

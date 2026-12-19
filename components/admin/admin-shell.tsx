@@ -7,6 +7,7 @@ import { useAuth } from "@/components/auth-provider";
 import { SignInGate } from "@/components/sign-in-gate";
 import { UsersPanel } from "@/components/admin/users-panel";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
+import { BookPricesPanel } from "@/components/admin/book-prices-panel";
 import { SubmissionsDesk } from "@/components/admin/submissions-desk";
 import { cx } from "@/lib/format";
 
@@ -83,7 +84,12 @@ export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
 
           <div className={cx("mt-6", tab === "submissions" && "mx-auto max-w-7xl")}>
             {tab === "users" && canAccessAdminTab(access, "users") ? <UsersPanel /> : null}
-            {tab === "uploads" && canAccessAdminTab(access, "uploads") ? <UploadsPanel /> : null}
+            {tab === "uploads" && canAccessAdminTab(access, "uploads") ? (
+              <>
+                <UploadsPanel />
+                <BookPricesPanel />
+              </>
+            ) : null}
             {tab === "submissions" && canAccessAdminTab(access, "submissions") ? (
               <SubmissionsDesk embedded />
             ) : null}

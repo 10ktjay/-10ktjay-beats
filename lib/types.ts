@@ -44,7 +44,10 @@ export type MixPackage = {
   category: BookPackageCategory;
   name: string;
   price: number;
+  /** Minimum turnaround in days (also used for date-window warnings). */
   days: number;
+  /** Optional upper bound for ranged turnaround (e.g. 7–14 days). */
+  daysMax?: number;
   rush: number;
   summary: string;
   includes: string[];

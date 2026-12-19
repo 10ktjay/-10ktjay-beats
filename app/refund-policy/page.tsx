@@ -29,11 +29,12 @@ export default function RefundPolicyPage() {
       </LegalBlock>
       <LegalBlock title="Studio bookings">
         <p>
-          A 50% deposit holds the booking date for Mixing &amp; Mastering, Short-Form Clips, Visualizer / Lyric Video,
-          and Video Editing &amp; Color Grade. The deposit is refundable if you cancel at least 72 hours before the
-          booked date. Inside that window the deposit covers the held time. Pay-in-full follows the same cancel window,
-          and the unearned half is returned if work has not started. Rush fees are refundable when the studio misses the
-          rush window. Video bookings are remote-only and do not include on-location filming.
+          A 50% deposit holds the booking date for Mixing &amp; Mastering (including Full Album Mix &amp; Master),
+          Short-Form Clip tiers, Visualizer / Lyric Video, Video Editing &amp; Color Grade, and the Complete Remote Drop
+          Bundle. The deposit is refundable if you cancel at least 72 hours before the booked date. Inside that window
+          the deposit covers the held time. Pay-in-full follows the same cancel window, and the unearned half is returned
+          if work has not started. Rush fees are refundable when the studio misses the rush window. Video bookings are
+          remote-only and do not include on-location filming.
         </p>
       </LegalBlock>
       <LegalBlock title="Memberships">

@@ -48,6 +48,7 @@ export type BookingRow = {
   user_id: string | null;
   client_name: string | null;
   project_title: string | null;
+  package_id?: string | null;
   package_name: string | null;
   rush: boolean | null;
   status: string | null;
@@ -57,6 +58,8 @@ export type BookingRow = {
   mix_notes: string | null;
   client_email: string | null;
   payment_option: string | null;
+  quoted_price_cents?: number | null;
+  due_today_cents?: number | null;
   attestation_hash?: string | null;
   attested_at?: string | null;
   consent_granted?: boolean | null;

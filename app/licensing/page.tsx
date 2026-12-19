@@ -64,9 +64,16 @@ export default function LicensingPage() {
       </LegalBlock>
       <LegalBlock title="Studio video add-ons">
         <p>
-          Short-Form Clips, Visualizer / Lyric Video, and Video Editing &amp; Color Grade are separate remote studio
-          services booked on the Book Me page. They use client-supplied footage and links only. Beat licenses do not
-          include on-location filming or music video shoots.
+          Remote studio video on the Book Me page: Single Clip 9:16 ($10), Buy 5 Get 1 Free / 6 Clips ($50), 20-Clip Pack
+          ($175), Visualizer / Lyric Video ($175), and Video Editing &amp; Color Grade ($225). The Complete Remote Drop
+          Bundle is $700 (7–14 days). They use client-supplied footage and links only. Beat licenses do not include
+          on-location filming or music video shoots.
+        </p>
+      </LegalBlock>
+      <LegalBlock title="Mixing &amp; mastering packages">
+        <p>
+          Stereo Mastering ($50), Vocal Mix &amp; Master ($120), Full Stem Mix &amp; Master ($220), and Full Album Mix
+          &amp; Master ($2,000) are booked on the Book Me page with optional rush and a 50% deposit or pay-in-full.
         </p>
       </LegalBlock>
       <LegalBlock title="Questions">

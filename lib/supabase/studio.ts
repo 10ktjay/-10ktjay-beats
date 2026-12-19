@@ -196,9 +196,12 @@ export async function insertBooking(
     clientName: string;
     email: string;
     projectTitle: string;
+    packageId: string;
     packageName: string;
     rush: boolean;
     payment: "deposit" | "full";
+    quotedPriceCents: number;
+    dueTodayCents: number;
     notes: string;
     stemLink: string;
     referenceUrl: string;
@@ -212,9 +215,12 @@ export async function insertBooking(
       client_name: input.clientName,
       client_email: input.email,
       project_title: input.projectTitle,
+      package_id: input.packageId,
       package_name: input.packageName,
       rush: input.rush,
       payment_option: input.payment,
+      quoted_price_cents: input.quotedPriceCents,
+      due_today_cents: input.dueTodayCents,
       status: "Awaiting Stems",
       mix_notes: input.notes || null,
       stems_url: input.stemLink || null,
