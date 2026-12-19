@@ -20,13 +20,7 @@ create policy "Anyone can read public reactions"
   to anon, authenticated
   using (
     consent_public = true
-    and is_hidden = false
-    and (
-      status ilike '%complete%'
-      or status ilike '%feature%'
-      or status ilike '%public%'
-      or completed_at is not null
-    )
+    and coalesce(is_hidden, false) = false
   );
 
 drop policy if exists "Anyone can read answered QA" on public.qa_questions;

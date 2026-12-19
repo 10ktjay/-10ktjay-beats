@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { ARTISTS, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
-import { hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/hub";
+import { hubPinIsCompleted, hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/hub";
 import { cx, isEmail, isHttpUrl } from "@/lib/format";
 import { PUBLIC_ACCEPT } from "@/lib/safe-upload";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
@@ -62,7 +62,7 @@ function CommunityHubInner() {
     let cancelled = false;
     setFeedError("");
     setFeedWarning("");
-    void fetch(`/api/hub/feed?filter=${filter}`)
+    void fetch(`/api/hub/feed?filter=${filter}`, { cache: "no-store" })
       .then(async (response) => {
         const data = (await response.json().catch(() => null)) as {
           ok?: boolean;
@@ -169,7 +169,9 @@ function CommunityHubInner() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">{kindLabel(selectedPin.kind)}</p>
-                  {selectedPin.completedAt || /complete|answered|approved/i.test(selectedPin.status) ? (
+                  {hubPinIsCompleted(selectedPin) ||
+                  selectedPin.status === "answered" ||
+                  selectedPin.status === "approved" ? (
                     <span className="rounded-full bg-[#C81D48]/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#C81D48] uppercase">
                       Completed
                     </span>
@@ -230,7 +232,8 @@ function HubFeed({ pins, onSelect }: { pins: HubPin[]; onSelect: (pin: HubPin) =
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {pins.length === 0 ? <li className="text-sm text-muted">No public items yet.</li> : null}
       {pins.map((pin) => {
-        const completed = Boolean(pin.completedAt) || /complete|answered|approved/i.test(pin.status || "");
+        const completed =
+          hubPinIsCompleted(pin) || pin.status === "answered" || pin.status === "approved";
         return (
           <li key={`${pin.kind}-${pin.id}`}>
             <button

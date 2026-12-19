@@ -53,7 +53,7 @@ export type MixPackage = {
   includes: string[];
 };
 
-export type MapStatus = "In Queue" | "Scheduled" | "Reacted" | "Premiered";
+export type MapStatus = "In Queue" | "Scheduled" | "Reacted" | "Premiered" | "Completed";
 
 export type SocialPlatform =
   | "Instagram"

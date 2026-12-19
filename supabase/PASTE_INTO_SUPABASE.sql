@@ -491,12 +491,6 @@ create policy "Anyone can read public reactions"
   using (
     consent_public = true
     and coalesce(is_hidden, false) = false
-    and (
-      status ilike '%complete%'
-      or status ilike '%feature%'
-      or status ilike '%public%'
-      or completed_at is not null
-    )
   );
 
 -- Authenticated users can read their own submissions (any status)
@@ -672,3 +666,13 @@ create policy "Anyone can read approved stories"
   on public.anonymous_stories for select
   to anon, authenticated
   using (status in ('approved', 'completed') and is_hidden = false);
+
+-- Public reactions: any status (queued + completed) as long as not hidden
+drop policy if exists "Anyone can read public reactions" on public.reactions;
+create policy "Anyone can read public reactions"
+  on public.reactions for select
+  to anon, authenticated
+  using (
+    consent_public = true
+    and coalesce(is_hidden, false) = false
+  );

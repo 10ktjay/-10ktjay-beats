@@ -124,9 +124,15 @@ export async function resolveMediaAttachments(media: MediaAttachment[]): Promise
   return dedupeMediaAttachments(resolved);
 }
 
+export function hubPinIsCompleted(pin: HubPin) {
+  const status = (pin.status ?? "").trim().toLowerCase();
+  return Boolean(pin.completedAt) || status === "completed" || status.includes("complete");
+}
+
 export function hubPinToMapArtist(pin: HubPin): MapArtist | null {
   if (pin.lat == null || pin.lng == null) return null;
   const [city, ...rest] = pin.locationText.split(",").map((part) => part.trim());
+  const completed = hubPinIsCompleted(pin);
   return {
     id: `${pin.kind}:${pin.id}`,
     name: pin.authorName || (pin.kind === "story" ? "Anonymous" : pin.title),
@@ -138,7 +144,13 @@ export function hubPinToMapArtist(pin: HubPin): MapArtist | null {
     platform: "Instagram",
     handle: pin.handle || "@hub",
     track: pin.title,
-    status: pin.kind === "reaction" ? "In Queue" : pin.kind === "qa" ? "Scheduled" : "Premiered",
+    status: completed
+      ? "Completed"
+      : pin.kind === "reaction"
+        ? "In Queue"
+        : pin.kind === "qa"
+          ? "Scheduled"
+          : "Premiered",
   };
 }
 

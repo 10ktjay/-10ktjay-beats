@@ -1,6 +1,8 @@
+import { connection } from "next/server";
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 import {
+  hubPinIsCompleted,
   mergeReactionMedia,
   parseMediaAttachments,
   resolveMediaAttachments,
@@ -15,12 +17,22 @@ const QA_COLS =
 const STORY_COLS =
   "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,completed_at,media_attachments,topic";
 
+function noStore(body: unknown, init?: { status?: number }) {
+  return Response.json(body, {
+    status: init?.status ?? 200,
+    headers: {
+      "Cache-Control": "no-store, max-age=0, must-revalidate",
+    },
+  });
+}
+
 export async function GET(request: Request) {
+  await connection(); // request-time only — no stale CDN/static feed
   const filter = new URL(request.url).searchParams.get("filter") ?? "all";
   // Prefer service role so public feed is not emptied by RLS edge cases.
   const client = createServiceRoleClient() ?? createAdminClient() ?? (await createClientOrNull());
   if (!client) {
-    return Response.json(
+    return noStore(
       { ok: false, error: "Database client unavailable.", pins: [] as HubPin[] },
       { status: 503 },
     );
@@ -31,6 +43,7 @@ export async function GET(request: Request) {
   const errors: string[] = [];
 
   if (filter === "all" || filter === "reactions") {
+    // Visibility = not hidden. Do NOT filter by status (queued AND completed both public).
     const result = await withOptionalHiddenColumn({
       withHidden: () =>
         client
@@ -39,14 +52,14 @@ export async function GET(request: Request) {
           .eq("consent_public", true)
           .or("is_hidden.is.null,is_hidden.eq.false")
           .order("created_at", { ascending: false })
-          .limit(60),
+          .limit(80),
       withoutHidden: () =>
         client
           .from("reactions")
           .select(REACTION_COLS)
           .eq("consent_public", true)
           .order("created_at", { ascending: false })
-          .limit(60),
+          .limit(80),
     });
     if (result.error) errors.push(`reactions: ${result.error}`);
     if (result.hideColumnMissing) {
@@ -54,7 +67,9 @@ export async function GET(request: Request) {
     }
     for (const row of result.data) {
       const media = await resolveMediaAttachments(mergeReactionMedia(row.media_attachments, row.track_url));
-      pins.push({
+      const rawStatus = (row.status as string | null) ?? "Queued";
+      const completedAt = (row.completed_at as string | null) ?? null;
+      const pin: HubPin = {
         id: row.id as string,
         kind: "reaction",
         title: (row.track_title as string | null) ?? "Untitled",
@@ -65,15 +80,20 @@ export async function GET(request: Request) {
         lng: (row.lng as number | null) ?? null,
         handle: (row.social_handle as string | null) ?? null,
         media,
-        status: (row.status as string | null) ?? "Queued",
+        status: rawStatus,
         createdAt: (row.created_at as string | null) ?? "",
-        completedAt: (row.completed_at as string | null) ?? null,
+        completedAt,
         isHidden: false,
-      });
+      };
+      if (hubPinIsCompleted(pin)) {
+        pin.status = "completed";
+      }
+      pins.push(pin);
     }
   }
 
   if (filter === "all" || filter === "qa") {
+    // Public Q&A: answered or completed, never hidden. Pending stays private until answered.
     const result = await withOptionalHiddenColumn({
       withHidden: () =>
         client
@@ -96,7 +116,7 @@ export async function GET(request: Request) {
       warnings.push("qa_questions.is_hidden missing — showing answered Q&A until hide migration runs.");
     }
     for (const row of result.data) {
-      pins.push({
+      const pin: HubPin = {
         id: row.id as string,
         kind: "qa",
         title: (row.topic as string | null) ?? "Q&A",
@@ -111,7 +131,12 @@ export async function GET(request: Request) {
         createdAt: (row.created_at as string | null) ?? "",
         completedAt: (row.completed_at as string | null) ?? null,
         isHidden: false,
-      });
+      };
+      if (hubPinIsCompleted(pin) || pin.status === "answered") {
+        // answered counts as completed for the public badge
+        if (pin.status === "completed" || pin.completedAt) pin.status = "completed";
+      }
+      pins.push(pin);
     }
   }
 
@@ -138,7 +163,7 @@ export async function GET(request: Request) {
       warnings.push("anonymous_stories.is_hidden missing — showing approved stories until hide migration runs.");
     }
     for (const row of result.data) {
-      pins.push({
+      const pin: HubPin = {
         id: row.id as string,
         kind: "story",
         title: (row.topic as string | null) || "Story",
@@ -153,19 +178,18 @@ export async function GET(request: Request) {
         createdAt: (row.created_at as string | null) ?? "",
         completedAt: (row.completed_at as string | null) ?? null,
         isHidden: false,
-      });
+      };
+      if (hubPinIsCompleted(pin)) pin.status = "completed";
+      pins.push(pin);
     }
   }
 
   if (errors.length && pins.length === 0) {
-    return Response.json(
-      { ok: false, error: errors.join(" · "), warnings, pins: [] },
-      { status: 500 },
-    );
+    return noStore({ ok: false, error: errors.join(" · "), warnings, pins: [] }, { status: 500 });
   }
 
   pins.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-  return Response.json({
+  return noStore({
     ok: true,
     pins,
     warnings: warnings.length ? warnings : undefined,
