@@ -1,6 +1,6 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { hasPermission } from "@/lib/auth/permissions";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createAdminClient, createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import {
   mergeReactionMedia,
   parseMediaAttachments,
@@ -8,6 +8,12 @@ import {
   type HubKind,
   type HubPin,
 } from "@/lib/hub";
+
+function displayStatus(status: string | null | undefined, completedAt: string | null | undefined) {
+  const normalized = (status ?? "").trim().toLowerCase();
+  if (normalized === "completed" || completedAt) return "completed";
+  return status?.trim() || "Queued";
+}
 
 export async function GET(request: Request) {
   const auth = await requireAdminSession();
@@ -23,7 +29,7 @@ export async function GET(request: Request) {
   }
 
   const filter = new URL(request.url).searchParams.get("filter") ?? "all";
-  const admin = createAdminClient();
+  const admin = createServiceRoleClient() ?? createAdminClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
 
   const items: HubPin[] = [];
@@ -36,8 +42,9 @@ export async function GET(request: Request) {
       )
       .order("created_at", { ascending: false })
       .limit(100);
-    if (filter === "pending") query = query.is("completed_at", null).not("status", "ilike", "%complete%");
-    if (filter === "completed") query = query.or("status.ilike.%complete%,completed_at.not.is.null");
+    // Pending / Completed tabs key off exact status === 'completed'
+    if (filter === "pending") query = query.neq("status", "completed");
+    if (filter === "completed") query = query.eq("status", "completed");
     const { data } = await query;
     for (const row of data ?? []) {
       const media = await resolveMediaAttachments(mergeReactionMedia(row.media_attachments, row.track_url));
@@ -53,7 +60,7 @@ export async function GET(request: Request) {
         handle: row.social_handle,
         topic: row.genre,
         media,
-        status: row.completed_at ? "completed" : row.status ?? "Queued",
+        status: displayStatus(row.status, row.completed_at),
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,
       });
@@ -68,8 +75,8 @@ export async function GET(request: Request) {
       )
       .order("created_at", { ascending: false })
       .limit(100);
-    if (filter === "pending") query = query.eq("status", "pending");
-    if (filter === "completed") query = query.or("status.eq.answered,completed_at.not.is.null");
+    if (filter === "pending") query = query.neq("status", "completed");
+    if (filter === "completed") query = query.eq("status", "completed");
     const { data } = await query;
     for (const row of data ?? []) {
       items.push({
@@ -83,7 +90,7 @@ export async function GET(request: Request) {
         lng: row.lng,
         topic: row.topic,
         media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
-        status: row.status ?? "pending",
+        status: displayStatus(row.status, row.completed_at),
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,
       });
@@ -98,8 +105,8 @@ export async function GET(request: Request) {
       )
       .order("created_at", { ascending: false })
       .limit(100);
-    if (filter === "pending") query = query.eq("status", "pending");
-    if (filter === "completed") query = query.or("status.eq.approved,completed_at.not.is.null");
+    if (filter === "pending") query = query.neq("status", "completed");
+    if (filter === "completed") query = query.eq("status", "completed");
     const { data } = await query;
     for (const row of data ?? []) {
       items.push({
@@ -113,7 +120,7 @@ export async function GET(request: Request) {
         lng: row.lng,
         topic: row.topic,
         media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
-        status: row.status ?? "pending",
+        status: displayStatus(row.status, row.completed_at),
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,
       });
@@ -152,18 +159,31 @@ export async function PATCH(request: Request) {
     return Response.json({ ok: false, error: "id, kind, and action required." }, { status: 400 });
   }
 
-  const admin = createAdminClient();
+  if (action === "complete" && !hasServiceRoleKey()) {
+    return Response.json(
+      {
+        ok: false,
+        error: "SUPABASE_SERVICE_ROLE_KEY is missing — Mark Completed cannot update the database.",
+      },
+      { status: 503 },
+    );
+  }
+
+  const admin = createServiceRoleClient() ?? createAdminClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
 
   const now = new Date().toISOString();
 
   if (kind === "reaction") {
     if (action === "complete") {
-      const { error } = await admin
+      const { data, error } = await admin
         .from("reactions")
         .update({ status: "completed", completed_at: now })
-        .eq("id", id);
+        .eq("id", id)
+        .select("id,status,completed_at")
+        .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+      if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
     }
   }
 
@@ -185,11 +205,14 @@ export async function PATCH(request: Request) {
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
     if (action === "complete") {
-      const { error } = await admin
+      const { data, error } = await admin
         .from("qa_questions")
-        .update({ completed_at: now, status: "answered" })
-        .eq("id", id);
+        .update({ status: "completed", completed_at: now })
+        .eq("id", id)
+        .select("id,status,completed_at")
+        .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+      if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
     }
   }
 
@@ -206,13 +229,16 @@ export async function PATCH(request: Request) {
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
     if (action === "complete") {
-      const { error } = await admin
+      const { data, error } = await admin
         .from("anonymous_stories")
-        .update({ completed_at: now, status: "approved" })
-        .eq("id", id);
+        .update({ status: "completed", completed_at: now })
+        .eq("id", id)
+        .select("id,status,completed_at")
+        .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+      if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
     }
   }
 
-  return Response.json({ ok: true });
+  return Response.json({ ok: true, status: action === "complete" ? "completed" : undefined });
 }

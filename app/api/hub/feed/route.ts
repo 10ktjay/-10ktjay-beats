@@ -49,7 +49,7 @@ export async function GET(request: Request) {
       .select(
         "id,author_name,topic,question,answer,status,created_at,completed_at,location_text,lat,lng,media_attachments,show_name",
       )
-      .eq("status", "answered")
+      .in("status", ["answered", "completed"])
       .order("created_at", { ascending: false })
       .limit(60);
     for (const row of data ?? []) {
@@ -77,7 +77,7 @@ export async function GET(request: Request) {
       .select(
         "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,completed_at,media_attachments,topic",
       )
-      .eq("status", "approved")
+      .in("status", ["approved", "completed"])
       .order("created_at", { ascending: false })
       .limit(60);
     for (const row of data ?? []) {

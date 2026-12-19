@@ -551,3 +551,102 @@ create policy "Anyone can insert stories"
 comment on table public.reactions is 'Listen & React submissions — writes via service-role API';
 comment on table public.qa_questions is 'Community Q&A — public read answered; writes preferred via service-role API';
 comment on table public.anonymous_stories is 'Anonymous stories — public read approved; writes preferred via service-role API';
+
+-- ---------------------------------------------------------------------------
+-- Mark Completed: status=completed + owner UPDATE policies
+-- (also in migrations/20261219_submissions_update_rls.sql)
+-- ---------------------------------------------------------------------------
+
+alter table public.reactions
+  add column if not exists completed_at timestamptz;
+
+alter table public.qa_questions
+  add column if not exists completed_at timestamptz;
+
+alter table public.anonymous_stories
+  add column if not exists completed_at timestamptz;
+
+alter table public.qa_questions drop constraint if exists qa_questions_status_check;
+alter table public.qa_questions
+  add constraint qa_questions_status_check
+  check (status in ('pending', 'answered', 'hidden', 'completed'));
+
+alter table public.anonymous_stories drop constraint if exists anonymous_stories_status_check;
+alter table public.anonymous_stories
+  add constraint anonymous_stories_status_check
+  check (status in ('pending', 'approved', 'rejected', 'completed'));
+
+drop policy if exists "Owners update reactions" on public.reactions;
+create policy "Owners update reactions"
+  on public.reactions for update
+  to authenticated
+  using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'toryg54@gmail.com'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid()
+        and lower(coalesce(p.role, '')) = 'owner'
+    )
+  )
+  with check (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'toryg54@gmail.com'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid()
+        and lower(coalesce(p.role, '')) = 'owner'
+    )
+  );
+
+drop policy if exists "Owners update QA" on public.qa_questions;
+create policy "Owners update QA"
+  on public.qa_questions for update
+  to authenticated
+  using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'toryg54@gmail.com'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid()
+        and lower(coalesce(p.role, '')) = 'owner'
+    )
+  )
+  with check (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'toryg54@gmail.com'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid()
+        and lower(coalesce(p.role, '')) = 'owner'
+    )
+  );
+
+drop policy if exists "Owners update stories" on public.anonymous_stories;
+create policy "Owners update stories"
+  on public.anonymous_stories for update
+  to authenticated
+  using (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'toryg54@gmail.com'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid()
+        and lower(coalesce(p.role, '')) = 'owner'
+    )
+  )
+  with check (
+    lower(coalesce(auth.jwt() ->> 'email', '')) = 'toryg54@gmail.com'
+    or exists (
+      select 1 from public.profiles p
+      where p.id = auth.uid()
+        and lower(coalesce(p.role, '')) = 'owner'
+    )
+  );
+
+drop policy if exists "Anyone can read answered QA" on public.qa_questions;
+create policy "Anyone can read answered QA"
+  on public.qa_questions for select
+  to anon, authenticated
+  using (status in ('answered', 'completed'));
+
+drop policy if exists "Anyone can read approved stories" on public.anonymous_stories;
+create policy "Anyone can read approved stories"
+  on public.anonymous_stories for select
+  to anon, authenticated
+  using (status in ('approved', 'completed'));

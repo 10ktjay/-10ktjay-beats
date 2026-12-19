@@ -10,3 +10,17 @@ export function createAdminClient(): SupabaseClient | null {
     auth: { persistSession: false, autoRefreshToken: false },
   });
 }
+
+/** Strict service-role client — required for owner desk writes that must bypass RLS. */
+export function createServiceRoleClient(): SupabaseClient | null {
+  const env = getSupabaseEnv();
+  const serviceRole = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
+  if (!env || !serviceRole) return null;
+  return createClient(env.url, serviceRole, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export function hasServiceRoleKey() {
+  return Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+}

@@ -86,33 +86,57 @@ export function SubmissionsDesk({
 
   async function runAction(action: "complete" | "approve" | "hide" | "reject" | "answer") {
     if (!active) return;
+    const target = active;
+    const targetKey = `${target.kind}:${target.id}`;
     setPending(true);
     setError("");
     try {
-      const response = await fetch("/api/admin/hub", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: active.id,
-          kind: active.kind as HubKind,
-          action,
-          answer: action === "answer" ? answer : undefined,
-        }),
-      });
+      const response =
+        action === "complete"
+          ? await fetch("/api/admin/submissions/complete", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ id: target.id, kind: target.kind as HubKind }),
+            })
+          : await fetch("/api/admin/hub", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                id: target.id,
+                kind: target.kind as HubKind,
+                action,
+                answer: action === "answer" ? answer : undefined,
+              }),
+            });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "Action failed.");
+        setError(data?.error ?? `Mark Completed failed (${response.status}).`);
         return;
       }
-      const remaining = items.filter((item) => !(item.kind === active.kind && item.id === active.id));
-      const nextItem = remaining[0] ?? null;
-      await load();
-      if (action === "complete" || action === "answer" || action === "approve") {
-        setActiveKey(nextItem ? `${nextItem.kind}:${nextItem.id}` : null);
+
+      if (action === "complete") {
+        const completedAt = new Date().toISOString();
+        if (filter === "pending") {
+          const remaining = items.filter((item) => `${item.kind}:${item.id}` !== targetKey);
+          setItems(remaining);
+          setActiveKey(remaining[0] ? `${remaining[0].kind}:${remaining[0].id}` : null);
+        } else {
+          setItems((prev) =>
+            prev.map((item) =>
+              `${item.kind}:${item.id}` === targetKey
+                ? { ...item, status: "completed", completedAt }
+                : item,
+            ),
+          );
+        }
+        setAnswer("");
+      } else if (action === "answer" || action === "approve") {
         setAnswer("");
       }
+
+      await load();
     } catch {
-      setError("Action request failed.");
+      setError("Could not reach the server. Check your connection and try again.");
     } finally {
       setPending(false);
     }
@@ -211,7 +235,7 @@ export function SubmissionsDesk({
                     <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
                     <p className="truncate text-xs text-muted">
                       {item.authorName || "Anonymous"} ·{" "}
-                      {/complete|answered|approved/i.test(item.status) ? (
+                      {item.status === "completed" || Boolean(item.completedAt) ? (
                         <span className="font-semibold text-[#C81D48]">Completed</span>
                       ) : (
                         item.status
