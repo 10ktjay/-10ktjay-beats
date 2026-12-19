@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { isEmail } from "@/lib/format";
 import { Banner, primaryButton } from "@/components/ui";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
 
 const STORAGE_KEY = "10k-newsletter-dismissed";
 
@@ -12,8 +13,35 @@ export function NewsletterModal() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const [title, setTitle] = useState(DEFAULT_SITE_SETTINGS.newsletter_title);
+  const [body, setBody] = useState(DEFAULT_SITE_SETTINGS.newsletter_body);
+  const [enabled, setEnabled] = useState(true);
 
   useEffect(() => {
+    let active = true;
+    fetch("/api/site/content")
+      .then((response) => response.json())
+      .then((data: {
+        ok?: boolean;
+        settings?: { newsletter_title?: string; newsletter_body?: string };
+        sections?: Array<{ id: string; is_visible?: boolean }>;
+      }) => {
+        if (!active || !data?.ok) return;
+        if (data.settings?.newsletter_title) setTitle(data.settings.newsletter_title);
+        if (data.settings?.newsletter_body) setBody(data.settings.newsletter_body);
+        const section = data.sections?.find((row) => row.id === "newsletter");
+        if (section && section.is_visible === false) setEnabled(false);
+      })
+      .catch(() => {
+        /* keep defaults */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!enabled) return;
     try {
       if (window.localStorage.getItem(STORAGE_KEY) === "1") return;
     } catch {
@@ -21,7 +49,7 @@ export function NewsletterModal() {
     }
     const timer = window.setTimeout(() => setOpen(true), 2200);
     return () => window.clearTimeout(timer);
-  }, []);
+  }, [enabled]);
 
   function dismiss() {
     setOpen(false);
@@ -61,7 +89,7 @@ export function NewsletterModal() {
     }
   }
 
-  if (!open) return null;
+  if (!open || !enabled) return null;
 
   return (
     <div className="fixed inset-0 z-[75] flex items-end justify-center p-4 sm:items-center">
@@ -82,11 +110,9 @@ export function NewsletterModal() {
         </button>
         <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">Stay in the loop</p>
         <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
-          Don&apos;t miss a drop
+          {title}
         </h2>
-        <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">
-          Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.
-        </p>
+        <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">{body}</p>
 
         <form onSubmit={onSubmit} className="mt-5 space-y-3">
           <div className="flex overflow-hidden rounded-full border border-white/12 bg-black/40 focus-within:border-[#C81D48]">

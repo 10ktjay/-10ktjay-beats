@@ -18,7 +18,7 @@ type UploadRow = {
   preview_url?: string | null;
 };
 
-export function UploadsPanel() {
+export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?: boolean }) {
   const { user } = useAuth();
   const owner = isOwnerAccount({ email: user?.email, role: user?.role });
   const [kind, setKind] = useState<UploadKind>("beat");
@@ -114,7 +114,7 @@ export function UploadsPanel() {
 
   return (
     <div className="space-y-8">
-      {owner ? <OwnerMediaPreviews /> : null}
+      {owner && !hideMediaPreviews ? <OwnerMediaPreviews /> : null}
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
       <div>
         <h2 className="font-display text-2xl font-semibold text-foreground">Upload Center</h2>

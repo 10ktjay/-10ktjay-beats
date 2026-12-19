@@ -15,7 +15,7 @@ import { isOwnerAccount } from "@/lib/auth/permissions";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
-import { OwnerMediaPreviews } from "@/components/owner-media-previews";
+import { OwnerCommandCenter } from "@/components/owner-command-center";
 import { SignInGate } from "@/components/sign-in-gate";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
@@ -279,7 +279,7 @@ function AccountForm({ welcome }: { welcome: boolean }) {
 
       {isOwnerAccount({ email: user.email, role: user.role }) ? (
         <div className="mt-5">
-          <OwnerMediaPreviews />
+          <OwnerCommandCenter />
         </div>
       ) : null}
     </div>

@@ -39,6 +39,9 @@ function BookStudioInner() {
   const searchParams = useSearchParams();
   const tab = parseTab(searchParams.get("tab"));
 
+  const [livePackages, setLivePackages] = useState<MixPackage[]>(ALL_BOOK_PACKAGES);
+  const [popularIds, setPopularIds] = useState<string[]>(["remote-drop"]);
+  const [consentCopy, setConsentCopy] = useState("");
   const [packageId, setPackageId] = useState<string>(tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id);
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
@@ -58,15 +61,59 @@ function BookStudioInner() {
   const [success, setSuccess] = useState("");
   const [pending, setPending] = useState(false);
 
+  const mixPackages = useMemo(
+    () => livePackages.filter((pkg) => pkg.category === "mix"),
+    [livePackages],
+  );
+  const videoPackages = useMemo(
+    () => livePackages.filter((pkg) => pkg.category === "video"),
+    [livePackages],
+  );
+  const bundlePackages = useMemo(
+    () => livePackages.filter((pkg) => pkg.category === "bundle"),
+    [livePackages],
+  );
+  const clipPackages = useMemo(
+    () => videoPackages.filter((pkg) => pkg.id.startsWith("clip-")),
+    [videoPackages],
+  );
+
   useEffect(() => {
-    const nextDefault = tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id;
-    const current = packageById(packageId);
+    let active = true;
+    fetch("/api/site/content")
+      .then((response) => response.json())
+      .then((data: {
+        ok?: boolean;
+        packages?: MixPackage[];
+        popularIds?: string[];
+        settings?: { terms_consent_copy?: string };
+      }) => {
+        if (!active || !data?.ok) return;
+        if (data.packages?.length) setLivePackages(data.packages);
+        if (data.popularIds?.length) setPopularIds(data.popularIds);
+        if (data.settings?.terms_consent_copy) setConsentCopy(data.settings.terms_consent_copy);
+      })
+      .catch(() => {
+        /* keep static catalog */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    const nextDefault =
+      tab === "video"
+        ? (videoPackages[0] ?? VIDEO_PACKAGES[0]).id
+        : (mixPackages[0] ?? PACKAGES[0]).id;
+    const current = livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId);
     if (!current || (tab === "mix" && current.category !== "mix") || (tab === "video" && current.category === "mix")) {
       setPackageId(nextDefault);
     }
-  }, [tab, packageId]);
+  }, [tab, packageId, livePackages, mixPackages, videoPackages]);
 
-  const selected = packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
+  const selected =
+    livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
   const isMix = selected.category === "mix";
   const rushFee = rush ? selected.rush : 0;
   const total = selected.price + rushFee;
@@ -74,9 +121,11 @@ function BookStudioInner() {
   const dateWarning = dateInsideWindow(date, selected.days, rush);
 
   const catalog = useMemo(() => {
-    if (tab === "mix") return PACKAGES;
-    return [...VIDEO_PACKAGES, ...BUNDLE_PACKAGES];
-  }, [tab]);
+    if (tab === "mix") return mixPackages.length ? mixPackages : PACKAGES;
+    const video = videoPackages.length ? videoPackages : VIDEO_PACKAGES;
+    const bundles = bundlePackages.length ? bundlePackages : BUNDLE_PACKAGES;
+    return [...video, ...bundles];
+  }, [tab, mixPackages, videoPackages, bundlePackages]);
 
   function setTab(next: TabId) {
     const params = new URLSearchParams(searchParams.toString());
@@ -208,7 +257,11 @@ function BookStudioInner() {
 
           <div className="mt-6 space-y-4">
             <ABPlayer />
-            <PackageTable items={PACKAGES} selectedId={packageId} onSelect={setPackageId} />
+            <PackageTable
+              items={mixPackages.length ? mixPackages : PACKAGES}
+              selectedId={packageId}
+              onSelect={setPackageId}
+            />
           </div>
         </>
       ) : (
@@ -229,16 +282,30 @@ function BookStudioInner() {
 
             <h3 className="mt-5 text-sm font-semibold tracking-wide text-gold uppercase">Short-Form Clips</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {CLIP_PACKAGES.map((item) => (
-                <PackageCard key={item.id} item={item} active={item.id === packageId} onSelect={setPackageId} />
+              {(clipPackages.length ? clipPackages : CLIP_PACKAGES).map((item) => (
+                <PackageCard
+                  key={item.id}
+                  item={item}
+                  active={item.id === packageId}
+                  onSelect={setPackageId}
+                  featured={popularIds.includes(item.id)}
+                />
               ))}
             </div>
 
             <h3 className="mt-6 text-sm font-semibold tracking-wide text-gold uppercase">Other video</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {VIDEO_PACKAGES.filter((item) => !item.id.startsWith("clip-")).map((item) => (
-                <PackageCard key={item.id} item={item} active={item.id === packageId} onSelect={setPackageId} />
-              ))}
+              {(videoPackages.length ? videoPackages : VIDEO_PACKAGES)
+                .filter((item) => !item.id.startsWith("clip-"))
+                .map((item) => (
+                  <PackageCard
+                    key={item.id}
+                    item={item}
+                    active={item.id === packageId}
+                    onSelect={setPackageId}
+                    featured={popularIds.includes(item.id)}
+                  />
+                ))}
             </div>
           </div>
 
@@ -246,8 +313,14 @@ function BookStudioInner() {
             <h2 className="font-display text-lg font-semibold text-foreground">Package Deals / Bundles</h2>
             <p className="mt-1 text-sm text-secondary">Remote release packs — no music video shoots included.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {BUNDLE_PACKAGES.map((item) => (
-                <PackageCard key={item.id} item={item} active={item.id === packageId} onSelect={setPackageId} featured />
+              {(bundlePackages.length ? bundlePackages : BUNDLE_PACKAGES).map((item) => (
+                <PackageCard
+                  key={item.id}
+                  item={item}
+                  active={item.id === packageId}
+                  onSelect={setPackageId}
+                  featured={popularIds.includes(item.id) || item.id === "remote-drop"}
+                />
               ))}
             </div>
           </div>
@@ -444,8 +517,8 @@ function BookStudioInner() {
             required
           />
           <span>
-            I confirm I have cleared rights for the stems, track, and/or footage I&apos;m submitting. Studio services do
-            not include copyright clearance, sample clearance, or on-location filming.
+            {consentCopy ||
+              "I confirm I have cleared rights for the stems, track, and/or footage I'm submitting. Studio services do not include copyright clearance, sample clearance, or on-location filming."}
           </span>
         </label>
 

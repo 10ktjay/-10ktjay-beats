@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { BEATS, GENRES, LICENSES } from "@/lib/catalog";
 import { BRAND_NAME, licenseById } from "@/lib/catalog";
-import { PRODUCER_CREDIT } from "@/lib/brand";
 import { formatPublishDate } from "@/lib/rights";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
@@ -15,57 +14,21 @@ import { useStudio } from "@/components/studio-provider";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
 import { fetchBeats } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/client";
+import {
+  DEFAULT_FAQS,
+  DEFAULT_SITE_SECTIONS,
+  DEFAULT_SITE_SETTINGS,
+  type SiteSection,
+  type SiteSettings,
+} from "@/lib/site-cms";
 
-const FAQS = [
-  {
-    q: "What license do I need?",
-    a: `Basic Lease (MP3, $29.99) for smaller releases; Premium Lease (WAV + Stems, $99.99) when you need untagged WAV and stems; Exclusive Rights ($499.00) is an exclusive instrumental license (buyouts are not default). All tiers show advance, master points, publishing split, and required credit “${PRODUCER_CREDIT}”.`,
-  },
-  {
-    q: "How do I receive my files?",
-    a: "After checkout you get instant access in Your studio (/studio) under Library and Orders — re-download anytime from those tabs. This local build stubs Stripe/R2 checkout and keeps leases in-session; live orders also send download links to your email.",
-  },
-  {
-    q: "Will these work in my DAW?",
-    a: "Yes. Untagged 24-bit WAV leases and tracked-out stems import cleanly into Avid Pro Tools, FL Studio, Ableton Live, Logic Pro, Studio One, and Cubase. MP3 previews on the site are for auditioning and scratch tracks only — licensed deliveries are the WAV (and stems on Premium/Exclusive) you drop into your session.",
-  },
-  {
-    q: "How long does mixing take?",
-    a: "Stereo Mastering is 2 days (+$35 rush), Vocal Mix & Master is 4 days (+$50 rush), Full Stem Mix & Master is 7 days (+$75 rush), and Full Album Mix & Master is 21 days (+$350 rush). Upload stems on the booking form or share a Google Drive, Dropbox, or WeTransfer link.",
-  },
-  {
-    q: "What is the refund policy?",
-    a: "Beat leases are final once files are delivered. Corrupt or wrong-file replacements: email 10ktjaybooking@gmail.com within 24 hours. Full policy: /refund-policy. License scopes: /licensing.",
-  },
-  {
-    q: "How much does Video Production & Clips cost?",
-    a: "All video work is remote-only editing — no on-location music video shoots. Short-Form Clips are $10/clip, Buy 5 get 1 free ($50), or a 20-Clip Pack for $175. Visualizer / Lyric Video is $175. Video Editing & Color Grade (your footage) is $225. Book under Book Me → Video Production & Clips.",
-  },
-  {
-    q: "What is the Full Album Mixing & Mastering rate?",
-    a: "Full Album Mix & Master is $2,000, with rush options available. Bookings take a 50% deposit to lock work/dates, or you can pay in full up front. Balance is due before final unwatermarked delivery.",
-  },
-  {
-    q: "How do the Package Deals / Bundles work?",
-    a: "The Complete Remote Drop Bundle is $700 with a 7–14 day turnaround. It includes a beat lease, mix & master, remote edit/color grade of your footage, and short-form clips (rush options available). Multi-beat cart discounts also apply automatically when you buy multiple beats together.",
-  },
-  {
-    q: "What are Editing Notes & Reference Links?",
-    a: "Every video, clip, and bundle booking includes Editing Notes (same idea as Mixing Notes) plus an optional Reference Song / Video link so you can point to the exact sound and visual look you want.",
-  },
-  {
-    q: "What are the revision, deposit, rights & consent rules?",
-    a: "A 50% deposit locks work and dates; the balance is due before final unwatermarked delivery. Consolidated revision rounds apply (extra rounds billed separately). Raw footage and project files are not included by default. Clients must attest they own or have cleared rights to music, footage, logos, and likenesses — logged with attestation_hash and timestamp. Portfolio showcase consent is optional and toggleable.",
-  },
-  {
-    q: "How do Reactions, Q&A, and Anonymous Stories work?",
-    a: "All three live under the Reactions tab (/react) with an interactive dark map. Drop a reaction, ask a question, or share an anonymous story — the name field stays hidden by default for stories.",
-  },
-  {
-    q: "How do accounts, memberships, and checkout work?",
-    a: "Sign in with your email and password (or create an account). Insider and VIP memberships unlock perks. Checkout runs through Stripe once live keys are configured. Direct booking or collaboration questions go to 10ktjaybooking@gmail.com — admins can also reply from /admin via Resend.",
-  },
-];
+type FaqItem = { id: string; q: string; a: string };
+
+const FALLBACK_FAQS: FaqItem[] = DEFAULT_FAQS.map((faq, index) => ({
+  id: `fallback-${index}`,
+  q: faq.question,
+  a: faq.answer,
+}));
 
 export function HomeStore() {
   const {
@@ -84,9 +47,17 @@ export function HomeStore() {
   const [genre, setGenre] = useState("All");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [catalog, setCatalog] = useState<Beat[]>(BEATS);
-  const basic = LICENSES[0];
-  const premium = LICENSES[1];
-  const exclusive = LICENSES[2];
+  const [faqs, setFaqs] = useState<FaqItem[]>(FALLBACK_FAQS);
+  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [sections, setSections] = useState<SiteSection[]>(DEFAULT_SITE_SECTIONS);
+  const basic = { ...LICENSES[0], price: settings.license_basic };
+  const premium = { ...LICENSES[1], price: settings.license_premium };
+  const exclusive = { ...LICENSES[2], price: settings.license_exclusive };
+
+  function sectionVisible(id: string) {
+    const row = sections.find((section) => section.id === id);
+    return row ? row.is_visible : true;
+  }
 
   useEffect(() => {
     const client = createClientOrNull();
@@ -98,6 +69,31 @@ export function HomeStore() {
       })
       .catch(() => {
         /* keep local BEATS mock */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/site/content")
+      .then((response) => response.json())
+      .then((data: {
+        ok?: boolean;
+        faqs?: Array<{ id: string; question: string; answer: string }>;
+        settings?: SiteSettings;
+        sections?: SiteSection[];
+      }) => {
+        if (!active || !data?.ok) return;
+        if (data.settings) setSettings(data.settings);
+        if (data.sections?.length) setSections(data.sections);
+        if (data.faqs?.length) {
+          setFaqs(data.faqs.map((faq) => ({ id: faq.id, q: faq.question, a: faq.answer })));
+        }
+      })
+      .catch(() => {
+        /* keep static fallbacks */
       });
     return () => {
       active = false;
@@ -127,6 +123,7 @@ export function HomeStore() {
         </div>
       </div>
 
+      {sectionVisible("hero") ? (
       <section className="relative overflow-hidden border-b border-white/12">
         <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#4A0516]/35 via-transparent to-[#050507]" aria-hidden="true" />
         <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[55%] px-2 sm:px-8" aria-hidden="true">
@@ -145,21 +142,22 @@ export function HomeStore() {
         <div className="relative mx-auto max-w-7xl px-4 py-14 sm:px-6 sm:py-20 lg:py-24">
           <p className="text-sm font-semibold tracking-[0.2em] text-[#C81D48] uppercase">Untagged · Instant · Pro Tools Ready</p>
           <h1 className="mt-4 max-w-4xl font-display text-[clamp(2rem,9vw,4.5rem)] leading-[0.92] font-bold tracking-tight break-words text-white">
-            {BRAND_NAME}
+            {settings.hero_headline || BRAND_NAME}
           </h1>
           <p className="mt-5 max-w-xl text-base leading-7 text-[#E5E7EB] sm:text-lg">
-            Shop leases the way a real beat store should feel — clear licenses, stems when you need them, and a cart that
-            stays with you while the player keeps playing.
+            {settings.hero_subheadline}
           </p>
           <a
             href="#catalog"
             className="mt-8 inline-flex items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-6 py-3 text-sm font-semibold text-white shadow-[0_0_24px_rgba(158,16,50,0.45)] transition hover:brightness-110 active:scale-[0.98]"
           >
-            Shop the catalog
+            {settings.hero_cta}
           </a>
         </div>
       </section>
+      ) : null}
 
+      {sectionVisible("catalog") ? (
       <section id="catalog" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-10">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
@@ -388,15 +386,17 @@ export function HomeStore() {
           </aside>
         </div>
       </section>
+      ) : null}
 
+      {sectionVisible("faq") ? (
       <section className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 py-10">
           <h2 className="font-display text-2xl font-semibold text-foreground">Questions</h2>
           <div className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
-            {FAQS.map((item, index) => {
+            {faqs.map((item, index) => {
               const open = openFaq === index;
               return (
-                <div key={item.q}>
+                <div key={item.id}>
                   <button
                     type="button"
                     className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-white/[0.03]"
@@ -425,6 +425,7 @@ export function HomeStore() {
           </div>
         </div>
       </section>
+      ) : null}
     </div>
   );
 }

@@ -128,11 +128,23 @@ export async function POST(request: Request) {
     });
 
     if (mastering) {
+      let masteringCents = 500;
+      try {
+        const { createAdminClient } = await import("@/lib/supabase/admin");
+        const { loadSettings } = await import("@/lib/owner-cms-server");
+        const admin = createAdminClient();
+        if (admin) {
+          const settings = await loadSettings(admin);
+          masteringCents = Math.round(Number(settings.mastering_addon || 5) * 100);
+        }
+      } catch {
+        /* keep $5 default */
+      }
       lineItems.push({
         quantity: 1,
         price_data: {
           currency: "usd",
-          unit_amount: 500,
+          unit_amount: masteringCents,
           product_data: {
             name: "Instant AI Mastering",
             description: "Optional loudness pass on leased files",

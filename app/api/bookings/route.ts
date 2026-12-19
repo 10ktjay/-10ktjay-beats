@@ -36,7 +36,20 @@ export async function POST(request: Request) {
   const rightsCleared = text(form, "rightsCleared") === "true";
   const upload = form.get("stems");
   const file = upload instanceof File && upload.size > 0 ? upload : null;
-  const pack = packageById(packageId);
+  let pack = packageById(packageId);
+  try {
+    const { createAdminClient } = await import("@/lib/supabase/admin");
+    const { loadPackages } = await import("@/lib/owner-cms-server");
+    const { toMixPackage } = await import("@/lib/site-cms");
+    const admin = createAdminClient();
+    if (admin) {
+      const rows = await loadPackages(admin, true);
+      const match = rows.find((row) => row.id === packageId);
+      if (match) pack = toMixPackage(match);
+    }
+  } catch {
+    /* keep static package */
+  }
   const inbox = getBookingInbox();
 
   if (name.length < 2) return error("Add the client's full legal name.");
