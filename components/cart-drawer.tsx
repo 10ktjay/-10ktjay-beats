@@ -38,7 +38,8 @@ export function CartDrawer() {
             price: item.price,
           })),
           mastering,
-          email: user?.email,
+          masteringAddon: mastering,
+          email: user?.email ?? "",
           promoCode: promo?.code ?? "",
           promotionCodeId: promo?.promotionCodeId ?? "",
         }),
@@ -52,6 +53,7 @@ export function CartDrawer() {
       } | null;
       if (!response.ok || !data?.ok || !data.url) {
         setNote(data?.error ?? "Checkout failed. Try again.");
+        console.error("[cart checkout]", data?.error ?? response.status);
         return;
       }
       if (data.stubbed) {
