@@ -129,6 +129,7 @@ export async function fetchPublicReactions(client: SupabaseClient): Promise<Reac
       "id,user_id,artist_name,track_title,genre,location,bio,track_url,status,created_at,social_handle,consent_public,feedback_focus",
     )
     .eq("consent_public", true)
+    .eq("is_hidden", false)
     .order("created_at", { ascending: false })
     .limit(40);
   if (error) throw error;

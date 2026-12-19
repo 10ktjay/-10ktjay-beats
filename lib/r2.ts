@@ -1,4 +1,4 @@
-import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
 import { resolveContentType } from "@/lib/safe-upload";
@@ -140,6 +140,25 @@ export type R2Folder =
   | "videos"
   | "ab-demos"
   | "misc";
+
+/** Best-effort delete of an R2 object. Never throws — logs and returns false on failure. */
+export async function deleteFromR2(keyOrUrl: string | null | undefined): Promise<boolean> {
+  const key = extractR2Key(keyOrUrl);
+  if (!key) return false;
+  const config = getR2Config();
+  if (!config) {
+    console.info("[r2:delete:stub]", key);
+    return false;
+  }
+  try {
+    const client = createR2Client(config);
+    await client.send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }));
+    return true;
+  } catch (err) {
+    console.error("[r2:delete]", key, err instanceof Error ? err.message : err);
+    return false;
+  }
+}
 
 export async function uploadToR2(
   file: File,

@@ -16,6 +16,7 @@ export async function GET() {
       "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,media_attachments,topic,completed_at",
     )
     .eq("status", "approved")
+    .eq("is_hidden", false)
     .order("created_at", { ascending: false })
     .limit(80);
 

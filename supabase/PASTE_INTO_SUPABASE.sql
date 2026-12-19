@@ -268,6 +268,7 @@ alter table public.reactions
   add column if not exists lat double precision,
   add column if not exists lng double precision,
   add column if not exists completed_at timestamptz,
+  add column if not exists is_hidden boolean not null default false,
   add column if not exists attestation_hash text;
 
 update public.reactions
@@ -282,12 +283,14 @@ alter table public.qa_questions
   add column if not exists lat double precision,
   add column if not exists lng double precision,
   add column if not exists completed_at timestamptz,
+  add column if not exists is_hidden boolean not null default false,
   add column if not exists attestation_hash text,
   add column if not exists show_name boolean default false;
 
 alter table public.anonymous_stories
   add column if not exists media_attachments jsonb default '[]'::jsonb,
   add column if not exists completed_at timestamptz,
+  add column if not exists is_hidden boolean not null default false,
   add column if not exists topic text;
 
 comment on column public.reactions.media_attachments is 'JSON array of {type,url,r2_key,mime,name}';
@@ -487,6 +490,7 @@ create policy "Anyone can read public reactions"
   to anon, authenticated
   using (
     consent_public = true
+    and coalesce(is_hidden, false) = false
     and (
       status ilike '%complete%'
       or status ilike '%feature%'
@@ -639,14 +643,32 @@ create policy "Owners update stories"
     )
   );
 
+-- ---------------------------------------------------------------------------
+-- Hide from public site (Live Desk Hide / Show)
+-- (also in migrations/20261219_submissions_hide_flag.sql)
+-- ---------------------------------------------------------------------------
+
+alter table public.reactions
+  add column if not exists is_hidden boolean not null default false;
+
+alter table public.qa_questions
+  add column if not exists is_hidden boolean not null default false;
+
+alter table public.anonymous_stories
+  add column if not exists is_hidden boolean not null default false;
+
+create index if not exists reactions_is_hidden_idx on public.reactions (is_hidden);
+create index if not exists qa_questions_is_hidden_idx on public.qa_questions (is_hidden);
+create index if not exists anonymous_stories_is_hidden_idx on public.anonymous_stories (is_hidden);
+
 drop policy if exists "Anyone can read answered QA" on public.qa_questions;
 create policy "Anyone can read answered QA"
   on public.qa_questions for select
   to anon, authenticated
-  using (status in ('answered', 'completed'));
+  using (status in ('answered', 'completed') and is_hidden = false);
 
 drop policy if exists "Anyone can read approved stories" on public.anonymous_stories;
 create policy "Anyone can read approved stories"
   on public.anonymous_stories for select
   to anon, authenticated
-  using (status in ('approved', 'completed'));
+  using (status in ('approved', 'completed') and is_hidden = false);

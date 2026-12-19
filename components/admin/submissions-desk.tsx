@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { canAccessAdminTab } from "@/lib/auth/permissions";
+import { canAccessAdminTab, isOwnerAccount } from "@/lib/auth/permissions";
 import { hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/hub";
 import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
@@ -15,7 +15,7 @@ const LiveMap = dynamic(() => import("@/components/live-map"), {
   loading: () => <div className="grid h-full place-items-center text-sm text-muted">Loading map…</div>,
 });
 
-type FilterId = "all" | "reactions" | "qa" | "stories" | "pending" | "completed";
+type FilterId = "all" | "reactions" | "qa" | "stories" | "pending" | "completed" | "hidden";
 
 const FILTERS: { id: FilterId; label: string }[] = [
   { id: "all", label: "All" },
@@ -24,6 +24,7 @@ const FILTERS: { id: FilterId; label: string }[] = [
   { id: "stories", label: "Stories" },
   { id: "pending", label: "Pending" },
   { id: "completed", label: "Completed" },
+  { id: "hidden", label: "Hidden" },
 ];
 
 export function SubmissionsDesk({
@@ -35,12 +36,15 @@ export function SubmissionsDesk({
 }) {
   const { user, loading } = useAuth();
   const access = { email: user?.email, permissions: user?.permissions };
+  const isOwner = isOwnerAccount({ email: user?.email, role: user?.role });
   const [filter, setFilter] = useState<FilterId>(streamSafe ? "pending" : "all");
   const [items, setItems] = useState<HubPin[]>([]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
   const [answer, setAnswer] = useState("");
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [pending, setPending] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const allowed =
     canAccessAdminTab(access, "submissions") || canAccessAdminTab(access, "live");
@@ -73,6 +77,16 @@ export function SubmissionsDesk({
     void load();
   }, [load]);
 
+  useEffect(() => {
+    setConfirmDelete(false);
+  }, [activeKey]);
+
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 3200);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const active = items.find((item) => `${item.kind}:${item.id}` === activeKey) ?? null;
   const mapArtists = useMemo(() => {
     if (!active) return [];
@@ -90,6 +104,7 @@ export function SubmissionsDesk({
     const targetKey = `${target.kind}:${target.id}`;
     setPending(true);
     setError("");
+    setNotice("");
     try {
       const response =
         action === "complete"
@@ -110,7 +125,7 @@ export function SubmissionsDesk({
             });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? `Mark Completed failed (${response.status}).`);
+        setError(data?.error ?? `Action failed (${response.status}).`);
         return;
       }
 
@@ -130,10 +145,99 @@ export function SubmissionsDesk({
           );
         }
         setAnswer("");
+        setNotice("Marked completed.");
       } else if (action === "answer" || action === "approve") {
         setAnswer("");
+        setNotice(action === "answer" ? "Answer published." : "Story approved.");
       }
 
+      await load();
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function toggleVisibility() {
+    if (!active) return;
+    if (!isOwner) {
+      setError("Only the Master Owner can hide or show submissions on the public site.");
+      return;
+    }
+    const target = active;
+    const targetKey = `${target.kind}:${target.id}`;
+    const nextHidden = !Boolean(target.isHidden);
+    setPending(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch("/api/admin/submissions/visibility", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: target.id,
+          kind: target.kind as HubKind,
+          isHidden: nextHidden,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        isHidden?: boolean;
+      } | null;
+      if (!response.ok || !data?.ok) {
+        setError(data?.error ?? `Visibility update failed (${response.status}).`);
+        return;
+      }
+
+      const hidden = Boolean(data.isHidden ?? nextHidden);
+      if (filter === "hidden" && !hidden) {
+        const remaining = items.filter((item) => `${item.kind}:${item.id}` !== targetKey);
+        setItems(remaining);
+        setActiveKey(remaining[0] ? `${remaining[0].kind}:${remaining[0].id}` : null);
+      } else {
+        setItems((prev) =>
+          prev.map((item) =>
+            `${item.kind}:${item.id}` === targetKey ? { ...item, isHidden: hidden } : item,
+          ),
+        );
+      }
+      setNotice(hidden ? "Hidden from public site." : "Now visible on public site.");
+      await load();
+    } catch {
+      setError("Could not reach the server. Check your connection and try again.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function deleteSubmission() {
+    if (!active) return;
+    if (!isOwner) {
+      setError("Only the Master Owner can permanently delete submissions.");
+      return;
+    }
+    const target = active;
+    const targetKey = `${target.kind}:${target.id}`;
+    setPending(true);
+    setError("");
+    setNotice("");
+    try {
+      const response = await fetch(
+        `/api/admin/submissions/${encodeURIComponent(target.id)}?kind=${encodeURIComponent(target.kind)}`,
+        { method: "DELETE" },
+      );
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!response.ok || !data?.ok) {
+        setError(data?.error ?? `Delete failed (${response.status}).`);
+        return;
+      }
+      const remaining = items.filter((item) => `${item.kind}:${item.id}` !== targetKey);
+      setItems(remaining);
+      setActiveKey(remaining[0] ? `${remaining[0].kind}:${remaining[0].id}` : null);
+      setConfirmDelete(false);
+      setNotice("Submission permanently deleted.");
       await load();
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
@@ -204,6 +308,11 @@ export function SubmissionsDesk({
           <Banner tone="error">{error}</Banner>
         </div>
       ) : null}
+      {notice ? (
+        <div className={cx("pt-2", !embedded && "mx-auto max-w-7xl px-4")}>
+          <Banner tone="ok">{notice}</Banner>
+        </div>
+      ) : null}
 
       <div
         className={cx(
@@ -231,11 +340,16 @@ export function SubmissionsDesk({
                   >
                     <p className="text-[10px] font-semibold tracking-wide text-gold uppercase">
                       {kindLabel(item.kind)}
+                      {item.isHidden ? (
+                        <span className="ml-2 tracking-wide text-[#C81D48]">· Hidden</span>
+                      ) : null}
                     </p>
                     <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
                     <p className="truncate text-xs text-muted">
                       {item.authorName || "Anonymous"} ·{" "}
-                      {item.status === "completed" || Boolean(item.completedAt) ? (
+                      {item.isHidden ? (
+                        <span className="font-semibold text-[#C81D48]">Hidden</span>
+                      ) : item.status === "completed" || Boolean(item.completedAt) ? (
                         <span className="font-semibold text-[#C81D48]">Completed</span>
                       ) : (
                         item.status
@@ -253,6 +367,11 @@ export function SubmissionsDesk({
             <div className="flex flex-col border-b border-line p-5 lg:border-r lg:border-b-0">
               <p className="text-xs font-semibold tracking-wide text-gold uppercase">
                 {kindLabel(active.kind)} · Now on stage
+                {active.isHidden ? (
+                  <span className="ml-2 rounded-full border border-[#C81D48]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#C81D48]">
+                    Hidden
+                  </span>
+                ) : null}
               </p>
               <h2 className="mt-2 font-display text-3xl font-semibold text-foreground">{active.title}</h2>
               <p className="mt-1 text-sm text-secondary">
@@ -288,47 +407,79 @@ export function SubmissionsDesk({
                 </div>
               ) : null}
 
-              <div className="mt-4 flex flex-wrap gap-2">
-                {active.kind === "story" ? (
-                  <>
-                    <button
-                      type="button"
-                      className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-secondary hover:border-gold hover:text-foreground"
-                      disabled={pending}
-                      onClick={() => void runAction("approve")}
-                    >
-                      Approve
-                    </button>
-                    <button
-                      type="button"
-                      className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-secondary hover:border-gold hover:text-foreground"
-                      disabled={pending}
-                      onClick={() => void runAction("hide")}
-                    >
-                      Hide
-                    </button>
-                  </>
-                ) : null}
-                {active.kind === "qa" ? (
+              {active.kind === "story" ? (
+                <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
                     className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-secondary hover:border-gold hover:text-foreground"
                     disabled={pending}
-                    onClick={() => void runAction("hide")}
+                    onClick={() => void runAction("approve")}
                   >
-                    Hide
+                    Approve
                   </button>
+                </div>
+              ) : null}
+
+              <div className="mt-auto space-y-3 pt-6">
+                <button
+                  type="button"
+                  className={cx(primaryButton, "w-full py-4 text-base")}
+                  disabled={pending}
+                  onClick={() => void runAction("complete")}
+                >
+                  {pending ? "Saving…" : "Mark Completed"}
+                </button>
+
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <button
+                    type="button"
+                    className="rounded-full border border-[#C81D48]/45 bg-[#9E1032]/15 px-3 py-3 text-sm font-semibold text-[#C81D48] transition hover:border-[#C81D48] hover:bg-[#9E1032]/25 disabled:opacity-50"
+                    disabled={pending || !isOwner}
+                    onClick={() => void toggleVisibility()}
+                    title={isOwner ? undefined : "Master Owner only"}
+                  >
+                    {active.isHidden ? "Show on site" : "Hide from site"}
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full border border-[#9E1032] px-3 py-3 text-sm font-semibold text-[#C81D48] transition hover:bg-[#9E1032]/20 disabled:opacity-50"
+                    disabled={pending || !isOwner}
+                    onClick={() => setConfirmDelete(true)}
+                    title={isOwner ? undefined : "Master Owner only"}
+                  >
+                    Delete
+                  </button>
+                </div>
+
+                {confirmDelete ? (
+                  <div className="rounded-2xl border border-[#C81D48]/40 bg-[#9E1032]/10 p-4">
+                    <p className="text-sm font-semibold text-foreground">
+                      Are you sure you want to permanently delete this submission?
+                    </p>
+                    <p className="mt-1 text-xs text-secondary">
+                      This removes the database row and best-effort deletes uploaded media from R2.
+                    </p>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className="rounded-full bg-[#9E1032] px-4 py-2 text-xs font-semibold text-white hover:bg-[#C81D48] disabled:opacity-50"
+                        disabled={pending}
+                        onClick={() => void deleteSubmission()}
+                      >
+                        {pending ? "Deleting…" : "Yes, delete forever"}
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded-full border border-line px-4 py-2 text-xs font-semibold text-secondary"
+                        disabled={pending}
+                        onClick={() => setConfirmDelete(false)}
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
                 ) : null}
               </div>
-
-              <button
-                type="button"
-                className={cx(primaryButton, "mt-auto w-full py-4 text-base")}
-                disabled={pending}
-                onClick={() => void runAction("complete")}
-              >
-                {pending ? "Saving…" : "Mark Completed"}
-              </button>
             </div>
 
             <div className="relative min-h-[320px] bg-canvas">

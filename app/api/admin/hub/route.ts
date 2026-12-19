@@ -34,17 +34,21 @@ export async function GET(request: Request) {
 
   const items: HubPin[] = [];
 
-  if (canReact && (filter === "all" || filter === "reactions" || filter === "pending" || filter === "completed")) {
+  const statusFilters = ["all", "reactions", "qa", "stories", "pending", "completed", "hidden"] as const;
+  const includeFilter = (statusFilters as readonly string[]).includes(filter);
+
+  if (canReact && includeFilter && filter !== "qa" && filter !== "stories") {
     let query = admin
       .from("reactions")
       .select(
-        "id,artist_name,track_title,bio,location,location_text,lat,lng,social_handle,status,created_at,completed_at,media_attachments,track_url,genre,feedback_focus",
+        "id,artist_name,track_title,bio,location,location_text,lat,lng,social_handle,status,created_at,completed_at,is_hidden,media_attachments,track_url,genre,feedback_focus",
       )
       .order("created_at", { ascending: false })
       .limit(100);
     // Pending / Completed tabs key off exact status === 'completed'
     if (filter === "pending") query = query.neq("status", "completed");
     if (filter === "completed") query = query.eq("status", "completed");
+    if (filter === "hidden") query = query.eq("is_hidden", true);
     const { data } = await query;
     for (const row of data ?? []) {
       const media = await resolveMediaAttachments(mergeReactionMedia(row.media_attachments, row.track_url));
@@ -63,20 +67,22 @@ export async function GET(request: Request) {
         status: displayStatus(row.status, row.completed_at),
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,
+        isHidden: Boolean(row.is_hidden),
       });
     }
   }
 
-  if (canQa && (filter === "all" || filter === "qa" || filter === "pending" || filter === "completed")) {
+  if (canQa && includeFilter && filter !== "reactions" && filter !== "stories") {
     let query = admin
       .from("qa_questions")
       .select(
-        "id,author_name,topic,question,answer,status,created_at,completed_at,location_text,lat,lng,media_attachments,show_name",
+        "id,author_name,topic,question,answer,status,created_at,completed_at,is_hidden,location_text,lat,lng,media_attachments,show_name",
       )
       .order("created_at", { ascending: false })
       .limit(100);
     if (filter === "pending") query = query.neq("status", "completed");
     if (filter === "completed") query = query.eq("status", "completed");
+    if (filter === "hidden") query = query.eq("is_hidden", true);
     const { data } = await query;
     for (const row of data ?? []) {
       items.push({
@@ -93,20 +99,22 @@ export async function GET(request: Request) {
         status: displayStatus(row.status, row.completed_at),
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,
+        isHidden: Boolean(row.is_hidden),
       });
     }
   }
 
-  if (canStories && (filter === "all" || filter === "stories" || filter === "pending" || filter === "completed")) {
+  if (canStories && includeFilter && filter !== "reactions" && filter !== "qa") {
     let query = admin
       .from("anonymous_stories")
       .select(
-        "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,completed_at,media_attachments,topic",
+        "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,completed_at,is_hidden,media_attachments,topic",
       )
       .order("created_at", { ascending: false })
       .limit(100);
     if (filter === "pending") query = query.neq("status", "completed");
     if (filter === "completed") query = query.eq("status", "completed");
+    if (filter === "hidden") query = query.eq("is_hidden", true);
     const { data } = await query;
     for (const row of data ?? []) {
       items.push({
@@ -123,6 +131,7 @@ export async function GET(request: Request) {
         status: displayStatus(row.status, row.completed_at),
         createdAt: row.created_at ?? "",
         completedAt: row.completed_at ?? null,
+        isHidden: Boolean(row.is_hidden),
       });
     }
   }

@@ -3,6 +3,19 @@ import { extractR2Key, resolvePlayableUrl } from "@/lib/r2";
 
 export type HubKind = "reaction" | "qa" | "story";
 
+export type HubTable = "reactions" | "qa_questions" | "anonymous_stories";
+
+export function hubTableForKind(kind: HubKind): HubTable {
+  if (kind === "reaction") return "reactions";
+  if (kind === "qa") return "qa_questions";
+  return "anonymous_stories";
+}
+
+export function parseHubKind(value: unknown): HubKind | null {
+  if (value === "reaction" || value === "qa" || value === "story") return value;
+  return null;
+}
+
 export type MediaAttachment = {
   type: "audio" | "video" | "image" | "link";
   url: string;
@@ -26,6 +39,7 @@ export type HubPin = {
   status: string;
   createdAt: string;
   completedAt?: string | null;
+  isHidden?: boolean;
 };
 
 export function parseMediaAttachments(value: unknown): MediaAttachment[] {

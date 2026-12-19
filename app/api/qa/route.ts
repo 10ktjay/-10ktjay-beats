@@ -19,6 +19,7 @@ export async function GET() {
       "id,author_name,topic,question,answer,status,created_at,answered_at,location_text,lat,lng,media_attachments,show_name,completed_at",
     )
     .eq("status", "answered")
+    .eq("is_hidden", false)
     .order("answered_at", { ascending: false })
     .limit(50);
 

@@ -21,6 +21,7 @@ export async function GET(request: Request) {
         "id,artist_name,track_title,bio,location,location_text,lat,lng,social_handle,status,created_at,completed_at,media_attachments,consent_public,track_url",
       )
       .eq("consent_public", true)
+      .eq("is_hidden", false)
       .order("created_at", { ascending: false })
       .limit(60);
     for (const row of data ?? []) {
@@ -50,6 +51,7 @@ export async function GET(request: Request) {
         "id,author_name,topic,question,answer,status,created_at,completed_at,location_text,lat,lng,media_attachments,show_name",
       )
       .in("status", ["answered", "completed"])
+      .eq("is_hidden", false)
       .order("created_at", { ascending: false })
       .limit(60);
     for (const row of data ?? []) {
@@ -78,6 +80,7 @@ export async function GET(request: Request) {
         "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,completed_at,media_attachments,topic",
       )
       .in("status", ["approved", "completed"])
+      .eq("is_hidden", false)
       .order("created_at", { ascending: false })
       .limit(60);
     for (const row of data ?? []) {
