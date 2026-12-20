@@ -28,6 +28,7 @@ import {
   updateProfileRow,
   upsertProfile,
 } from "@/lib/supabase/studio";
+import { EmailConfirmRequiredError, formatAuthError } from "@/lib/auth/errors";
 import { readAuthCallbackFromLocation, stripAuthParamsFromUrl } from "@/lib/auth/recovery";
 import { createClientOrNull } from "@/utils/supabase/client";
 
@@ -321,10 +322,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const daw = input.daw || "Avid Pro Tools";
 
       if (authMode === "signup") {
+        const emailRedirectTo =
+          typeof window !== "undefined" ? `${window.location.origin}/account` : undefined;
         const { data, error } = await client.auth.signUp({
           email,
           password,
           options: {
+            emailRedirectTo,
             data: {
               display_name: displayName,
               membership_tier: tier,
@@ -332,17 +336,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
           },
         });
-        if (error) throw error;
-        const userId = data.user?.id;
-        if (!userId) throw new Error("Signup succeeded but no user was returned. Confirm email if required.");
+        if (error) throw new Error(formatAuthError(error));
 
-        const profile = await upsertProfile(client, userId, {
-          display_name: displayName,
-          email,
-          daw,
-          membership_tier: tier,
-          email_notifications: true,
-        });
+        const userId = data.user?.id;
+        // Supabase often returns a user with empty identities when the email is already taken.
+        if (data.user && (!data.user.identities || data.user.identities.length === 0)) {
+          throw new Error("An account with this email already exists—try signing in.");
+        }
+        if (!userId) {
+          throw new Error("Signup did not return a user. Try again or check your email for a confirmation link.");
+        }
+
+        // Email confirmation enabled: session is null until the user clicks the link.
+        if (!data.session) {
+          throw new EmailConfirmRequiredError(email);
+        }
+
+        let profile: AuthUser;
+        try {
+          profile = await upsertProfile(client, userId, {
+            display_name: displayName,
+            email,
+            daw,
+            membership_tier: tier,
+            email_notifications: true,
+          });
+        } catch (profileErr) {
+          // Auth succeeded — don't hide the real PostgREST/RLS message behind a generic auth failure.
+          console.error("[auth] profile upsert after signup failed", profileErr);
+          throw new Error(formatAuthError(profileErr, "Account created, but profile save failed. Try signing in."));
+        }
 
         try {
           await insertActivity(client, userId, {
@@ -366,19 +389,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
 
       const { data, error } = await client.auth.signInWithPassword({ email, password });
-      if (error) throw error;
+      if (error) throw new Error(formatAuthError(error));
       const userId = data.user?.id;
       if (!userId) throw new Error("Sign in failed.");
 
       let profile = await fetchProfile(client, userId);
       if (!profile) {
-        profile = await upsertProfile(client, userId, {
-          display_name: displayName,
-          email,
-          daw,
-          membership_tier: "free",
-          email_notifications: true,
-        });
+        try {
+          profile = await upsertProfile(client, userId, {
+            display_name: displayName,
+            email,
+            daw,
+            membership_tier: "free",
+            email_notifications: true,
+          });
+        } catch (profileErr) {
+          throw new Error(formatAuthError(profileErr, "Signed in, but profile could not be loaded."));
+        }
       }
 
       setUser(profile);

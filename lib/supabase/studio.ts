@@ -64,7 +64,9 @@ export async function upsertProfile(
       "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id",
     )
     .single();
-  if (error) throw error;
+  if (error) {
+    throw new Error(error.message || "Could not save profile.");
+  }
   return mapProfileToUser(data);
 }
 

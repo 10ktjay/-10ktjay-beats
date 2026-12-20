@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { ACCOUNT_TIERS, type AccountTierId } from "@/lib/account-data";
+import { EmailConfirmRequiredError, formatAuthError } from "@/lib/auth/errors";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, isEmail, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
@@ -171,7 +172,17 @@ export function AuthModal() {
       closeAuth();
       router.push("/studio");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not authenticate.");
+      if (err instanceof EmailConfirmRequiredError) {
+        setError("");
+        setNote(
+          `Account created for ${err.email}. Check your email to confirm, then sign in.`,
+        );
+        setAuthMode("signin");
+        return;
+      }
+      const message = formatAuthError(err);
+      console.error("[auth-modal] authenticate failed", err);
+      setError(message);
     } finally {
       setPending(false);
     }
