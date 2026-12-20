@@ -356,7 +356,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             emailRedirectTo,
             data: {
               display_name: displayName,
-              membership_tier: tier,
+              membership_tier: "free",
               daw,
             },
           },
@@ -383,7 +383,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             display_name: displayName,
             email,
             daw,
-            membership_tier: tier,
+            membership_tier: "free",
             email_notifications: true,
           });
         } catch (profileErr) {
@@ -395,11 +395,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
           await insertActivity(client, userId, {
             kind: "account",
-            title: `Account created · ${tierName(tier)}`,
+            title: `Account created · ${tierName("free")}`,
             detail:
               tier === "free"
                 ? "Free plan activated for Your studio tracking"
-                : `${tierName(tier)} selected — Stripe checkout stubbed; profile saved to Supabase`,
+                : `${tierName(tier)} selected — complete Stripe checkout to activate (starts on Free)`,
           });
         } catch {
           /* activity insert may be RLS-limited until policies allow */
@@ -642,12 +642,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const setTier = useCallback(
     async (tier: AccountTierId) => {
       const previous = user?.tier ?? "free";
-      const stubCheckout = tier !== "free";
-      const client = createClientOrNull();
+      // Paid tiers go through /api/account/membership (service role / Stripe only) — never client RLS write.
+      const response = await fetch("/api/account/membership", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tier }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        stubbed?: boolean;
+      } | null;
+      if (!response.ok || !data?.ok) {
+        throw new Error(data?.error ?? "Could not update membership.");
+      }
 
+      const stubCheckout = Boolean(data.stubbed);
+      setUser((prev) => (prev ? { ...prev, tier } : prev));
+
+      const client = createClientOrNull();
       if (client && user?.id) {
-        const profile = await updateProfileRow(client, user.id, { membership_tier: tier });
-        setUser(profile);
         try {
           await insertActivity(client, user.id, {
             kind: "account",
@@ -666,18 +680,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             at: stamp(),
           });
         }
-        return { stubCheckout };
+      } else {
+        pushLocalLog({
+          kind: "account",
+          title: previous === tier ? "Tier confirmed" : "Tier changed",
+          detail: `${tierName(previous)} → ${tierName(tier)}${
+            stubCheckout ? " · Stripe checkout stubbed" : ""
+          }`,
+          at: stamp(),
+        });
       }
-
-      setUser((prev) => (prev ? { ...prev, tier } : prev));
-      pushLocalLog({
-        kind: "account",
-        title: previous === tier ? "Tier confirmed" : "Tier changed",
-        detail: `${tierName(previous)} → ${tierName(tier)}${
-          stubCheckout ? " · Stripe checkout stubbed (connect keys in .env.example)" : ""
-        }`,
-        at: stamp(),
-      });
       return { stubCheckout };
     },
     [pushLocalLog, user],

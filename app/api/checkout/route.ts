@@ -1,5 +1,6 @@
 import { licenseById } from "@/lib/catalog";
 import { normalizePromoCode, stubPromoLookup } from "@/lib/promo";
+import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
 import {
   dollarsToCents,
   getSiteUrl,
@@ -8,6 +9,7 @@ import {
   mapStripeError,
   truncateStripeMeta,
 } from "@/lib/stripe";
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import type { LicenseId } from "@/lib/types";
 import { createClientOrNull } from "@/utils/supabase/server";
 import type Stripe from "stripe";
@@ -16,10 +18,87 @@ type CartLine = {
   beatId: string;
   title: string;
   license: LicenseId;
-  price: number;
+  /** Ignored — price is resolved server-side. */
+  price?: number;
 };
 
 const LICENSE_IDS = new Set<LicenseId>(["basic", "premium", "exclusive"]);
+
+type ResolvedCartLine = {
+  beatId: string;
+  title: string;
+  license: LicenseId;
+  price: number;
+};
+
+async function loadLicensePriceSheet() {
+  const defaults = {
+    basic: DEFAULT_SITE_SETTINGS.license_basic,
+    premium: DEFAULT_SITE_SETTINGS.license_premium,
+    exclusive: DEFAULT_SITE_SETTINGS.license_exclusive,
+    mastering: DEFAULT_SITE_SETTINGS.mastering_addon,
+  };
+  try {
+    const { loadSettings } = await import("@/lib/owner-cms-server");
+    const admin = createServiceRoleClient() ?? createAdminClient();
+    if (!admin) return defaults;
+    const settings = await loadSettings(admin);
+    return {
+      basic: Number(settings.license_basic) || defaults.basic,
+      premium: Number(settings.license_premium) || defaults.premium,
+      exclusive: Number(settings.license_exclusive) || defaults.exclusive,
+      mastering: Number(settings.mastering_addon) || defaults.mastering,
+    };
+  } catch {
+    return defaults;
+  }
+}
+
+async function resolveBeatLicensePrice(
+  beatId: string,
+  license: LicenseId,
+  sheet: Awaited<ReturnType<typeof loadLicensePriceSheet>>,
+) {
+  const sheetPrice =
+    license === "basic" ? sheet.basic : license === "premium" ? sheet.premium : sheet.exclusive;
+
+  // Prefer per-beat prices when present (uploads / beats table).
+  const admin = createServiceRoleClient() ?? createAdminClient();
+  if (!admin) return sheetPrice;
+
+  const bareId = beatId.startsWith("upload-") ? beatId.slice("upload-".length) : beatId;
+
+  if (beatId.startsWith("upload-")) {
+    const { data } = await admin
+      .from("uploads")
+      .select("title,metadata,status")
+      .eq("id", bareId)
+      .eq("status", "published")
+      .maybeSingle();
+    const meta = data?.metadata && typeof data.metadata === "object" ? (data.metadata as Record<string, unknown>) : {};
+    const key =
+      license === "basic" ? "price_basic" : license === "premium" ? "price_premium" : "price_exclusive";
+    const n = Number(meta[key]);
+    if (Number.isFinite(n) && n > 0) return n;
+    return sheetPrice;
+  }
+
+  const { data } = await admin
+    .from("beats")
+    .select("title,price_basic,price_premium,price_exclusive,is_published")
+    .eq("id", bareId)
+    .maybeSingle();
+  if (!data) return sheetPrice;
+  const col =
+    license === "basic"
+      ? data.price_basic
+      : license === "premium"
+        ? data.price_premium
+        : data.price_exclusive;
+  const n = Number(col);
+  if (Number.isFinite(n) && n > 0) return n;
+  return sheetPrice;
+}
 
 export async function POST(request: Request) {
   try {
@@ -55,7 +134,7 @@ export async function POST(request: Request) {
     }
 
     for (const item of items) {
-      if (!item?.beatId || !item?.title || typeof item.price !== "number" || !Number.isFinite(item.price)) {
+      if (!item?.beatId || !item?.title) {
         return Response.json({ ok: false, error: "Cart items are invalid." }, { status: 400 });
       }
       if (!LICENSE_IDS.has(item.license)) {
@@ -64,14 +143,26 @@ export async function POST(request: Request) {
           { status: 400 },
         );
       }
-      if (item.price <= 0) {
-        return Response.json({ ok: false, error: "Cart prices are invalid." }, { status: 400 });
-      }
       try {
         licenseById(item.license);
       } catch {
         return Response.json({ ok: false, error: "Unknown license tier." }, { status: 400 });
       }
+    }
+
+    const priceSheet = await loadLicensePriceSheet();
+    const pricedItems: ResolvedCartLine[] = [];
+    for (const item of items) {
+      const price = await resolveBeatLicensePrice(item.beatId, item.license, priceSheet);
+      if (!Number.isFinite(price) || price <= 0) {
+        return Response.json({ ok: false, error: "Cart prices are invalid." }, { status: 400 });
+      }
+      pricedItems.push({
+        beatId: item.beatId,
+        title: item.title.slice(0, 120),
+        license: item.license,
+        price,
+      });
     }
 
     const siteUrl = getSiteUrl(request);
@@ -89,7 +180,7 @@ export async function POST(request: Request) {
     if (!isStripeConfigured()) {
       const stub = promoCode ? stubPromoLookup(promoCode) : null;
       console.info("[stripe:stub] checkout payment", {
-        items: items.map((item) => `${item.title}:${item.license}`),
+        items: pricedItems.map((item) => `${item.title}:${item.license}:${item.price}`),
         mastering,
         promo: stub?.code ?? null,
         userId: user?.id ?? null,
@@ -110,7 +201,7 @@ export async function POST(request: Request) {
       return Response.json({ ok: false, error: "Stripe is not available." }, { status: 500 });
     }
 
-    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = items.map((item) => {
+    const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = pricedItems.map((item) => {
       const license = licenseById(item.license);
       return {
         quantity: 1,
@@ -130,18 +221,7 @@ export async function POST(request: Request) {
     });
 
     if (mastering) {
-      let masteringCents = 500;
-      try {
-        const { createAdminClient } = await import("@/lib/supabase/admin");
-        const { loadSettings } = await import("@/lib/owner-cms-server");
-        const admin = createAdminClient();
-        if (admin) {
-          const settings = await loadSettings(admin);
-          masteringCents = Math.round(Number(settings.mastering_addon || 5) * 100);
-        }
-      } catch {
-        /* keep $5 default */
-      }
+      const masteringCents = dollarsToCents(priceSheet.mastering);
       lineItems.push({
         quantity: 1,
         price_data: {
@@ -178,7 +258,7 @@ export async function POST(request: Request) {
     }
 
     // Keep session metadata well under Stripe's 500-char-per-value limit.
-    const compactItems = items.map((item) => ({
+    const compactItems = pricedItems.map((item) => ({
       b: item.beatId,
       l: item.license,
       p: item.price,
@@ -223,7 +303,7 @@ export async function POST(request: Request) {
     console.info("[stripe:cart] session created", {
       userId: user?.id ?? null,
       email: customerEmail ?? null,
-      itemCount: items.length,
+      itemCount: pricedItems.length,
       mastering,
       sessionId: session.id,
     });

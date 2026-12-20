@@ -96,11 +96,9 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
   const beatsFromUploads: Beat[] = [];
   for (const row of beatUploads) {
     const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
-    const fileKey =
-      row.r2_key ||
-      (typeof meta.file_r2_key === "string" ? meta.file_r2_key : null) ||
-      (typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null);
-    const audio = await resolveAudio(row.preview_url || publicUrlForKey(fileKey || "") || fileKey, fileKey);
+    // Public catalog: preview only — never fall back to master/pack r2_key.
+    const previewKey = typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null;
+    const audio = await resolveAudio(row.preview_url, previewKey);
     const beat = beatFromUpload(row, audio);
     if (beat) beatsFromUploads.push(beat);
   }
@@ -163,14 +161,14 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
   const packs: StorefrontPack[] = [];
   for (const row of packUploads) {
     const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
-    const fileKey = row.r2_key || (typeof meta.file_r2_key === "string" ? meta.file_r2_key : null);
     const previewKey = typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null;
     packs.push({
       id: row.id,
       title: row.title,
       coverUrl: row.cover_url,
       previewUrl: (await resolveAudio(row.preview_url, previewKey)) || null,
-      fileUrl: (await resolveAudio(row.preview_url || publicUrlForKey(fileKey || ""), fileKey)) || null,
+      // Masters never ship on the public catalog — fulfill via post-payment signed URLs only.
+      fileUrl: null,
       createdAt: row.created_at,
       sortOrder: typeof row.sort_order === "number" ? row.sort_order : 0,
     });

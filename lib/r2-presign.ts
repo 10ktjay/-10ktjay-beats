@@ -114,7 +114,25 @@ function validatePublicFile(folder: R2Folder, filename: string, contentType: str
   }
 
   if (folder === "bookings") {
-    // Stems may be audio or transfer archives; keep light validation.
+    // Book Me stems: audio + common transfer archives only (no HTML/scripts/executables).
+    const ext = filename.includes(".") ? `.${filename.split(".").pop()!.toLowerCase()}` : "";
+    const mime = contentType.toLowerCase();
+    const archiveExt = new Set([".zip", ".rar", ".7z"]);
+    const archiveMime = new Set([
+      "application/zip",
+      "application/x-zip-compressed",
+      "application/x-rar-compressed",
+      "application/vnd.rar",
+      "application/x-7z-compressed",
+      "application/octet-stream",
+    ]);
+    if (archiveExt.has(ext) && (!mime || archiveMime.has(mime))) {
+      return null;
+    }
+    const safe = classifySafeUpload({ name: filename, type: contentType });
+    if (!safe.ok) {
+      return "Book Me stems must be audio (.mp3 .wav .m4a .aac .ogg) or a zip/rar/7z archive.";
+    }
     return null;
   }
 
@@ -161,6 +179,11 @@ export async function handleR2PresignRequest(request: Request) {
   }
 
   const max = R2_PRESIGN_MAX_BYTES[folder] ?? R2_PRESIGN_MAX_BYTES.misc;
+  if (PUBLIC_FOLDERS.has(folder) || folder === "avatars") {
+    if (!Number.isFinite(size) || size <= 0) {
+      return Response.json({ ok: false, error: "Upload size is required." }, { status: 400 });
+    }
+  }
   if (size > max) {
     return Response.json(
       {

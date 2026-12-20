@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { VaultView } from "@/components/vault-view";
 import { fetchPublishedReleases } from "@/lib/supabase/studio";
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
@@ -30,10 +30,15 @@ function VaultFallback() {
 
 async function loadReleases() {
   await connection();
-  const client = createServiceRoleClient() ?? createAdminClient() ?? (await createClientOrNull());
+  // User-scoped client so RLS tier policies apply — never service-role for public vault listing.
+  const client = (await createClientOrNull()) ?? createAdminClient();
   if (!client) return [];
   try {
-    return await fetchPublishedReleases(client);
+    const releases = await fetchPublishedReleases(client);
+    return releases.map((release) => ({
+      ...release,
+      tracks: release.tracks.map((track) => ({ ...track, r2AudioKey: null })),
+    }));
   } catch (err) {
     console.info("Vault releases fetch skipped:", err instanceof Error ? err.message : err);
     return [];
