@@ -7,7 +7,7 @@ export async function GET() {
 
   const { data, error } = await client
     .from("video_previews")
-    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,created_at")
+    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at")
     .eq("is_featured", true)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })

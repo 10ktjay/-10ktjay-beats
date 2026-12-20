@@ -1,0 +1,103 @@
+import { requireAdminSession } from "@/lib/auth/require-admin";
+import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
+
+type Ctx = { params: Promise<{ id: string }> };
+const KINDS = ["beat", "pack", "vault", "photo"] as const;
+
+/**
+ * PATCH body:
+ * { title?, status?, kind?, metadata?, sort_order?, move?: "up"|"down" }
+ */
+export async function PATCH(request: Request, context: Ctx) {
+  const auth = await requireAdminSession("manage_uploads");
+  if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
+
+  const { id } = await context.params;
+  if (!id) return Response.json({ ok: false, error: "Missing id." }, { status: 400 });
+
+  const gate = requireServiceAdmin();
+  if (gate.error) return gate.error;
+  const admin = gate.admin!;
+
+  const body = (await request.json().catch(() => null)) as {
+    title?: string;
+    status?: string;
+    kind?: string;
+    metadata?: Record<string, unknown>;
+    sort_order?: number;
+    move?: "up" | "down";
+  } | null;
+
+  if (!body) return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
+
+  if (body.move === "up" || body.move === "down") {
+    const result = await swapSortOrder(admin, "uploads", id, body.move);
+    if (!result.ok) return Response.json({ ok: false, error: result.error }, { status: 500 });
+    const { data, error } = await admin
+      .from("uploads")
+      .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
+      .eq("id", id)
+      .single();
+    if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    return Response.json({ ok: true, upload: data, moved: result.moved });
+  }
+
+  const patch: Record<string, unknown> = {};
+  if (typeof body.title === "string" && body.title.trim().length >= 2) patch.title = body.title.trim();
+  if (body.status === "draft" || body.status === "published") patch.status = body.status;
+  if (typeof body.kind === "string" && (KINDS as readonly string[]).includes(body.kind)) patch.kind = body.kind;
+  if (body.metadata && typeof body.metadata === "object") patch.metadata = body.metadata;
+  if (typeof body.sort_order === "number" && Number.isFinite(body.sort_order)) {
+    patch.sort_order = Math.trunc(body.sort_order);
+  }
+
+  if (Object.keys(patch).length === 0) {
+    return Response.json({ ok: false, error: "No valid fields to update." }, { status: 400 });
+  }
+
+  const { data, error } = await admin
+    .from("uploads")
+    .update(patch)
+    .eq("id", id)
+    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
+    .single();
+
+  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  return Response.json({ ok: true, upload: data });
+}
+
+export async function DELETE(_request: Request, context: Ctx) {
+  const auth = await requireAdminSession("manage_uploads");
+  if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
+
+  const { id } = await context.params;
+  if (!id) return Response.json({ ok: false, error: "Missing id." }, { status: 400 });
+
+  const gate = requireServiceAdmin();
+  if (gate.error) return gate.error;
+  const admin = gate.admin!;
+
+  const { data: row, error: loadError } = await admin
+    .from("uploads")
+    .select("id,r2_key,cover_url,preview_url,metadata")
+    .eq("id", id)
+    .maybeSingle();
+
+  if (loadError) return Response.json({ ok: false, error: loadError.message }, { status: 500 });
+  if (!row) return Response.json({ ok: false, error: "Upload not found." }, { status: 404 });
+
+  const meta = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<string, unknown>;
+  const deletedKeys = await purgeR2Keys(
+    row.r2_key,
+    row.cover_url,
+    row.preview_url,
+    typeof meta.file_r2_key === "string" ? meta.file_r2_key : null,
+    typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null,
+    typeof meta.cover_r2_key === "string" ? meta.cover_r2_key : null,
+  );
+
+  const { error } = await admin.from("uploads").delete().eq("id", id);
+  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+
+  return Response.json({ ok: true, deletedKeys });
+}

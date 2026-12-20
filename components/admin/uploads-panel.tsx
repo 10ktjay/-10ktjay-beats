@@ -23,8 +23,11 @@ type UploadRow = {
   title: string;
   status: string;
   created_at: string;
+  sort_order?: number;
+  metadata?: Record<string, unknown> | null;
   cover_url?: string | null;
   preview_url?: string | null;
+  r2_key?: string | null;
 };
 
 export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?: boolean }) {
@@ -49,6 +52,15 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [progressLabel, setProgressLabel] = useState("");
   const [progressPct, setProgressPct] = useState(0);
   const abortRef = useRef<AbortController | null>(null);
+  const [editing, setEditing] = useState<UploadRow | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editKind, setEditKind] = useState<UploadKind>("beat");
+  const [editStatus, setEditStatus] = useState<"draft" | "published">("draft");
+  const [editBpm, setEditBpm] = useState("140");
+  const [editKey, setEditKey] = useState("Am");
+  const [editGenre, setEditGenre] = useState("Trap");
+  const [editPrice, setEditPrice] = useState("29.99");
+  const [editSaving, setEditSaving] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -197,6 +209,86 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     setError("Upload cancelled. Multipart sessions were aborted when possible.");
   }
 
+  function openEdit(item: UploadRow) {
+    const meta = (item.metadata && typeof item.metadata === "object" ? item.metadata : {}) as Record<string, unknown>;
+    setEditing(item);
+    setEditTitle(item.title);
+    setEditKind(item.kind);
+    setEditStatus(item.status === "published" ? "published" : "draft");
+    setEditBpm(String(meta.bpm ?? "140"));
+    setEditKey(String(meta.key ?? "Am"));
+    setEditGenre(String(meta.genre ?? "Trap"));
+    setEditPrice(String(meta.price_basic ?? "29.99"));
+  }
+
+  async function saveEdit() {
+    if (!editing) return;
+    setEditSaving(true);
+    setError("");
+    try {
+      const metadata: Record<string, unknown> = {
+        ...(editing.metadata && typeof editing.metadata === "object" ? editing.metadata : {}),
+      };
+      if (editKind === "beat") {
+        metadata.bpm = Number(editBpm) || 140;
+        metadata.key = editKey;
+        metadata.genre = editGenre;
+        metadata.price_basic = Number(editPrice) || 29.99;
+      }
+      const response = await fetch(`/api/admin/uploads/${editing.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          kind: editKind,
+          status: editStatus,
+          metadata,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!response.ok || !data?.ok) {
+        setError(formatHttpError(response, data, "Could not update upload."));
+        return;
+      }
+      setNote("Upload updated.");
+      setEditing(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
+  async function moveUpload(id: string, direction: "up" | "down") {
+    setError("");
+    const response = await fetch(`/api/admin/uploads/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ move: direction }),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not reorder."));
+      return;
+    }
+    await load();
+  }
+
+  async function deleteUpload(item: UploadRow) {
+    if (!window.confirm(`Delete “${item.title}”? This removes the database row and R2 object(s).`)) return;
+    setError("");
+    const response = await fetch(`/api/admin/uploads/${item.id}`, { method: "DELETE" });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not delete upload."));
+      return;
+    }
+    setNote("Upload deleted (including R2 objects when present).");
+    if (editing?.id === item.id) setEditing(null);
+    await load();
+  }
+
   return (
     <div className="space-y-8">
       {owner && !hideMediaPreviews ? <OwnerMediaPreviews /> : null}
@@ -335,14 +427,14 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         </form>
       </div>
 
-      <aside className="h-fit rounded-2xl border border-line bg-panel p-4">
+      <aside className="h-fit rounded-2xl border border-line bg-panel p-4 lg:sticky lg:top-4">
         <div className="flex items-center justify-between gap-2">
           <h3 className="font-display text-lg font-semibold text-foreground">Recent</h3>
           <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void load()}>
             Refresh
           </button>
         </div>
-        <ul className="mt-3 space-y-2 text-sm">
+        <ul className="mt-3 max-h-[70vh] space-y-2 overflow-y-auto text-sm">
           {uploads.length === 0 ? (
             <li className="text-muted">No uploads yet.</li>
           ) : (
@@ -352,12 +444,100 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
                 <p className="text-xs text-muted">
                   {item.kind} · {item.status}
                 </p>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  <button type="button" className={ghostButton + " h-7 px-2 text-[11px]"} onClick={() => openEdit(item)}>
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className={ghostButton + " h-7 px-2 text-[11px]"}
+                    onClick={() => void moveUpload(item.id, "up")}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className={ghostButton + " h-7 px-2 text-[11px]"}
+                    onClick={() => void moveUpload(item.id, "down")}
+                  >
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    className="inline-flex h-7 items-center rounded-full border border-[#E11D2E]/45 px-2 text-[11px] font-semibold text-[#E11D2E] hover:bg-[#E11D2E]/10"
+                    onClick={() => void deleteUpload(item)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </li>
             ))
           )}
         </ul>
       </aside>
     </div>
+
+    {editing ? (
+      <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
+        <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-sm" aria-label="Close" onClick={() => setEditing(null)} />
+        <div className="relative z-10 w-full max-w-lg space-y-3 rounded-2xl border border-white/12 bg-[#0D0D0D] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+          <h3 className="font-display text-lg font-semibold text-foreground">Edit upload</h3>
+          <Field label="Title" htmlFor="edit-title">
+            <input id="edit-title" className={inputClass} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+          </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Kind" htmlFor="edit-kind">
+              <select
+                id="edit-kind"
+                className={inputClass}
+                value={editKind}
+                onChange={(e) => setEditKind(e.target.value as UploadKind)}
+              >
+                <option value="beat">beat</option>
+                <option value="pack">pack</option>
+                <option value="vault">vault</option>
+                <option value="photo">photo</option>
+              </select>
+            </Field>
+            <Field label="Status" htmlFor="edit-status">
+              <select
+                id="edit-status"
+                className={inputClass}
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value as "draft" | "published")}
+              >
+                <option value="draft">Draft</option>
+                <option value="published">Published</option>
+              </select>
+            </Field>
+          </div>
+          {editKind === "beat" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="BPM" htmlFor="edit-bpm">
+                <input id="edit-bpm" className={inputClass} value={editBpm} onChange={(e) => setEditBpm(e.target.value)} />
+              </Field>
+              <Field label="Key" htmlFor="edit-key">
+                <input id="edit-key" className={inputClass} value={editKey} onChange={(e) => setEditKey(e.target.value)} />
+              </Field>
+              <Field label="Genre" htmlFor="edit-genre">
+                <input id="edit-genre" className={inputClass} value={editGenre} onChange={(e) => setEditGenre(e.target.value)} />
+              </Field>
+              <Field label="Basic price" htmlFor="edit-price">
+                <input id="edit-price" className={inputClass} value={editPrice} onChange={(e) => setEditPrice(e.target.value)} />
+              </Field>
+            </div>
+          ) : null}
+          <div className="flex flex-wrap gap-2 pt-1">
+            <button type="button" className={primaryButton} disabled={editSaving} onClick={() => void saveEdit()}>
+              {editSaving ? "Saving…" : "Save"}
+            </button>
+            <button type="button" className={ghostButton} onClick={() => setEditing(null)}>
+              Cancel
+            </button>
+          </div>
+        </div>
+      </div>
+    ) : null}
     </div>
   );
 }

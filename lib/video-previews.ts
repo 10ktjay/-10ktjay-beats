@@ -12,6 +12,7 @@ export type VideoPreview = {
   video_url: string;
   thumbnail_url: string | null;
   is_featured: boolean;
+  sort_order?: number;
   created_at: string;
 };
 

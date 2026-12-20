@@ -22,7 +22,8 @@ export async function GET() {
 
   const { data, error } = await admin
     .from("video_previews")
-    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,created_at,r2_key")
+    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key")
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -101,8 +102,9 @@ export async function POST(request: Request) {
       thumbnail_url: thumbnailUrl,
       r2_key: videoKey || null,
       is_featured: featured,
+      sort_order: Math.floor(Date.now() / 1000),
     })
-    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,created_at")
+    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at")
     .single();
 
   if (error) {

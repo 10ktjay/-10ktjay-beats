@@ -39,7 +39,8 @@ export async function GET() {
 
   const { data, error } = await admin
     .from("uploads")
-    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,created_at")
+    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(100);
 
@@ -122,8 +123,9 @@ export async function POST(request: Request) {
       cover_url: coverUrl,
       preview_url: previewUrl || coverUrl,
       status,
+      sort_order: Math.floor(Date.now() / 1000),
     })
-    .select("id,kind,title,status,created_at")
+    .select("id,kind,title,status,sort_order,created_at")
     .single();
 
   if (error) return Response.json({ ok: false, error: `Supabase uploads insert: ${error.message}` }, { status: 500 });

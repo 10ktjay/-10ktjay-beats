@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   categoryLabel,
   classifyVideoUrl,
@@ -19,6 +19,8 @@ const FILTERS: { id: FilterId; label: string }[] = [
   { id: "widescreen", label: "Visualizers & Edits (16:9)" },
 ];
 
+const CYCLE_MS = 9000;
+
 export function VideoPreviewShowcase({
   onBookStyle,
 }: {
@@ -26,8 +28,13 @@ export function VideoPreviewShowcase({
 }) {
   const [previews, setPreviews] = useState<VideoPreview[]>([]);
   const [filter, setFilter] = useState<FilterId>("all");
-  const [active, setActive] = useState<VideoPreview | null>(null);
+  const [index, setIndex] = useState(0);
+  const [playing, setPlaying] = useState(true);
+  const [muted, setMuted] = useState(true);
   const [loaded, setLoaded] = useState(false);
+  const [pausedByUser, setPausedByUser] = useState(false);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const hoverRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +42,10 @@ export function VideoPreviewShowcase({
       .then((res) => res.json())
       .then((data: { ok?: boolean; previews?: VideoPreview[] }) => {
         if (cancelled) return;
-        setPreviews(data.previews ?? []);
+        const rows = [...(data.previews ?? [])].sort(
+          (a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0) || b.created_at.localeCompare(a.created_at),
+        );
+        setPreviews(rows);
         setLoaded(true);
       })
       .catch(() => {
@@ -54,10 +64,44 @@ export function VideoPreviewShowcase({
     });
   }, [filter, previews]);
 
+  useEffect(() => {
+    setIndex(0);
+  }, [filter]);
+
+  const active = filtered[index] ?? filtered[0] ?? null;
+  const count = filtered.length;
+
+  const go = useCallback(
+    (delta: number) => {
+      if (count < 1) return;
+      setIndex((current) => (current + delta + count) % count);
+      setPausedByUser(true);
+      setPlaying(false);
+    },
+    [count],
+  );
+
+  useEffect(() => {
+    if (!playing || pausedByUser || count < 2) return;
+    const timer = window.setInterval(() => {
+      if (hoverRef.current) return;
+      setIndex((current) => (current + 1) % count);
+    }, CYCLE_MS);
+    return () => window.clearInterval(timer);
+  }, [playing, pausedByUser, count, index]);
+
+  useEffect(() => {
+    const node = videoRef.current;
+    if (!node) return;
+    node.muted = muted;
+    if (playing) void node.play().catch(() => undefined);
+    else node.pause();
+  }, [active?.id, muted, playing]);
+
   if (loaded && previews.length === 0) {
     return (
-      <section className="mt-6 rounded-2xl border border-white/15 bg-[#0d0d11]/88 p-5 backdrop-blur-xl">
-        <p className="text-xs font-semibold tracking-wide text-[#FF5C7C] uppercase">Video &amp; Clips Preview</p>
+      <section className="mt-6 rounded-2xl border border-white/15 bg-[#0D0D0D]/90 p-5 backdrop-blur-xl">
+        <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">Video &amp; Clips Preview</p>
         <h3 className="mt-1 font-display text-xl font-semibold text-foreground">Showcase coming soon</h3>
         <p className="mt-2 text-sm text-secondary">
           Sample short-form clips, visualizers, and color-grade edits will land here once the owner publishes previews.
@@ -66,11 +110,14 @@ export function VideoPreviewShowcase({
     );
   }
 
+  const classified = active ? classifyVideoUrl(active.video_url) : null;
+  const isPortrait = active?.aspect_ratio === "9:16";
+
   return (
     <section className="mt-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <p className="text-xs font-semibold tracking-wide text-[#FF5C7C] uppercase">Video &amp; Clips Preview</p>
+          <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">Video &amp; Clips Preview</p>
           <h3 className="mt-1 font-display text-xl font-semibold text-foreground">Recent work samples</h3>
         </div>
         <div className="flex flex-wrap gap-2">
@@ -78,12 +125,16 @@ export function VideoPreviewShowcase({
             <button
               key={item.id}
               type="button"
-              onClick={() => setFilter(item.id)}
+              onClick={() => {
+                setFilter(item.id);
+                setPausedByUser(true);
+                setPlaying(false);
+              }}
               className={cx(
                 "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                 filter === item.id
-                  ? "border-[#C81D48] bg-[#C81D48]/20 text-[#FF5C7C] shadow-[0_0_16px_rgba(200,29,72,0.25)]"
-                  : "border-white/15 bg-[#0d0d11]/88 text-secondary backdrop-blur-xl hover:border-[#C81D48]/40 hover:text-foreground",
+                  ? "border-[#E11D2E] bg-[#E11D2E]/20 text-[#FF5C7C] shadow-[0_0_16px_rgba(225,29,46,0.28)]"
+                  : "border-white/15 bg-[#0D0D0D]/88 text-secondary backdrop-blur-xl hover:border-[#E11D2E]/40 hover:text-foreground",
               )}
             >
               {item.label}
@@ -92,170 +143,175 @@ export function VideoPreviewShowcase({
         </div>
       </div>
 
-      <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {filtered.map((item) => (
-          <li key={item.id}>
-            <button
-              type="button"
-              onClick={() => setActive(item)}
-              className="group w-full overflow-hidden rounded-2xl border border-white/15 bg-[#0d0d11]/88 text-left backdrop-blur-xl transition hover:-translate-y-0.5 hover:border-[#C81D48]/50 hover:shadow-[0_0_24px_rgba(158,16,50,0.25)]"
-            >
-              <div
-                className={cx(
-                  "relative w-full overflow-hidden bg-black/50",
-                  item.aspect_ratio === "9:16" ? "aspect-[9/16] max-h-[420px]" : "aspect-video",
-                )}
-              >
-                <PreviewThumb item={item} />
-                <span className="absolute top-2 left-2 rounded-full border border-white/15 bg-black/70 px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#FF5C7C] uppercase backdrop-blur-md">
-                  {categoryLabel(item.category)}
-                </span>
-              </div>
-              <div className="border-t border-white/10 px-3 py-3">
-                <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
-                <p className="mt-0.5 text-[11px] text-secondary">{item.aspect_ratio} · Tap to play</p>
-              </div>
-            </button>
-          </li>
-        ))}
-      </ul>
-
       {active ? (
-        <Lightbox
-          item={active}
-          onClose={() => setActive(null)}
-          onBook={() => {
-            onBookStyle(packageIdForCategory(active.category));
-            setActive(null);
+        <div
+          className="mt-5"
+          onMouseEnter={() => {
+            hoverRef.current = true;
           }}
-        />
-      ) : null}
-    </section>
-  );
-}
+          onMouseLeave={() => {
+            hoverRef.current = false;
+          }}
+        >
+          {/* Flat-screen TV frame */}
+          <div className="mx-auto max-w-4xl">
+            <div className="relative rounded-[1.35rem] border border-white/12 bg-[#0D0D0D] p-2.5 shadow-[0_0_0_1px_rgba(225,29,46,0.18),0_0_48px_rgba(225,29,46,0.18),0_28px_80px_rgba(0,0,0,0.65)] sm:p-3">
+              <div className="absolute inset-x-10 top-1 h-px bg-gradient-to-r from-transparent via-[#E11D2E]/50 to-transparent" />
+              <div className="overflow-hidden rounded-[0.95rem] border border-white/10 bg-black">
+                <div className="relative aspect-video w-full bg-[#080808]">
+                  {/* Backdrop for portrait letterboxing */}
+                  {isPortrait ? (
+                    <div className="absolute inset-0 overflow-hidden">
+                      {active.thumbnail_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={active.thumbnail_url}
+                          alt=""
+                          className="h-full w-full scale-110 object-cover opacity-35 blur-2xl"
+                        />
+                      ) : (
+                        <div className="h-full w-full bg-gradient-to-br from-[#E11D2E]/25 via-[#0D0D0D] to-black" />
+                      )}
+                      <div className="absolute inset-0 bg-black/55" />
+                    </div>
+                  ) : null}
 
-function PreviewThumb({ item }: { item: VideoPreview }) {
-  const classified = classifyVideoUrl(item.video_url);
+                  <div
+                    className={cx(
+                      "absolute inset-0 flex items-center justify-center",
+                      isPortrait ? "px-[28%] sm:px-[32%]" : "",
+                    )}
+                  >
+                    {classified?.kind === "youtube" && classified.embedUrl ? (
+                      <iframe
+                        key={active.id}
+                        title={active.title}
+                        src={`${classified.embedUrl}${classified.embedUrl.includes("?") ? "&" : "?"}autoplay=1&mute=${muted ? 1 : 0}`}
+                        className={cx("h-full w-full", isPortrait ? "aspect-[9/16] max-h-full rounded-sm" : "")}
+                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                        allowFullScreen
+                      />
+                    ) : classified?.kind === "direct" ? (
+                      <video
+                        key={active.id}
+                        ref={videoRef}
+                        src={active.video_url}
+                        poster={active.thumbnail_url ?? undefined}
+                        muted={muted}
+                        playsInline
+                        autoPlay={playing}
+                        loop
+                        className={cx(
+                          "bg-black",
+                          isPortrait
+                            ? "h-full max-h-full w-auto max-w-full object-contain"
+                            : "h-full w-full object-contain",
+                        )}
+                      />
+                    ) : (
+                      <div className="space-y-3 p-6 text-center">
+                        <p className="text-sm text-secondary">External preview</p>
+                        <a
+                          href={active.video_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex text-sm font-semibold text-[#E11D2E] hover:underline"
+                        >
+                          Open video link
+                        </a>
+                      </div>
+                    )}
+                  </div>
 
-  if (item.thumbnail_url) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img src={item.thumbnail_url} alt="" className="h-full w-full object-cover opacity-90 transition group-hover:opacity-100" />
-    );
-  }
+                  <div className="pointer-events-none absolute top-3 left-3 rounded-full border border-white/15 bg-black/65 px-2.5 py-1 text-[10px] font-bold tracking-wide text-[#FF5C7C] uppercase backdrop-blur-md">
+                    {categoryLabel(active.category as VideoPreviewCategory)} · {active.aspect_ratio}
+                  </div>
+                </div>
+              </div>
 
-  if (classified.kind === "direct") {
-    return (
-      <video
-        src={item.video_url}
-        muted
-        playsInline
-        preload="metadata"
-        className="h-full w-full object-cover"
-        onMouseEnter={(event) => {
-          void event.currentTarget.play().catch(() => undefined);
-        }}
-        onMouseLeave={(event) => {
-          event.currentTarget.pause();
-          event.currentTarget.currentTime = 0;
-        }}
-      />
-    );
-  }
+              {/* Thin bezel / status bar */}
+              <div className="mt-2 flex items-center justify-between gap-3 px-1">
+                <p className="truncate text-sm font-semibold text-foreground">{active.title}</p>
+                <span className="shrink-0 text-[10px] tracking-[0.2em] text-muted uppercase">10K TV</span>
+              </div>
+            </div>
 
-  return (
-    <div className="grid h-full place-items-center bg-gradient-to-br from-[#9E1032]/40 via-[#0d0d11] to-[#C81D48]/20">
-      <span className="rounded-full border border-white/20 bg-black/50 px-3 py-1 text-xs font-semibold text-foreground backdrop-blur-md">
-        ▶ Preview
-      </span>
-    </div>
-  );
-}
-
-function Lightbox({
-  item,
-  onClose,
-  onBook,
-}: {
-  item: VideoPreview;
-  onClose: () => void;
-  onBook: () => void;
-}) {
-  const classified = classifyVideoUrl(item.video_url);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
-      <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-md" aria-label="Close preview" onClick={onClose} />
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="video-preview-title"
-        className="relative z-10 w-full max-w-3xl overflow-hidden rounded-2xl border border-white/15 bg-[#0d0d11]/95 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-white/10 px-4 py-3">
-          <div className="min-w-0">
-            <p className="text-[10px] font-bold tracking-wide text-[#FF5C7C] uppercase">
-              {categoryLabel(item.category as VideoPreviewCategory)} · {item.aspect_ratio}
-            </p>
-            <h4 id="video-preview-title" className="truncate font-display text-lg font-semibold text-foreground">
-              {item.title}
-            </h4>
+            {/* Stand */}
+            <div className="mx-auto mt-1 flex w-28 flex-col items-center sm:w-36">
+              <div className="h-3 w-10 rounded-b-md bg-gradient-to-b from-[#2a2a2a] to-[#121212] sm:h-4 sm:w-12" />
+              <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-transparent via-[#E11D2E]/45 to-transparent blur-[1px]" />
+              <div className="mt-0.5 h-1 w-[85%] rounded-full bg-[#1a1a1a]" />
+            </div>
           </div>
-          <button type="button" onClick={onClose} className="text-sm text-secondary hover:text-foreground">
-            Close
-          </button>
-        </div>
 
-        <div className={cx("bg-black", item.aspect_ratio === "9:16" ? "mx-auto max-h-[70vh] max-w-sm" : "w-full")}>
-          {classified.kind === "youtube" && classified.embedUrl ? (
-            <div className="aspect-video w-full">
-              <iframe
-                title={item.title}
-                src={classified.embedUrl}
-                className="h-full w-full"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-              />
-            </div>
-          ) : classified.kind === "direct" ? (
-            <video
-              key={item.video_url}
-              src={item.video_url}
-              controls
-              autoPlay
-              playsInline
-              className={cx("w-full bg-black", item.aspect_ratio === "9:16" ? "max-h-[70vh] object-contain" : "aspect-video")}
-            />
-          ) : (
-            <div className="space-y-3 p-6 text-center">
-              <p className="text-sm text-secondary">This preview opens on an external platform.</p>
-              <a
-                href={item.video_url}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex text-sm font-semibold text-[#FF5C7C] hover:underline"
+          {/* Controls */}
+          <div className="mx-auto mt-4 flex max-w-4xl flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
+                onClick={() => go(-1)}
               >
-                Open video link
-              </a>
+                Prev
+              </button>
+              <button
+                type="button"
+                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
+                onClick={() => {
+                  setPausedByUser(false);
+                  setPlaying((value) => !value);
+                }}
+              >
+                {playing && !pausedByUser ? "Pause" : "Auto-cycle"}
+              </button>
+              <button
+                type="button"
+                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
+                onClick={() => setMuted((value) => !value)}
+              >
+                {muted ? "Unmute" : "Mute"}
+              </button>
+              <button
+                type="button"
+                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
+                onClick={() => go(1)}
+              >
+                Next
+              </button>
             </div>
-          )}
-        </div>
 
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 px-4 py-3">
-          <p className="text-xs text-secondary">Like this look? Book the matching package below.</p>
-          <button type="button" className={primaryButton} onClick={onBook}>
-            Book This Style
-          </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                {filtered.map((item, dotIndex) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    aria-label={`Show ${item.title}`}
+                    onClick={() => {
+                      setIndex(dotIndex);
+                      setPausedByUser(true);
+                      setPlaying(false);
+                    }}
+                    className={cx(
+                      "h-2 w-2 rounded-full transition",
+                      dotIndex === index ? "bg-[#E11D2E] shadow-[0_0_10px_rgba(225,29,46,0.7)]" : "bg-white/25 hover:bg-white/50",
+                    )}
+                  />
+                ))}
+              </div>
+              <button
+                type="button"
+                className={primaryButton + " h-9 px-4 text-xs"}
+                onClick={() => onBookStyle(packageIdForCategory(active.category))}
+              >
+                Book This Style
+              </button>
+            </div>
+          </div>
         </div>
-      </div>
-    </div>
+      ) : (
+        <p className="mt-4 text-sm text-secondary">No previews match this filter yet.</p>
+      )}
+    </section>
   );
 }

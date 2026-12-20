@@ -17,7 +17,8 @@ export async function GET() {
 
   const { data, error } = await admin
     .from("ab_demos")
-    .select("id,title,raw_url,master_url,is_active,created_at")
+    .select("id,title,raw_url,master_url,is_active,sort_order,created_at")
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(20);
 
@@ -84,8 +85,9 @@ export async function POST(request: Request) {
       raw_r2_key: rawKey,
       master_r2_key: masterKey,
       is_active: true,
+      sort_order: Math.floor(Date.now() / 1000),
     })
-    .select("id,title,raw_url,master_url,is_active,created_at")
+    .select("id,title,raw_url,master_url,is_active,sort_order,created_at")
     .single();
 
   if (error) return Response.json({ ok: false, error: `Supabase ab_demos insert: ${error.message}` }, { status: 500 });

@@ -17,6 +17,7 @@ type AbDemo = {
   raw_url: string;
   master_url: string;
   is_active: boolean;
+  sort_order?: number;
   created_at: string;
 };
 
@@ -232,6 +233,51 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
     }
   }
 
+  const [editingPreview, setEditingPreview] = useState<VideoPreview | null>(null);
+  const [editTitle, setEditTitle] = useState("");
+  const [editCategory, setEditCategory] = useState<VideoPreviewCategory>("clip");
+  const [editAspect, setEditAspect] = useState<VideoAspect>("9:16");
+  const [editFeatured, setEditFeatured] = useState(true);
+  const [editSaving, setEditSaving] = useState(false);
+
+  function openEditPreview(item: VideoPreview) {
+    setEditingPreview(item);
+    setEditTitle(item.title);
+    setEditCategory(item.category);
+    setEditAspect(item.aspect_ratio);
+    setEditFeatured(item.is_featured);
+  }
+
+  async function savePreviewEdit() {
+    if (!editingPreview) return;
+    setEditSaving(true);
+    setError("");
+    try {
+      const response = await fetch(`/api/admin/video-previews/${editingPreview.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: editTitle.trim(),
+          category: editCategory,
+          aspect: editAspect,
+          is_featured: editFeatured,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      if (!response.ok || !data?.ok) {
+        setError(formatHttpError(response, data, "Could not update preview."));
+        return;
+      }
+      setNote("Video preview updated.");
+      setEditingPreview(null);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Update failed.");
+    } finally {
+      setEditSaving(false);
+    }
+  }
+
   async function toggleFeatured(item: VideoPreview) {
     setError("");
     const response = await fetch(`/api/admin/video-previews/${item.id}`, {
@@ -247,8 +293,23 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
     await load();
   }
 
+  async function movePreview(id: string, direction: "up" | "down") {
+    setError("");
+    const response = await fetch(`/api/admin/video-previews/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ move: direction }),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not reorder preview."));
+      return;
+    }
+    await load();
+  }
+
   async function removePreview(id: string) {
-    if (!window.confirm("Delete this video preview?")) return;
+    if (!window.confirm("Delete this video preview and its R2 object(s)?")) return;
     setError("");
     const response = await fetch(`/api/admin/video-previews/${id}`, { method: "DELETE" });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
@@ -256,6 +317,50 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       setError(formatHttpError(response, data, "Could not delete preview."));
       return;
     }
+    setNote("Preview deleted (R2 cleaned when present).");
+    await load();
+  }
+
+  async function setDemoActive(id: string, is_active: boolean) {
+    setError("");
+    const response = await fetch(`/api/admin/ab-demos/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ is_active }),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not update A/B demo."));
+      return;
+    }
+    await load();
+  }
+
+  async function moveDemo(id: string, direction: "up" | "down") {
+    setError("");
+    const response = await fetch(`/api/admin/ab-demos/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ move: direction }),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not reorder A/B demo."));
+      return;
+    }
+    await load();
+  }
+
+  async function removeDemo(id: string, title: string) {
+    if (!window.confirm(`Delete A/B demo “${title}” and its R2 audio objects?`)) return;
+    setError("");
+    const response = await fetch(`/api/admin/ab-demos/${id}`, { method: "DELETE" });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not delete A/B demo."));
+      return;
+    }
+    setNote("A/B demo deleted (R2 cleaned when present).");
     await load();
   }
 
@@ -337,10 +442,37 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
               </button>
             ) : null}
           </div>
-          {demos[0] ? (
-            <p className="text-[11px] text-muted">
-              Active: {demos[0].title} · {new Date(demos[0].created_at).toLocaleDateString()}
-            </p>
+          {demos.length ? (
+            <ul className="space-y-2 border-t border-white/10 pt-3">
+              {demos.map((demo) => (
+                <li key={demo.id} className="rounded-xl border border-white/10 bg-black/40 px-3 py-2">
+                  <p className="text-sm font-semibold text-foreground">{demo.title}</p>
+                  <p className="text-[11px] text-muted">{demo.is_active ? "Active" : "Inactive"}</p>
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <button
+                      type="button"
+                      className={ghostButton + " h-7 px-2 text-[11px]"}
+                      onClick={() => void setDemoActive(demo.id, !demo.is_active)}
+                    >
+                      {demo.is_active ? "Deactivate" : "Set active"}
+                    </button>
+                    <button type="button" className={ghostButton + " h-7 px-2 text-[11px]"} onClick={() => void moveDemo(demo.id, "up")}>
+                      ↑
+                    </button>
+                    <button type="button" className={ghostButton + " h-7 px-2 text-[11px]"} onClick={() => void moveDemo(demo.id, "down")}>
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex h-7 items-center rounded-full border border-[#E11D2E]/45 px-2 text-[11px] font-semibold text-[#E11D2E]"
+                      onClick={() => void removeDemo(demo.id, demo.title)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           ) : null}
         </form>
 
@@ -459,6 +591,15 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
                   </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
+                  <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => openEditPreview(item)}>
+                    Edit
+                  </button>
+                  <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void movePreview(item.id, "up")}>
+                    ↑
+                  </button>
+                  <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void movePreview(item.id, "down")}>
+                    ↓
+                  </button>
                   <button
                     type="button"
                     className={ghostButton + " h-8 px-3 text-xs"}
@@ -468,7 +609,7 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
                   </button>
                   <button
                     type="button"
-                    className="inline-flex h-8 items-center rounded-full border border-studio/50 px-3 text-xs font-semibold text-studio hover:bg-studio/10"
+                    className="inline-flex h-8 items-center rounded-full border border-[#E11D2E]/45 px-3 text-xs font-semibold text-[#E11D2E] hover:bg-[#E11D2E]/10"
                     onClick={() => void removePreview(item.id)}
                   >
                     Delete
@@ -479,6 +620,64 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
           )}
         </ul>
       </div>
+
+      {editingPreview ? (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
+          <button
+            type="button"
+            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
+            aria-label="Close"
+            onClick={() => setEditingPreview(null)}
+          />
+          <div className="relative z-10 w-full max-w-lg space-y-3 rounded-2xl border border-white/12 bg-[#0D0D0D] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+            <h3 className="font-display text-lg font-semibold text-foreground">Edit video preview</h3>
+            <Field label="Title" htmlFor="edit-vp-title">
+              <input id="edit-vp-title" className={inputClass} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Category" htmlFor="edit-vp-cat">
+                <select
+                  id="edit-vp-cat"
+                  className={inputClass}
+                  value={editCategory}
+                  onChange={(e) => {
+                    const next = e.target.value as VideoPreviewCategory;
+                    setEditCategory(next);
+                    setEditAspect(defaultAspectForCategory(next));
+                  }}
+                >
+                  <option value="clip">clip</option>
+                  <option value="visualizer">visualizer</option>
+                  <option value="edit">edit</option>
+                </select>
+              </Field>
+              <Field label="Aspect" htmlFor="edit-vp-aspect">
+                <select
+                  id="edit-vp-aspect"
+                  className={inputClass}
+                  value={editAspect}
+                  onChange={(e) => setEditAspect(e.target.value as VideoAspect)}
+                >
+                  <option value="9:16">9:16</option>
+                  <option value="16:9">16:9</option>
+                </select>
+              </Field>
+            </div>
+            <label className="flex items-center gap-2 text-sm text-secondary">
+              <input type="checkbox" checked={editFeatured} onChange={(e) => setEditFeatured(e.target.checked)} className="accent-[#E11D2E]" />
+              Featured on Book Me TV
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className={primaryButton} disabled={editSaving} onClick={() => void savePreviewEdit()}>
+                {editSaving ? "Saving…" : "Save"}
+              </button>
+              <button type="button" className={ghostButton} onClick={() => setEditingPreview(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }
