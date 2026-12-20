@@ -1,6 +1,7 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { publicUrlForKey } from "@/lib/r2";
+import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
 const KINDS = ["beat", "pack", "vault", "photo"] as const;
 type UploadKind = (typeof KINDS)[number];
@@ -145,7 +146,9 @@ export async function POST(request: Request) {
         price_premium: Number(metadata.price_premium) || 99.99,
         price_exclusive: Number(metadata.price_exclusive) || 499,
         cover_url: coverUrl,
-        preview_url: previewUrl,
+        preview_url: previewUrl || String(body?.fileUrl ?? "").trim() || publicUrlForKey(fileKey) || null,
+        is_published: true,
+        sort_order: Math.floor(Date.now() / 1000),
       },
       { onConflict: "slug" },
     );
@@ -183,5 +186,6 @@ export async function POST(request: Request) {
     }
   }
 
+  revalidateStorefront();
   return Response.json({ ok: true, upload: data });
 }

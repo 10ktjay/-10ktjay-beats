@@ -3,12 +3,26 @@ import { cx } from "@/lib/format";
 export function CoverArt({
   title,
   gradient,
+  coverUrl,
   className,
 }: {
   title: string;
   gradient: string;
+  coverUrl?: string | null;
   className?: string;
 }) {
+  if (coverUrl && /^https?:\/\//i.test(coverUrl)) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={coverUrl}
+        alt=""
+        className={cx("object-cover bg-panel", className)}
+        aria-hidden="true"
+      />
+    );
+  }
+
   let seed = 0;
   for (let index = 0; index < title.length; index += 1) {
     seed = (seed + title.charCodeAt(index) * (index + 3)) % 19;

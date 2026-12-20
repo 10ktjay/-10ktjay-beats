@@ -2,19 +2,17 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { BEATS, GENRES, LICENSES } from "@/lib/catalog";
+import { LICENSES } from "@/lib/catalog";
 import { BRAND_NAME, licenseById } from "@/lib/catalog";
 import { formatPublishDate } from "@/lib/rights";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
-import type { Beat } from "@/lib/types";
+import type { Beat, StorefrontPack, StorefrontPhoto } from "@/lib/types";
 import { CoverArt } from "@/components/cover-art";
 import { LicenseComparison } from "@/components/license-comparison";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { useStudio } from "@/components/studio-provider";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
-import { fetchBeats } from "@/lib/supabase/studio";
-import { createClientOrNull } from "@/utils/supabase/client";
 import {
   DEFAULT_FAQS,
   DEFAULT_SITE_SECTIONS,
@@ -44,10 +42,14 @@ export function HomeStore() {
     setCartOpen,
     lastAddedId,
     promo,
+    setCatalogBeats,
   } = useStudio();
   const [genre, setGenre] = useState("All");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [catalog, setCatalog] = useState<Beat[]>(BEATS);
+  const [catalog, setCatalog] = useState<Beat[]>([]);
+  const [packs, setPacks] = useState<StorefrontPack[]>([]);
+  const [photos, setPhotos] = useState<StorefrontPhoto[]>([]);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [faqs, setFaqs] = useState<FaqItem[]>(FALLBACK_FAQS);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sections, setSections] = useState<SiteSection[]>(DEFAULT_SITE_SECTIONS);
@@ -61,20 +63,35 @@ export function HomeStore() {
   }
 
   useEffect(() => {
-    const client = createClientOrNull();
-    if (!client) return;
     let active = true;
-    fetchBeats(client)
-      .then((rows) => {
-        if (active && rows.length) setCatalog(rows);
-      })
+    fetch("/api/catalog", { cache: "no-store" })
+      .then((res) => res.json())
+      .then(
+        (data: {
+          ok?: boolean;
+          beats?: Beat[];
+          packs?: StorefrontPack[];
+          photos?: StorefrontPhoto[];
+        }) => {
+          if (!active) return;
+          const beats = data.beats ?? [];
+          setCatalog(beats);
+          setCatalogBeats(beats);
+          setPacks(data.packs ?? []);
+          setPhotos(data.photos ?? []);
+          setCatalogLoaded(true);
+        },
+      )
       .catch(() => {
-        /* keep local BEATS mock */
+        if (!active) return;
+        setCatalog([]);
+        setCatalogBeats([]);
+        setCatalogLoaded(true);
       });
     return () => {
       active = false;
     };
-  }, []);
+  }, [setCatalogBeats]);
 
   useEffect(() => {
     let active = true;
@@ -100,6 +117,11 @@ export function HomeStore() {
       active = false;
     };
   }, []);
+
+  const genres = useMemo(() => {
+    const set = new Set(catalog.map((beat) => beat.genre).filter(Boolean));
+    return ["All", ...set];
+  }, [catalog]);
 
   const results = useMemo(() => {
     const needle = catalogQuery.trim().toLowerCase();
@@ -187,7 +209,7 @@ export function HomeStore() {
             />
 
             <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-              {["All", ...GENRES].map((item) => (
+              {genres.map((item) => (
                 <button
                   key={item}
                   type="button"
@@ -204,6 +226,15 @@ export function HomeStore() {
               ))}
             </div>
 
+            {catalogLoaded && results.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-white/15 bg-[#0f0f13]/88 px-4 py-10 text-center backdrop-blur-xl">
+                <p className="font-display text-lg font-semibold text-foreground">No published beats yet</p>
+                <p className="mx-auto mt-2 max-w-md text-sm text-secondary">
+                  When the owner publishes beats from the Upload Center, they appear here with real R2 audio and cover art.
+                </p>
+              </div>
+            ) : null}
+
             <ul className="space-y-3 md:hidden">
               {results.map((beat) => {
                 const active = track?.id === beat.id;
@@ -212,7 +243,7 @@ export function HomeStore() {
                 return (
                   <li key={beat.id} className={cx("lift-card rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-4 backdrop-blur-xl", active && "border-[#C81D48]/60 shadow-[0_0_24px_rgba(158,16,50,0.25)]")}>
                     <div className="flex gap-3">
-                      <CoverArt title={beat.title} gradient={beat.gradient} className="h-14 w-14 shrink-0 rounded-xl" />
+                      <CoverArt title={beat.title} gradient={beat.gradient} coverUrl={beat.coverUrl} className="h-14 w-14 shrink-0 rounded-xl" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold text-foreground">{beat.title}</p>
                         <p className="mt-0.5 text-xs text-muted">
@@ -251,7 +282,7 @@ export function HomeStore() {
               })}
             </ul>
 
-            <div className="hidden overflow-x-auto rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl md:block">
+            <div className={cx("hidden overflow-x-auto rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl md:block", results.length === 0 && "md:hidden")}>
               <table className="min-w-full border-collapse text-left text-sm">
                 <thead className="border-b border-line-soft text-xs tracking-wide text-muted uppercase">
                   <tr>
@@ -272,7 +303,7 @@ export function HomeStore() {
                       <tr key={beat.id} className={cx("border-b border-line-soft last:border-b-0 hover:bg-row-hover", active && "bg-row-hover")}>
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
-                            <CoverArt title={beat.title} gradient={beat.gradient} className="h-11 w-11 rounded-xl" />
+                            <CoverArt title={beat.title} gradient={beat.gradient} coverUrl={beat.coverUrl} className="h-11 w-11 rounded-xl" />
                             <button
                               type="button"
                               onClick={() => playTrack(beat)}
@@ -330,10 +361,20 @@ export function HomeStore() {
               <div className="mt-4 rounded-2xl border border-dashed border-line bg-canvas p-5 text-center">
                 <div className="mx-auto mb-3 flex -space-x-3">
                   {featured.map((beat) => (
-                    <CoverArt key={beat.id} title={beat.title} gradient={beat.gradient} className="h-12 w-12 rounded-xl border border-line" />
+                    <CoverArt
+                      key={beat.id}
+                      title={beat.title}
+                      gradient={beat.gradient}
+                      coverUrl={beat.coverUrl}
+                      className="h-12 w-12 rounded-xl border border-line"
+                    />
                   ))}
                 </div>
-                <p className="text-sm text-muted">Your cart is empty. Use Add to cart on a beat row.</p>
+                <p className="text-sm text-muted">
+                  {catalogLoaded && catalog.length === 0
+                    ? "No published beats in the catalog yet."
+                    : "Your cart is empty. Use Add to cart on a beat row."}
+                </p>
               </div>
             ) : (
               <ul className="mt-4 space-y-3">
@@ -392,6 +433,81 @@ export function HomeStore() {
           </aside>
         </div>
       </section>
+      ) : null}
+
+      {packs.length > 0 ? (
+        <section id="packs" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-10">
+          <h2 className="font-display text-2xl font-semibold text-foreground">Packs &amp; Kits</h2>
+          <p className="mt-1 text-sm text-secondary">Published drum kits and sample packs from the Upload Center.</p>
+          <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {packs.map((pack) => (
+              <li
+                key={pack.id}
+                className="overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl"
+              >
+                <div className="aspect-square bg-black/40">
+                  {pack.coverUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={pack.coverUrl} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <div className="grid h-full place-items-center text-xs font-semibold tracking-wide text-muted uppercase">
+                      Pack
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center justify-between gap-2 border-t border-white/10 px-3 py-3">
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-semibold text-foreground">{pack.title}</p>
+                    <p className="text-[11px] text-muted">Sample pack</p>
+                  </div>
+                  {pack.previewUrl ? (
+                    <button
+                      type="button"
+                      className={cx(playButton, "h-8 w-8 shrink-0")}
+                      aria-label={`Preview ${pack.title}`}
+                      onClick={() =>
+                        playTrack({
+                          id: `pack-${pack.id}`,
+                          title: pack.title,
+                          style: "Pack",
+                          genre: "Pack",
+                          mood: "Sample",
+                          bpm: 0,
+                          key: "—",
+                          tags: ["pack"],
+                          audio: pack.previewUrl!,
+                          gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
+                          coverUrl: pack.coverUrl,
+                          publishedAt: pack.createdAt.slice(0, 10),
+                        })
+                      }
+                    >
+                      ▶
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {photos.length > 0 ? (
+        <section id="gallery" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-12">
+          <h2 className="font-display text-2xl font-semibold text-foreground">Photo gallery</h2>
+          <p className="mt-1 text-sm text-secondary">Published studio stills and cover art drops.</p>
+          <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+            {photos.map((photo) => (
+              <li key={photo.id} className="overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={photo.imageUrl} alt={photo.title} className="aspect-square w-full object-cover" />
+                <p className="truncate border-t border-white/10 px-3 py-2 text-xs font-semibold text-foreground">
+                  {photo.title}
+                </p>
+              </li>
+            ))}
+          </ul>
+        </section>
       ) : null}
 
       {sectionVisible("catalog") ? <LicenseComparison /> : null}

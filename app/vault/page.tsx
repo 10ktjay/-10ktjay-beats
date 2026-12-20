@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { connection } from "next/server";
 import { VaultView } from "@/components/vault-view";
 import { fetchPublishedReleases } from "@/lib/supabase/studio";
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
@@ -27,7 +29,8 @@ function VaultFallback() {
 }
 
 async function loadReleases() {
-  const client = await createClientOrNull();
+  await connection();
+  const client = createServiceRoleClient() ?? createAdminClient() ?? (await createClientOrNull());
   if (!client) return [];
   try {
     return await fetchPublishedReleases(client);

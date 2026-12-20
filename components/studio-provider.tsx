@@ -50,6 +50,9 @@ type StudioContextValue = {
   closeLicense: () => void;
   catalogQuery: string;
   setCatalogQuery: (query: string) => void;
+  /** Live storefront queue for dock skip / shuffle (never hardcoded demos). */
+  catalogBeats: Beat[];
+  setCatalogBeats: (beats: Beat[]) => void;
 };
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -73,6 +76,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [mastering, setMastering] = useState(false);
   const [licenseBeat, setLicenseBeat] = useState<Beat | null>(null);
   const [catalogQuery, setCatalogQuery] = useState("");
+  const [catalogBeats, setCatalogBeats] = useState<Beat[]>([]);
   const [promo, setPromo] = useState<AppliedPromo | null>(null);
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
 
@@ -262,6 +266,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       closeLicense,
       catalogQuery,
       setCatalogQuery,
+      catalogBeats,
+      setCatalogBeats,
     }),
     [
       track,
@@ -287,6 +293,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       openLicense,
       closeLicense,
       catalogQuery,
+      catalogBeats,
     ],
   );
 

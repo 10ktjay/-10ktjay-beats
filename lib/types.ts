@@ -18,8 +18,29 @@ export type Beat = {
   tags: string[];
   audio: string;
   gradient: string;
+  /** Optional R2/CDN cover image URL (preferred over procedural gradient art). */
+  coverUrl?: string | null;
   /** ISO date (YYYY-MM-DD) when the beat was first published to the store. */
   publishedAt: string;
+  sortOrder?: number;
+};
+
+export type StorefrontPack = {
+  id: string;
+  title: string;
+  coverUrl: string | null;
+  previewUrl: string | null;
+  fileUrl: string | null;
+  createdAt: string;
+  sortOrder: number;
+};
+
+export type StorefrontPhoto = {
+  id: string;
+  title: string;
+  imageUrl: string;
+  createdAt: string;
+  sortOrder: number;
 };
 
 export type LicenseTerms = {

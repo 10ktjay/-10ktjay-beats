@@ -25,6 +25,7 @@ const DEFAULT_GRADIENT =
 
 export function mapBeatRow(row: BeatRow): Beat {
   const id = row.slug?.trim() || row.id;
+  const coverUrl = row.cover_url?.trim() || null;
   return {
     id,
     title: row.title?.trim() || "Untitled Beat",
@@ -34,10 +35,12 @@ export function mapBeatRow(row: BeatRow): Beat {
     bpm: Number(row.bpm) || 140,
     key: row.key?.trim() || "Am",
     tags: [row.genre, row.mood].filter((value): value is string => Boolean(value?.trim())),
-    audio: row.preview_url?.trim() || "/audio/night-shift.wav",
-    gradient: row.cover_url?.startsWith("linear-gradient")
-      ? row.cover_url
-      : DEFAULT_GRADIENT,
+    audio: row.preview_url?.trim() || "",
+    coverUrl: coverUrl && /^https?:\/\//i.test(coverUrl) ? coverUrl : null,
+    gradient:
+      coverUrl?.startsWith("linear-gradient")
+        ? coverUrl
+        : DEFAULT_GRADIENT,
     publishedAt: (row.created_at ?? "2026-01-01").slice(0, 10),
   };
 }

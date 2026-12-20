@@ -1,5 +1,6 @@
 import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
+import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
 type Ctx = { params: Promise<{ id: string }> };
 
@@ -34,6 +35,7 @@ export async function PATCH(request: Request, context: Ctx) {
     if (!result.ok) return Response.json({ ok: false, error: result.error }, { status: 500 });
     const { data, error } = await admin.from("ab_demos").select(SELECT).eq("id", id).single();
     if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    revalidateStorefront();
     return Response.json({ ok: true, demo: data, moved: result.moved });
   }
 
@@ -54,6 +56,7 @@ export async function PATCH(request: Request, context: Ctx) {
 
   const { data, error } = await admin.from("ab_demos").update(patch).eq("id", id).select(SELECT).single();
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  revalidateStorefront();
   return Response.json({ ok: true, demo: data });
 }
 
@@ -81,5 +84,6 @@ export async function DELETE(_request: Request, context: Ctx) {
 
   const { error } = await admin.from("ab_demos").delete().eq("id", id);
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  revalidateStorefront();
   return Response.json({ ok: true, deletedKeys });
 }

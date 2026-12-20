@@ -1,5 +1,6 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
+import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
 type Ctx = { params: Promise<{ id: string }> };
 const KINDS = ["beat", "pack", "vault", "photo"] as const;
@@ -39,6 +40,7 @@ export async function PATCH(request: Request, context: Ctx) {
       .eq("id", id)
       .single();
     if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    revalidateStorefront();
     return Response.json({ ok: true, upload: data, moved: result.moved });
   }
 
@@ -63,6 +65,7 @@ export async function PATCH(request: Request, context: Ctx) {
     .single();
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  revalidateStorefront();
   return Response.json({ ok: true, upload: data });
 }
 
@@ -99,5 +102,6 @@ export async function DELETE(_request: Request, context: Ctx) {
   const { error } = await admin.from("uploads").delete().eq("id", id);
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
 
+  revalidateStorefront();
   return Response.json({ ok: true, deletedKeys });
 }

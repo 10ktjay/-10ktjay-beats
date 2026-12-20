@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { BEATS, SECTIONS } from "@/lib/catalog";
+import { SECTIONS } from "@/lib/catalog";
 import { cx } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
 import { useStudio } from "@/components/studio-provider";
@@ -33,6 +33,7 @@ export function AudioDock() {
     playTrack,
     openLicense,
     audioRef,
+    catalogBeats,
   } = useStudio();
 
   const [timeState, setTimeState] = useState({ id: "", time: 0 });
@@ -50,14 +51,15 @@ export function AudioDock() {
     high: BiquadFilterNode;
   } | null>(null);
 
+  const queue = catalogBeats;
   const time = timeState.id === (track?.id ?? "") ? timeState.time : 0;
   const progress = duration > 0 ? Math.min(1, time / duration) : 0;
   const progressPct = progress * 100;
-  const queueIndex = track ? BEATS.findIndex((beat) => beat.id === track.id) : -1;
+  const queueIndex = track ? queue.findIndex((beat) => beat.id === track.id) : -1;
   const queuePad =
     queueIndex >= 0
-      ? `${String(queueIndex + 1).padStart(2, "0")} / ${String(BEATS.length).padStart(2, "0")}`
-      : `00 / ${String(BEATS.length).padStart(2, "0")}`;
+      ? `${String(queueIndex + 1).padStart(2, "0")} / ${String(Math.max(queue.length, 1)).padStart(2, "0")}`
+      : `00 / ${String(Math.max(queue.length, 1)).padStart(2, "0")}`;
   const favorited = track ? favorites.includes(track.id) : false;
 
   useEffect(() => {
@@ -153,19 +155,19 @@ export function AudioDock() {
   }, [playing]);
 
   function skip(delta: number) {
-    if (!track) return;
-    const index = BEATS.findIndex((beat) => beat.id === track.id);
+    if (!track || queue.length === 0) return;
+    const index = queue.findIndex((beat) => beat.id === track.id);
     if (index < 0) return;
 
     if (shuffle && delta !== 0) {
-      if (BEATS.length < 2) return;
+      if (queue.length < 2) return;
       let next = index;
-      while (next === index) next = Math.floor(Math.random() * BEATS.length);
-      playTrack(BEATS[next]);
+      while (next === index) next = Math.floor(Math.random() * queue.length);
+      playTrack(queue[next]);
       return;
     }
 
-    playTrack(BEATS[(index + delta + BEATS.length) % BEATS.length]);
+    playTrack(queue[(index + delta + queue.length) % queue.length]);
   }
 
   function toggleFavorite() {
@@ -252,7 +254,7 @@ export function AudioDock() {
         </div>
 
         <div className="flex gap-3 px-3 pt-3">
-          <CoverArt title={track.title} gradient={track.gradient} className="h-16 w-16 shrink-0 rounded-xl border border-[#262626]" />
+          <CoverArt title={track.title} gradient={track.gradient} coverUrl={track.coverUrl} className="h-16 w-16 shrink-0 rounded-xl border border-[#262626]" />
           <div className="min-w-0 flex-1">
             <p className="truncate font-display text-lg font-semibold text-foreground">{track.title}</p>
             <p className="mt-0.5 truncate text-xs text-secondary">
@@ -418,7 +420,7 @@ export function AudioDock() {
                 className="transition-[stroke-dashoffset] duration-150 ease-linear"
               />
             </svg>
-            <CoverArt title={track.title} gradient={track.gradient} className="h-8 w-8 rounded-full" />
+            <CoverArt title={track.title} gradient={track.gradient} coverUrl={track.coverUrl} className="h-8 w-8 rounded-full" />
           </span>
 
           <span className="min-w-0 flex-1 pr-1">

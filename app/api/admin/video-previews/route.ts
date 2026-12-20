@@ -6,6 +6,7 @@ import {
 } from "@/lib/video-previews";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { publicUrlForKey } from "@/lib/r2";
+import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
 export async function GET() {
   const auth = await requireMasterOwnerSession();
@@ -110,5 +111,6 @@ export async function POST(request: Request) {
   if (error) {
     return Response.json({ ok: false, error: `Supabase video_previews insert: ${error.message}` }, { status: 500 });
   }
+  revalidateStorefront();
   return Response.json({ ok: true, preview: data });
 }

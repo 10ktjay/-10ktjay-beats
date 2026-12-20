@@ -70,14 +70,24 @@ async function selectProfileAfterWrite(client: SupabaseClient, userId: string) {
 }
 
 export async function fetchBeats(client: SupabaseClient): Promise<Beat[]> {
-  const { data, error } = await client
+  const baseSelect =
+    "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url";
+  const published = await client
     .from("beats")
-    .select(
-      "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url",
-    )
+    .select(`${baseSelect},is_published,sort_order`)
+    .eq("is_published", true)
+    .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
+  if (!published.error) {
+    return (published.data ?? [])
+      .map(mapBeatRow)
+      .filter((beat) => Boolean(beat.audio) && !beat.audio.startsWith("/audio/"));
+  }
+  const { data, error } = await client.from("beats").select(baseSelect).order("created_at", { ascending: false });
   if (error) throw error;
-  return (data ?? []).map(mapBeatRow);
+  return (data ?? [])
+    .map(mapBeatRow)
+    .filter((beat) => Boolean(beat.audio) && !beat.audio.startsWith("/audio/"));
 }
 
 export async function fetchProfile(client: SupabaseClient, userId: string): Promise<AuthUser | null> {
