@@ -1,72 +1,53 @@
--- =============================================================================
--- WEB-17 resume patch — paste if the full script failed on beats.is_published
--- Idempotent. Starts at section 4 (beats) through remaining sections.
--- Sections 0–3 (RLS enable, profiles trigger, orders, uploads) already applied.
--- =============================================================================
-
--- ---------------------------------------------------------------------------
--- 4) Beats: public read published only — schema-safe (column may be missing)
--- ---------------------------------------------------------------------------
+-- WEB-17 resume (ASCII only). Idempotent. Beats + video_previews + ab_demos + bookings.
 
 do $$
 declare
-  has_is_published boolean;
-  has_status boolean;
+  has_is_published boolean := false;
+  has_status boolean := false;
+  vp_featured boolean := false;
+  vp_visible boolean := false;
+  ab_active boolean := false;
 begin
-  if not exists (
+  -- beats
+  if exists (
     select 1 from information_schema.tables
     where table_schema = 'public' and table_name = 'beats'
   ) then
-    return;
+    select exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'beats' and column_name = 'is_published'
+    ) into has_is_published;
+
+    select exists (
+      select 1 from information_schema.columns
+      where table_schema = 'public' and table_name = 'beats' and column_name = 'status'
+    ) into has_status;
+
+    execute format('drop policy if exists %I on public.beats', 'Anyone read published beats');
+
+    if has_is_published then
+      execute format(
+        'create policy %I on public.beats for select to anon, authenticated using (coalesce(is_published, true) = true)',
+        'Anyone read published beats'
+      );
+    elsif has_status then
+      execute format(
+        'create policy %I on public.beats for select to anon, authenticated using (lower(coalesce(status, %L)) in (%L, %L, %L))',
+        'Anyone read published beats',
+        'published',
+        'published',
+        'live',
+        'public'
+      );
+    else
+      execute format(
+        'create policy %I on public.beats for select to anon, authenticated using (true)',
+        'Anyone read published beats'
+      );
+    end if;
   end if;
 
-  select exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public' and table_name = 'beats' and column_name = 'is_published'
-  ) into has_is_published;
-
-  select exists (
-    select 1 from information_schema.columns
-    where table_schema = 'public' and table_name = 'beats' and column_name = 'status'
-  ) into has_status;
-
-  execute 'drop policy if exists "Anyone read published beats" on public.beats';
-
-  if has_is_published then
-    execute $pol$
-      create policy "Anyone read published beats"
-        on public.beats for select
-        to anon, authenticated
-        using (coalesce(is_published, true) = true)
-    $pol$;
-  elsif has_status then
-    execute $pol$
-      create policy "Anyone read published beats"
-        on public.beats for select
-        to anon, authenticated
-        using (lower(coalesce(status, 'published')) in ('published', 'live', 'public'))
-    $pol$;
-  else
-    -- No publish column on beats (storefront publish lives on uploads) — allow public SELECT.
-    execute $pol$
-      create policy "Anyone read published beats"
-        on public.beats for select
-        to anon, authenticated
-        using (true)
-    $pol$;
-  end if;
-end $$;
-
--- ---------------------------------------------------------------------------
--- 5) Video previews / ab_demos: public read featured/active only
--- ---------------------------------------------------------------------------
-
-do $$
-declare
-  vp_featured boolean;
-  vp_visible boolean;
-  ab_active boolean;
-begin
+  -- video_previews
   if exists (
     select 1 from information_schema.tables
     where table_schema = 'public' and table_name = 'video_previews'
@@ -75,44 +56,38 @@ begin
       select 1 from information_schema.columns
       where table_schema = 'public' and table_name = 'video_previews' and column_name = 'is_featured'
     ) into vp_featured;
+
     select exists (
       select 1 from information_schema.columns
       where table_schema = 'public' and table_name = 'video_previews' and column_name = 'is_visible'
     ) into vp_visible;
 
-    execute 'drop policy if exists "Anyone read featured video previews" on public.video_previews';
+    execute format('drop policy if exists %I on public.video_previews', 'Anyone read featured video previews');
 
     if vp_featured and vp_visible then
-      execute $pol$
-        create policy "Anyone read featured video previews"
-          on public.video_previews for select
-          to anon, authenticated
-          using (coalesce(is_featured, false) = true or coalesce(is_visible, false) = true)
-      $pol$;
+      execute format(
+        'create policy %I on public.video_previews for select to anon, authenticated using (coalesce(is_featured, false) = true or coalesce(is_visible, false) = true)',
+        'Anyone read featured video previews'
+      );
     elsif vp_featured then
-      execute $pol$
-        create policy "Anyone read featured video previews"
-          on public.video_previews for select
-          to anon, authenticated
-          using (coalesce(is_featured, false) = true)
-      $pol$;
+      execute format(
+        'create policy %I on public.video_previews for select to anon, authenticated using (coalesce(is_featured, false) = true)',
+        'Anyone read featured video previews'
+      );
     elsif vp_visible then
-      execute $pol$
-        create policy "Anyone read featured video previews"
-          on public.video_previews for select
-          to anon, authenticated
-          using (coalesce(is_visible, false) = true)
-      $pol$;
+      execute format(
+        'create policy %I on public.video_previews for select to anon, authenticated using (coalesce(is_visible, false) = true)',
+        'Anyone read featured video previews'
+      );
     else
-      execute $pol$
-        create policy "Anyone read featured video previews"
-          on public.video_previews for select
-          to anon, authenticated
-          using (true)
-      $pol$;
+      execute format(
+        'create policy %I on public.video_previews for select to anon, authenticated using (true)',
+        'Anyone read featured video previews'
+      );
     end if;
   end if;
 
+  -- ab_demos
   if exists (
     select 1 from information_schema.tables
     where table_schema = 'public' and table_name = 'ab_demos'
@@ -122,59 +97,36 @@ begin
       where table_schema = 'public' and table_name = 'ab_demos' and column_name = 'is_active'
     ) into ab_active;
 
-    execute 'drop policy if exists "Anyone read active ab demos" on public.ab_demos';
+    execute format('drop policy if exists %I on public.ab_demos', 'Anyone read active ab demos');
 
     if ab_active then
-      execute $pol$
-        create policy "Anyone read active ab demos"
-          on public.ab_demos for select
-          to anon, authenticated
-          using (coalesce(is_active, true) = true)
-      $pol$;
+      execute format(
+        'create policy %I on public.ab_demos for select to anon, authenticated using (coalesce(is_active, true) = true)',
+        'Anyone read active ab demos'
+      );
     else
-      execute $pol$
-        create policy "Anyone read active ab demos"
-          on public.ab_demos for select
-          to anon, authenticated
-          using (true)
-      $pol$;
+      execute format(
+        'create policy %I on public.ab_demos for select to anon, authenticated using (true)',
+        'Anyone read active ab demos'
+      );
     end if;
   end if;
-end $$;
 
--- ---------------------------------------------------------------------------
--- 6) Releases / tracks: keep tier-gated SELECT (already in attestation migration)
--- ---------------------------------------------------------------------------
-
--- (Policies "Published releases by tier" / "Tracks via readable releases" remain.)
-
--- ---------------------------------------------------------------------------
--- 7) Bookings: users insert/read own
--- ---------------------------------------------------------------------------
-
-do $$
-begin
+  -- bookings
   if exists (
     select 1 from information_schema.tables
     where table_schema = 'public' and table_name = 'bookings'
   ) then
-    execute 'drop policy if exists "Users insert own bookings" on public.bookings';
-    execute $pol$
-      create policy "Users insert own bookings"
-        on public.bookings for insert
-        to authenticated
-        with check (user_id is null or user_id = auth.uid())
-    $pol$;
-    execute 'drop policy if exists "Users read own bookings" on public.bookings';
-    execute $pol$
-      create policy "Users read own bookings"
-        on public.bookings for select
-        to authenticated
-        using (user_id = auth.uid())
-    $pol$;
+    execute format('drop policy if exists %I on public.bookings', 'Users insert own bookings');
+    execute format(
+      'create policy %I on public.bookings for insert to authenticated with check (user_id is null or user_id = auth.uid())',
+      'Users insert own bookings'
+    );
+
+    execute format('drop policy if exists %I on public.bookings', 'Users read own bookings');
+    execute format(
+      'create policy %I on public.bookings for select to authenticated using (user_id = auth.uid())',
+      'Users read own bookings'
+    );
   end if;
 end $$;
-
--- ---------------------------------------------------------------------------
--- Done. Verify in Dashboard → Authentication → Policies.
--- =============================================================================
