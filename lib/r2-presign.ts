@@ -17,12 +17,13 @@ export const R2_PRESIGN_FOLDERS = new Set<R2Folder>([
   "misc",
 ]);
 
+/** Admin folders allow multi‑GB packs/videos via multipart; public caps stay tighter. */
 export const R2_PRESIGN_MAX_BYTES: Record<R2Folder, number> = {
-  videos: 250 * 1024 * 1024,
-  "ab-demos": 80 * 1024 * 1024,
-  beats: 80 * 1024 * 1024,
-  packs: 120 * 1024 * 1024,
-  vault: 120 * 1024 * 1024,
+  videos: 2 * 1024 * 1024 * 1024,
+  "ab-demos": 500 * 1024 * 1024,
+  beats: 500 * 1024 * 1024,
+  packs: 2 * 1024 * 1024 * 1024,
+  vault: 2 * 1024 * 1024 * 1024,
   covers: 8 * 1024 * 1024,
   avatars: 3 * 1024 * 1024,
   bookings: 30 * 1024 * 1024,
@@ -30,7 +31,7 @@ export const R2_PRESIGN_MAX_BYTES: Record<R2Folder, number> = {
   misc: 80 * 1024 * 1024,
 };
 
-const ADMIN_FOLDERS = new Set<R2Folder>([
+export const ADMIN_R2_FOLDERS = new Set<R2Folder>([
   "beats",
   "packs",
   "vault",
@@ -38,6 +39,8 @@ const ADMIN_FOLDERS = new Set<R2Folder>([
   "videos",
   "ab-demos",
 ]);
+
+const ADMIN_FOLDERS = ADMIN_R2_FOLDERS;
 
 const PUBLIC_FOLDERS = new Set<R2Folder>(["bookings", "reactions", "misc"]);
 
@@ -55,22 +58,32 @@ async function requireSignedInUser() {
   return { ok: true as const, user };
 }
 
+/** Owner/admin gate for Upload Center + Media Previews folders. */
+export async function authorizeAdminR2Folder(
+  folder: R2Folder,
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (!ADMIN_FOLDERS.has(folder)) {
+    return { ok: false, status: 400, error: `Folder ${folder} is not an admin upload folder.` };
+  }
+  const ownerAuth = await requireMasterOwnerSession();
+  if (ownerAuth.ok) return { ok: true };
+
+  const auth = await requireAdminSession();
+  if (!auth.ok) return { ok: false, status: auth.status, error: auth.error };
+  const access = { email: auth.profile.email, permissions: auth.profile.permissions };
+  const allowed =
+    isOwnerAccount({ email: auth.profile.email, role: auth.profile.role }) ||
+    canAccessAdminTab(access, "uploads") ||
+    canAccessAdminTab(access, "submissions");
+  if (!allowed) {
+    return { ok: false, status: 403, error: "Missing upload permission." };
+  }
+  return { ok: true };
+}
+
 async function authorizeFolder(folder: R2Folder): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
   if (ADMIN_FOLDERS.has(folder)) {
-    const ownerAuth = await requireMasterOwnerSession();
-    if (ownerAuth.ok) return { ok: true };
-
-    const auth = await requireAdminSession();
-    if (!auth.ok) return { ok: false, status: auth.status, error: auth.error };
-    const access = { email: auth.profile.email, permissions: auth.profile.permissions };
-    const allowed =
-      isOwnerAccount({ email: auth.profile.email, role: auth.profile.role }) ||
-      canAccessAdminTab(access, "uploads") ||
-      canAccessAdminTab(access, "submissions");
-    if (!allowed) {
-      return { ok: false, status: 403, error: "Missing upload permission." };
-    }
-    return { ok: true };
+    return authorizeAdminR2Folder(folder);
   }
 
   if (folder === "avatars") {

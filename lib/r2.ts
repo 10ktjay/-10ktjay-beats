@@ -1,7 +1,21 @@
-import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CreateMultipartUploadCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  PutObjectCommand,
+  S3Client,
+  UploadPartCommand,
+} from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
 import { resolveContentType } from "@/lib/safe-upload";
+
+/** Files at or above this size use S3/R2 multipart instead of a single PUT. */
+export const R2_MULTIPART_THRESHOLD_BYTES = 100 * 1024 * 1024;
+/** Target part size for multipart uploads (must be >= 5 MiB except the last part). */
+export const R2_MULTIPART_PART_SIZE_BYTES = 16 * 1024 * 1024;
 
 export type R2UploadResult =
   | { ok: true; stubbed: false; key: string; url: string | null }
@@ -211,6 +225,209 @@ export async function createPresignedPutUpload(input: {
 
 export function publicUrlForKey(key: string): string | null {
   return publicUrlFor(key, getR2PublicBase());
+}
+
+export type MultipartInitResult =
+  | {
+      ok: true;
+      key: string;
+      uploadId: string;
+      publicUrl: string | null;
+      contentType: string;
+      partSize: number;
+      partCount: number;
+    }
+  | { ok: false; error: string };
+
+/** Start a multipart upload; browser then PUTs each part to signed URLs. */
+export async function initiateMultipartUpload(input: {
+  folder: R2Folder;
+  filename: string;
+  contentType: string;
+  size: number;
+  partSize?: number;
+}): Promise<MultipartInitResult> {
+  const config = getR2Config();
+  if (!config) {
+    return {
+      ok: false,
+      error:
+        "R2 is not configured. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME (or R2_BUCKET).",
+    };
+  }
+
+  const contentType = input.contentType.trim() || "application/octet-stream";
+  const partSize = Math.max(5 * 1024 * 1024, input.partSize ?? R2_MULTIPART_PART_SIZE_BYTES);
+  const partCount = Math.max(1, Math.ceil(input.size / partSize));
+  if (partCount > 10_000) {
+    return { ok: false, error: "File requires too many parts. Use a smaller file or larger part size." };
+  }
+
+  const key = buildKey(input.folder, input.filename || "upload.bin");
+
+  try {
+    const client = createR2Client(config);
+    const result = await client.send(
+      new CreateMultipartUploadCommand({
+        Bucket: config.bucket,
+        Key: key,
+        ContentType: contentType,
+      }),
+    );
+    if (!result.UploadId) {
+      return { ok: false, error: "R2 did not return an uploadId for multipart init." };
+    }
+    return {
+      ok: true,
+      key,
+      uploadId: result.UploadId,
+      publicUrl: publicUrlFor(key, config.publicBase || getR2PublicBase()),
+      contentType,
+      partSize,
+      partCount,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not initiate multipart upload.";
+    console.error("[r2:multipart:init]", message);
+    return { ok: false, error: message };
+  }
+}
+
+/** Presign PUT URLs for one or more part numbers. */
+export async function signMultipartPartUrls(input: {
+  key: string;
+  uploadId: string;
+  partNumbers: number[];
+  expiresIn?: number;
+}): Promise<{ ok: true; parts: { partNumber: number; uploadUrl: string }[] } | { ok: false; error: string }> {
+  const config = getR2Config();
+  if (!config) {
+    return { ok: false, error: "R2 is not configured." };
+  }
+  const key = input.key.trim().replace(/^\//, "");
+  const uploadId = input.uploadId.trim();
+  if (!key || !uploadId) {
+    return { ok: false, error: "key and uploadId are required." };
+  }
+  const numbers = [...new Set(input.partNumbers)]
+    .map((n) => Number(n))
+    .filter((n) => Number.isInteger(n) && n >= 1 && n <= 10_000)
+    .sort((a, b) => a - b);
+  if (numbers.length === 0) {
+    return { ok: false, error: "At least one valid partNumber is required." };
+  }
+  if (numbers.length > 50) {
+    return { ok: false, error: "Sign at most 50 parts per request." };
+  }
+
+  try {
+    const client = createR2Client(config);
+    const expiresIn = input.expiresIn ?? 60 * 30;
+    const parts = await Promise.all(
+      numbers.map(async (partNumber) => ({
+        partNumber,
+        uploadUrl: await getSignedUrl(
+          client,
+          new UploadPartCommand({
+            Bucket: config.bucket,
+            Key: key,
+            UploadId: uploadId,
+            PartNumber: partNumber,
+          }),
+          { expiresIn },
+        ),
+      })),
+    );
+    return { ok: true, parts };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not sign multipart part URLs.";
+    console.error("[r2:multipart:sign]", message);
+    return { ok: false, error: message };
+  }
+}
+
+export async function completeMultipartUpload(input: {
+  key: string;
+  uploadId: string;
+  parts: { partNumber: number; etag: string }[];
+}): Promise<{ ok: true; key: string; publicUrl: string | null } | { ok: false; error: string }> {
+  const config = getR2Config();
+  if (!config) {
+    return { ok: false, error: "R2 is not configured." };
+  }
+  const key = input.key.trim().replace(/^\//, "");
+  const uploadId = input.uploadId.trim();
+  if (!key || !uploadId) {
+    return { ok: false, error: "key and uploadId are required." };
+  }
+  const parts = input.parts
+    .map((p) => ({
+      PartNumber: Number(p.partNumber),
+      ETag: String(p.etag || "").replace(/^"+|"+$/g, "").trim(),
+    }))
+    .filter((p) => Number.isInteger(p.PartNumber) && p.PartNumber >= 1 && p.ETag)
+    .sort((a, b) => a.PartNumber - b.PartNumber);
+
+  if (parts.length === 0) {
+    return { ok: false, error: "No completed parts with ETags to finalize." };
+  }
+
+  try {
+    const client = createR2Client(config);
+    await client.send(
+      new CompleteMultipartUploadCommand({
+        Bucket: config.bucket,
+        Key: key,
+        UploadId: uploadId,
+        MultipartUpload: {
+          Parts: parts.map((p) => ({
+            PartNumber: p.PartNumber,
+            ETag: `"${p.ETag}"`,
+          })),
+        },
+      }),
+    );
+    return {
+      ok: true,
+      key,
+      publicUrl: publicUrlFor(key, config.publicBase || getR2PublicBase()),
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not complete multipart upload.";
+    console.error("[r2:multipart:complete]", message);
+    return { ok: false, error: message };
+  }
+}
+
+export async function abortMultipartUpload(input: {
+  key: string;
+  uploadId: string;
+}): Promise<{ ok: true } | { ok: false; error: string }> {
+  const config = getR2Config();
+  if (!config) {
+    return { ok: false, error: "R2 is not configured." };
+  }
+  const key = input.key.trim().replace(/^\//, "");
+  const uploadId = input.uploadId.trim();
+  if (!key || !uploadId) {
+    return { ok: false, error: "key and uploadId are required." };
+  }
+
+  try {
+    const client = createR2Client(config);
+    await client.send(
+      new AbortMultipartUploadCommand({
+        Bucket: config.bucket,
+        Key: key,
+        UploadId: uploadId,
+      }),
+    );
+    return { ok: true };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not abort multipart upload.";
+    console.error("[r2:multipart:abort]", message);
+    return { ok: false, error: message };
+  }
 }
 
 export async function uploadToR2(

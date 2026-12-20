@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { isOwnerAccount } from "@/lib/auth/permissions";
 import { formatHttpError, uploadFileDirectToR2 } from "@/lib/admin-upload-client";
 import type { R2Folder } from "@/lib/r2";
@@ -46,6 +46,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [pending, setPending] = useState(false);
+  const [progressLabel, setProgressLabel] = useState("");
+  const [progressPct, setProgressPct] = useState(0);
+  const abortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
     try {
@@ -91,7 +94,12 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       metadata.min_tier = minTier;
     }
 
+    abortRef.current?.abort();
+    const controller = new AbortController();
+    abortRef.current = controller;
     setPending(true);
+    setProgressPct(0);
+    setProgressLabel("Starting upload…");
     try {
       let fileKey: string | undefined;
       let fileUrl: string | undefined;
@@ -100,8 +108,20 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       let coverKey: string | undefined;
       let coverUrl: string | undefined;
 
+      const track = (label: string) => (p: { percent: number; mode: string; partNumber?: number; partCount?: number }) => {
+        setProgressPct(p.percent);
+        const part =
+          p.mode === "multipart" && p.partNumber && p.partCount
+            ? ` · part ${p.partNumber}/${p.partCount}`
+            : "";
+        setProgressLabel(`${label} ${p.percent}% (${p.mode})${part}`);
+      };
+
       if (file) {
-        const uploaded = await uploadFileDirectToR2(file, primaryFolder(kind));
+        const uploaded = await uploadFileDirectToR2(file, primaryFolder(kind), {
+          signal: controller.signal,
+          onProgress: track("Primary"),
+        });
         fileKey = uploaded.key;
         fileUrl = uploaded.url;
         if (kind === "photo") {
@@ -110,16 +130,23 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         }
       }
       if (preview) {
-        const uploaded = await uploadFileDirectToR2(preview, primaryFolder(kind));
+        const uploaded = await uploadFileDirectToR2(preview, primaryFolder(kind), {
+          signal: controller.signal,
+          onProgress: track("Preview"),
+        });
         previewKey = uploaded.key;
         previewUrl = uploaded.url;
       }
       if (cover) {
-        const uploaded = await uploadFileDirectToR2(cover, "covers");
+        const uploaded = await uploadFileDirectToR2(cover, "covers", {
+          signal: controller.signal,
+          onProgress: track("Cover"),
+        });
         coverKey = uploaded.key;
         coverUrl = uploaded.url;
       }
 
+      setProgressLabel("Saving metadata…");
       const response = await fetch("/api/admin/uploads", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -135,6 +162,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
           coverKey,
           coverUrl,
         }),
+        signal: controller.signal,
       });
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -142,7 +170,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         warning?: string;
       } | null;
       if (!response.ok || !data?.ok) {
-        setError(formatHttpError(response, data, "Upload failed."));
+        setError(`[save] ${formatHttpError(response, data, "Upload failed.")}`);
         return;
       }
       setNote(data.warning ? `Upload saved — ${data.warning}` : "Upload saved.");
@@ -150,12 +178,23 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       setFile(null);
       setCover(null);
       setPreview(null);
+      setProgressPct(100);
+      setProgressLabel("");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Upload request failed.");
     } finally {
       setPending(false);
+      abortRef.current = null;
     }
+  }
+
+  function onCancelUpload() {
+    abortRef.current?.abort();
+    setPending(false);
+    setProgressLabel("");
+    setProgressPct(0);
+    setError("Upload cancelled. Multipart sessions were aborted when possible.");
   }
 
   return (
@@ -165,7 +204,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       <div>
         <h2 className="font-display text-2xl font-semibold text-foreground">Upload Center</h2>
         <p className="mt-1 text-sm text-secondary">
-          Beats, packs, vault releases, and cover art — stored in R2 with Supabase metadata.
+          Beats, packs, vault releases, and cover art — direct to R2 (multipart auto for files ≥ 100 MB).
         </p>
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4 rounded-2xl border border-line bg-panel p-4">
@@ -267,11 +306,32 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
             </label>
           </fieldset>
 
+          {pending && progressLabel ? (
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2 text-xs text-secondary">
+                <span>{progressLabel}</span>
+                <span className="font-semibold text-foreground">{progressPct}%</span>
+              </div>
+              <div className="h-2 overflow-hidden rounded-full bg-canvas">
+                <div
+                  className="h-full rounded-full bg-gold transition-[width] duration-200"
+                  style={{ width: `${Math.max(2, progressPct)}%` }}
+                />
+              </div>
+            </div>
+          ) : null}
           {error ? <Banner tone="error">{error}</Banner> : null}
           {note ? <Banner tone="ok">{note}</Banner> : null}
-          <button type="submit" className={primaryButton} disabled={pending}>
-            {pending ? "Uploading…" : "Upload"}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primaryButton} disabled={pending}>
+              {pending ? "Uploading…" : "Upload"}
+            </button>
+            {pending ? (
+              <button type="button" className={ghostButton} onClick={onCancelUpload}>
+                Cancel
+              </button>
+            ) : null}
+          </div>
         </form>
       </div>
 

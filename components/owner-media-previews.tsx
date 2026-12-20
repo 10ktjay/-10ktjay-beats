@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   defaultAspectForCategory,
   type VideoAspect,
@@ -30,6 +30,8 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
   const [rawFile, setRawFile] = useState<File | null>(null);
   const [masterFile, setMasterFile] = useState<File | null>(null);
   const [abPending, setAbPending] = useState(false);
+  const [abProgress, setAbProgress] = useState("");
+  const abAbortRef = useRef<AbortController | null>(null);
 
   const [vTitle, setVTitle] = useState("");
   const [category, setCategory] = useState<VideoPreviewCategory>("clip");
@@ -39,6 +41,8 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
   const [thumbFile, setThumbFile] = useState<File | null>(null);
   const [featured, setFeatured] = useState(true);
   const [videoPending, setVideoPending] = useState(false);
+  const [videoProgress, setVideoProgress] = useState("");
+  const videoAbortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
     setError("");
@@ -88,10 +92,30 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       setError("Choose both Deck A (Raw) and Deck B (Mastered) audio files.");
       return;
     }
+    abAbortRef.current?.abort();
+    const controller = new AbortController();
+    abAbortRef.current = controller;
     setAbPending(true);
+    setAbProgress("Uploading Deck A…");
     try {
-      const raw = await uploadFileDirectToR2(rawFile, "ab-demos");
-      const master = await uploadFileDirectToR2(masterFile, "ab-demos");
+      const track =
+        (label: string) =>
+        (p: { percent: number; mode: string; partNumber?: number; partCount?: number }) => {
+          const part =
+            p.mode === "multipart" && p.partNumber && p.partCount
+              ? ` · part ${p.partNumber}/${p.partCount}`
+              : "";
+          setAbProgress(`${label} ${p.percent}% (${p.mode})${part}`);
+        };
+      const raw = await uploadFileDirectToR2(rawFile, "ab-demos", {
+        signal: controller.signal,
+        onProgress: track("Deck A"),
+      });
+      const master = await uploadFileDirectToR2(masterFile, "ab-demos", {
+        signal: controller.signal,
+        onProgress: track("Deck B"),
+      });
+      setAbProgress("Saving…");
       const response = await fetch("/api/admin/ab-demos", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -102,20 +126,23 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
           masterKey: master.key,
           masterUrl: master.url,
         }),
+        signal: controller.signal,
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
-        setError(formatHttpError(response, data, "A/B upload failed."));
+        setError(`[save] ${formatHttpError(response, data, "A/B upload failed.")}`);
         return;
       }
       setNote("A/B audio pair uploaded and set active on the dual-deck.");
       setRawFile(null);
       setMasterFile(null);
+      setAbProgress("");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "A/B upload request failed.");
     } finally {
       setAbPending(false);
+      abAbortRef.current = null;
     }
   }
 
@@ -131,24 +158,45 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       setError("Upload an MP4/WebM or paste a Video URL.");
       return;
     }
+    videoAbortRef.current?.abort();
+    const controller = new AbortController();
+    videoAbortRef.current = controller;
     setVideoPending(true);
+    setVideoProgress("Starting…");
     try {
       let videoKey: string | undefined;
       let uploadedVideoUrl = videoUrl.trim();
       let thumbnailKey: string | undefined;
       let thumbnailUrl: string | undefined;
 
+      const track =
+        (label: string) =>
+        (p: { percent: number; mode: string; partNumber?: number; partCount?: number }) => {
+          const part =
+            p.mode === "multipart" && p.partNumber && p.partCount
+              ? ` · part ${p.partNumber}/${p.partCount}`
+              : "";
+          setVideoProgress(`${label} ${p.percent}% (${p.mode})${part}`);
+        };
+
       if (videoFile) {
-        const uploaded = await uploadFileDirectToR2(videoFile, "videos");
+        const uploaded = await uploadFileDirectToR2(videoFile, "videos", {
+          signal: controller.signal,
+          onProgress: track("Video"),
+        });
         videoKey = uploaded.key;
         uploadedVideoUrl = uploaded.url;
       }
       if (thumbFile) {
-        const uploaded = await uploadFileDirectToR2(thumbFile, "covers");
+        const uploaded = await uploadFileDirectToR2(thumbFile, "covers", {
+          signal: controller.signal,
+          onProgress: track("Thumbnail"),
+        });
         thumbnailKey = uploaded.key;
         thumbnailUrl = uploaded.url;
       }
 
+      setVideoProgress("Saving…");
       const response = await fetch("/api/admin/video-previews", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -162,10 +210,11 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
           thumbnailUrl,
           thumbnailKey,
         }),
+        signal: controller.signal,
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
-        setError(formatHttpError(response, data, "Video preview upload failed."));
+        setError(`[save] ${formatHttpError(response, data, "Video preview upload failed.")}`);
         return;
       }
       setNote("Video preview saved.");
@@ -173,11 +222,13 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       setVideoUrl("");
       setVideoFile(null);
       setThumbFile(null);
+      setVideoProgress("");
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Video preview upload request failed.");
     } finally {
       setVideoPending(false);
+      videoAbortRef.current = null;
     }
   }
 
@@ -266,9 +317,26 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
               onChange={(e) => setMasterFile(e.target.files?.[0] ?? null)}
             />
           </Field>
-          <button type="submit" className={primaryButton} disabled={abPending}>
-            {abPending ? "Uploading…" : "Upload A/B pair"}
-          </button>
+          {abPending && abProgress ? <p className="text-xs text-secondary">{abProgress}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primaryButton} disabled={abPending}>
+              {abPending ? "Uploading…" : "Upload A/B pair"}
+            </button>
+            {abPending ? (
+              <button
+                type="button"
+                className={ghostButton}
+                onClick={() => {
+                  abAbortRef.current?.abort();
+                  setAbPending(false);
+                  setAbProgress("");
+                  setError("A/B upload cancelled. Multipart sessions aborted when possible.");
+                }}
+              >
+                Cancel
+              </button>
+            ) : null}
+          </div>
           {demos[0] ? (
             <p className="text-[11px] text-muted">
               Active: {demos[0].title} · {new Date(demos[0].created_at).toLocaleDateString()}
@@ -343,9 +411,26 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
             />
             Featured / Visible on Book Me
           </label>
-          <button type="submit" className={primaryButton} disabled={videoPending}>
-            {videoPending ? "Uploading…" : "Upload video preview"}
-          </button>
+          {videoPending && videoProgress ? <p className="text-xs text-secondary">{videoProgress}</p> : null}
+          <div className="flex flex-wrap gap-2">
+            <button type="submit" className={primaryButton} disabled={videoPending}>
+              {videoPending ? "Uploading…" : "Upload video preview"}
+            </button>
+            {videoPending ? (
+              <button
+                type="button"
+                className={ghostButton}
+                onClick={() => {
+                  videoAbortRef.current?.abort();
+                  setVideoPending(false);
+                  setVideoProgress("");
+                  setError("Video upload cancelled. Multipart sessions aborted when possible.");
+                }}
+              >
+                Cancel
+              </button>
+            ) : null}
+          </div>
         </form>
       </div>
 
