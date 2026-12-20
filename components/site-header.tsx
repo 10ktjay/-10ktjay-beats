@@ -155,7 +155,7 @@ export function SiteHeader() {
                       )}
                     >
                       <span>{item.label}</span>
-                      {"vaultDot" in item && item.vaultDot ? (
+                      {"pulse" in item && item.pulse ? (
                         <span className="h-1.5 w-1.5 rounded-full bg-[#C81D48]" aria-hidden="true" />
                       ) : null}
                     </Link>
@@ -280,7 +280,7 @@ export function SiteHeader() {
                   )}
                 >
                   {item.label}
-                  {"vaultDot" in item && item.vaultDot ? (
+                  {"pulse" in item && item.pulse ? (
                     <span className="h-1.5 w-1.5 rounded-full bg-[#C81D48]" aria-hidden="true" />
                   ) : null}
                 </Link>
