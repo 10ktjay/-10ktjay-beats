@@ -2,11 +2,20 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { isOwnerAccount } from "@/lib/auth/permissions";
+import { formatHttpError, uploadFileDirectToR2 } from "@/lib/admin-upload-client";
+import type { R2Folder } from "@/lib/r2";
 import { useAuth } from "@/components/auth-provider";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 type UploadKind = "beat" | "pack" | "vault" | "photo";
+
+function primaryFolder(kind: UploadKind): R2Folder {
+  if (kind === "beat") return "beats";
+  if (kind === "pack") return "packs";
+  if (kind === "vault") return "vault";
+  return "covers";
+}
 
 type UploadRow = {
   id: string;
@@ -47,12 +56,12 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         error?: string;
       } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "Could not load uploads.");
+        setError(formatHttpError(response, data, "Could not load uploads."));
         return;
       }
       setUploads(data.uploads ?? []);
-    } catch {
-      setError("Uploads API unreachable.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Uploads API unreachable.");
     }
   }, []);
 
@@ -82,31 +91,68 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       metadata.min_tier = minTier;
     }
 
-    const body = new FormData();
-    body.set("kind", kind);
-    body.set("title", title.trim());
-    body.set("status", status);
-    body.set("metadata", JSON.stringify(metadata));
-    if (file) body.set("file", file);
-    if (cover) body.set("cover", cover);
-    if (preview) body.set("preview", preview);
-
     setPending(true);
     try {
-      const response = await fetch("/api/admin/uploads", { method: "POST", body });
-      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      let fileKey: string | undefined;
+      let fileUrl: string | undefined;
+      let previewKey: string | undefined;
+      let previewUrl: string | undefined;
+      let coverKey: string | undefined;
+      let coverUrl: string | undefined;
+
+      if (file) {
+        const uploaded = await uploadFileDirectToR2(file, primaryFolder(kind));
+        fileKey = uploaded.key;
+        fileUrl = uploaded.url;
+        if (kind === "photo") {
+          coverKey = uploaded.key;
+          coverUrl = uploaded.url;
+        }
+      }
+      if (preview) {
+        const uploaded = await uploadFileDirectToR2(preview, primaryFolder(kind));
+        previewKey = uploaded.key;
+        previewUrl = uploaded.url;
+      }
+      if (cover) {
+        const uploaded = await uploadFileDirectToR2(cover, "covers");
+        coverKey = uploaded.key;
+        coverUrl = uploaded.url;
+      }
+
+      const response = await fetch("/api/admin/uploads", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind,
+          title: title.trim(),
+          status,
+          metadata,
+          fileKey,
+          fileUrl,
+          previewKey,
+          previewUrl,
+          coverKey,
+          coverUrl,
+        }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        warning?: string;
+      } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "Upload failed.");
+        setError(formatHttpError(response, data, "Upload failed."));
         return;
       }
-      setNote("Upload saved.");
+      setNote(data.warning ? `Upload saved — ${data.warning}` : "Upload saved.");
       setTitle("");
       setFile(null);
       setCover(null);
       setPreview(null);
       await load();
-    } catch {
-      setError("Upload request failed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Upload request failed.");
     } finally {
       setPending(false);
     }

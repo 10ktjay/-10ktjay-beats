@@ -1,23 +1,41 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { uploadToR2, type R2Folder } from "@/lib/r2";
+import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
+import { publicUrlForKey } from "@/lib/r2";
 
 const KINDS = ["beat", "pack", "vault", "photo"] as const;
 type UploadKind = (typeof KINDS)[number];
 
-function folderFor(kind: UploadKind): R2Folder {
-  if (kind === "beat") return "beats";
-  if (kind === "pack") return "packs";
-  if (kind === "vault") return "vault";
-  return "covers";
+function requireServiceAdmin() {
+  if (!hasServiceRoleKey()) {
+    return {
+      error: Response.json(
+        {
+          ok: false,
+          error:
+            "SUPABASE_SERVICE_ROLE_KEY missing — admin uploads need the service role to write past RLS.",
+        },
+        { status: 503 },
+      ),
+      admin: null as ReturnType<typeof createServiceRoleClient>,
+    };
+  }
+  const admin = createServiceRoleClient();
+  if (!admin) {
+    return {
+      error: Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 }),
+      admin: null as ReturnType<typeof createServiceRoleClient>,
+    };
+  }
+  return { error: null, admin };
 }
 
 export async function GET() {
   const auth = await requireAdminSession("manage_uploads");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
-  const admin = createAdminClient();
-  if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
+  const gate = requireServiceAdmin();
+  if (gate.error) return gate.error;
+  const admin = gate.admin!;
 
   const { data, error } = await admin
     .from("uploads")
@@ -29,55 +47,68 @@ export async function GET() {
   return Response.json({ ok: true, uploads: data ?? [] });
 }
 
+/**
+ * JSON after direct R2 uploads:
+ * { kind, title, status, metadata, fileKey?, previewKey?, coverKey?, fileUrl?, previewUrl?, coverUrl? }
+ */
 export async function POST(request: Request) {
   const auth = await requireAdminSession("manage_uploads");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
-  const form = await request.formData();
-  const kind = String(form.get("kind") ?? "").trim() as UploadKind;
-  const title = String(form.get("title") ?? "").trim();
-  const status = String(form.get("status") ?? "draft").trim() === "published" ? "published" : "draft";
-  const metadataRaw = String(form.get("metadata") ?? "{}");
-  const file = form.get("file");
-  const cover = form.get("cover");
-  const preview = form.get("preview");
+  const gate = requireServiceAdmin();
+  if (gate.error) return gate.error;
+  const admin = gate.admin!;
+
+  const body = (await request.json().catch(() => null)) as {
+    kind?: string;
+    title?: string;
+    status?: string;
+    metadata?: Record<string, unknown>;
+    fileKey?: string;
+    previewKey?: string;
+    coverKey?: string;
+    fileUrl?: string;
+    previewUrl?: string;
+    coverUrl?: string;
+  } | null;
+
+  const kind = String(body?.kind ?? "").trim() as UploadKind;
+  const title = String(body?.title ?? "").trim();
+  const status = String(body?.status ?? "draft").trim() === "published" ? "published" : "draft";
+  const metadata = body?.metadata && typeof body.metadata === "object" ? { ...body.metadata } : {};
 
   if (!KINDS.includes(kind)) return Response.json({ ok: false, error: "Invalid kind." }, { status: 400 });
   if (title.length < 2) return Response.json({ ok: false, error: "Title required." }, { status: 400 });
 
-  let metadata: Record<string, unknown> = {};
-  try {
-    metadata = JSON.parse(metadataRaw) as Record<string, unknown>;
-  } catch {
-    return Response.json({ ok: false, error: "metadata must be JSON." }, { status: 400 });
+  const fileKey = String(body?.fileKey ?? "").trim();
+  const previewKey = String(body?.previewKey ?? "").trim();
+  const coverKey = String(body?.coverKey ?? "").trim();
+
+  let previewUrl = String(body?.previewUrl ?? "").trim() || null;
+  let coverUrl = String(body?.coverUrl ?? "").trim() || null;
+  let r2Key: string | null = fileKey || null;
+
+  if (fileKey) {
+    previewUrl = previewUrl || publicUrlForKey(fileKey);
+    metadata.file_r2_key = fileKey;
+  }
+  if (previewKey) {
+    previewUrl = String(body?.previewUrl ?? "").trim() || publicUrlForKey(previewKey);
+    metadata.preview_r2_key = previewKey;
+  }
+  if (coverKey) {
+    coverUrl = String(body?.coverUrl ?? "").trim() || publicUrlForKey(coverKey);
+    metadata.cover_r2_key = coverKey;
   }
 
-  const admin = createAdminClient();
-  if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
-
-  let r2Key: string | null = null;
-  let previewUrl: string | null = null;
-  let coverUrl: string | null = null;
-
-  if (file instanceof File && file.size > 0) {
-    const uploaded = await uploadToR2(file, folderFor(kind));
-    if (!uploaded.ok) return Response.json({ ok: false, error: uploaded.error }, { status: 502 });
-    r2Key = uploaded.key;
-    previewUrl = uploaded.url;
+  if (kind !== "photo" && !fileKey && !previewUrl) {
+    return Response.json(
+      { ok: false, error: "fileKey required — upload the primary file via /api/admin/r2/presign first." },
+      { status: 400 },
+    );
   }
-
-  if (preview instanceof File && preview.size > 0) {
-    const uploaded = await uploadToR2(preview, folderFor(kind));
-    if (!uploaded.ok) return Response.json({ ok: false, error: uploaded.error }, { status: 502 });
-    previewUrl = uploaded.url ?? previewUrl;
-    metadata.preview_r2_key = uploaded.key;
-  }
-
-  if (cover instanceof File && cover.size > 0) {
-    const uploaded = await uploadToR2(cover, "covers");
-    if (!uploaded.ok) return Response.json({ ok: false, error: uploaded.error }, { status: 502 });
-    coverUrl = uploaded.url;
-    metadata.cover_r2_key = uploaded.key;
+  if (kind === "photo" && !coverKey && !fileKey) {
+    return Response.json({ ok: false, error: "coverKey or fileKey required for photo uploads." }, { status: 400 });
   }
 
   const { data, error } = await admin
@@ -87,53 +118,66 @@ export async function POST(request: Request) {
       kind,
       title,
       metadata,
-      r2_key: r2Key,
+      r2_key: r2Key || coverKey || null,
       cover_url: coverUrl,
-      preview_url: previewUrl,
+      preview_url: previewUrl || coverUrl,
       status,
     })
     .select("id,kind,title,status,created_at")
     .single();
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) return Response.json({ ok: false, error: `Supabase uploads insert: ${error.message}` }, { status: 500 });
 
   if (kind === "beat" && status === "published") {
-    const slug = title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `beat-${Date.now()}`;
-    try {
-      await admin.from("beats").upsert(
+    const slug =
+      title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `beat-${Date.now()}`;
+    const { error: beatError } = await admin.from("beats").upsert(
+      {
+        title,
+        slug,
+        genre: String(metadata.genre ?? "Trap"),
+        mood: String(metadata.mood ?? "Dark"),
+        bpm: Number(metadata.bpm) || 140,
+        key: String(metadata.key ?? "Am"),
+        price_basic: Number(metadata.price_basic) || 29.99,
+        price_premium: Number(metadata.price_premium) || 99.99,
+        price_exclusive: Number(metadata.price_exclusive) || 499,
+        cover_url: coverUrl,
+        preview_url: previewUrl,
+      },
+      { onConflict: "slug" },
+    );
+    if (beatError) {
+      return Response.json(
         {
-          title,
-          slug,
-          genre: String(metadata.genre ?? "Trap"),
-          mood: String(metadata.mood ?? "Dark"),
-          bpm: Number(metadata.bpm) || 140,
-          key: String(metadata.key ?? "Am"),
-          price_basic: Number(metadata.price_basic) || 29.99,
-          price_premium: Number(metadata.price_premium) || 99.99,
-          price_exclusive: Number(metadata.price_exclusive) || 499,
-          cover_url: coverUrl,
-          preview_url: previewUrl,
+          ok: true,
+          upload: data,
+          warning: `Upload saved, but beats upsert failed: ${beatError.message}`,
         },
-        { onConflict: "slug" },
+        { status: 200 },
       );
-    } catch {
-      /* beats table optional until migrated */
     }
   }
 
   if (kind === "vault" && status === "published") {
-    try {
-      await admin.from("releases").insert({
-        creator_id: auth.profile.id,
-        title,
-        type: String(metadata.release_type ?? "beat_tape"),
-        cover_url: coverUrl,
-        release_date: new Date().toISOString().slice(0, 10),
-        min_tier: String(metadata.min_tier ?? "free"),
-        is_published: true,
-      });
-    } catch {
-      /* releases table optional until migrated */
+    const { error: releaseError } = await admin.from("releases").insert({
+      creator_id: auth.profile.id,
+      title,
+      type: String(metadata.release_type ?? "beat_tape"),
+      cover_url: coverUrl,
+      release_date: new Date().toISOString().slice(0, 10),
+      min_tier: String(metadata.min_tier ?? "free"),
+      is_published: true,
+    });
+    if (releaseError) {
+      return Response.json(
+        {
+          ok: true,
+          upload: data,
+          warning: `Upload saved, but releases insert failed: ${releaseError.message}`,
+        },
+        { status: 200 },
+      );
     }
   }
 

@@ -1,17 +1,23 @@
 import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
-import { uploadToR2 } from "@/lib/r2";
 import {
   defaultAspectForCategory,
   isVideoAspect,
   isVideoPreviewCategory,
 } from "@/lib/video-previews";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
+import { publicUrlForKey } from "@/lib/r2";
 
 export async function GET() {
   const auth = await requireMasterOwnerSession();
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
-  const admin = createAdminClient();
+  if (!hasServiceRoleKey()) {
+    return Response.json(
+      { ok: false, error: "SUPABASE_SERVICE_ROLE_KEY missing — cannot list video_previews under RLS." },
+      { status: 503 },
+    );
+  }
+  const admin = createServiceRoleClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
 
   const { data, error } = await admin
@@ -24,18 +30,43 @@ export async function GET() {
   return Response.json({ ok: true, previews: data ?? [] });
 }
 
+/**
+ * JSON after direct R2 upload:
+ * { title, category, aspect?, featured?, videoUrl?, videoKey?, thumbnailUrl?, thumbnailKey? }
+ */
 export async function POST(request: Request) {
   const auth = await requireMasterOwnerSession();
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
-  const form = await request.formData();
-  const title = String(form.get("title") ?? "").trim();
-  const categoryRaw = String(form.get("category") ?? "clip").trim();
-  const aspectRaw = String(form.get("aspect") ?? "").trim();
-  const videoUrlField = String(form.get("videoUrl") ?? "").trim();
-  const featured = String(form.get("featured") ?? "true") !== "false";
-  const file = form.get("file");
-  const thumb = form.get("thumbnail");
+  if (!hasServiceRoleKey()) {
+    return Response.json(
+      {
+        ok: false,
+        error: "SUPABASE_SERVICE_ROLE_KEY missing — cannot write video_previews (RLS is read-only for clients).",
+      },
+      { status: 503 },
+    );
+  }
+  const admin = createServiceRoleClient();
+  if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
+
+  const body = (await request.json().catch(() => null)) as {
+    title?: string;
+    category?: string;
+    aspect?: string;
+    featured?: boolean;
+    videoUrl?: string;
+    videoKey?: string;
+    thumbnailUrl?: string;
+    thumbnailKey?: string;
+  } | null;
+
+  const title = String(body?.title ?? "").trim();
+  const categoryRaw = String(body?.category ?? "clip").trim();
+  const aspectRaw = String(body?.aspect ?? "").trim();
+  const featured = body?.featured !== false;
+  const videoKey = String(body?.videoKey ?? "").trim();
+  const thumbKey = String(body?.thumbnailKey ?? "").trim();
 
   if (title.length < 2) return Response.json({ ok: false, error: "Title required." }, { status: 400 });
   if (!isVideoPreviewCategory(categoryRaw)) {
@@ -44,39 +75,21 @@ export async function POST(request: Request) {
 
   const aspect = isVideoAspect(aspectRaw) ? aspectRaw : defaultAspectForCategory(categoryRaw);
 
-  const admin = createAdminClient();
-  if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
-
-  let videoUrl = videoUrlField;
-  let r2Key: string | null = null;
-  let thumbnailUrl: string | null = null;
-
-  if (file instanceof File && file.size > 0) {
-    const type = file.type || "";
-    if (!type.includes("video") && !/\.(mp4|webm)$/i.test(file.name)) {
-      return Response.json({ ok: false, error: "Upload an MP4 or WebM file." }, { status: 400 });
-    }
-    const uploaded = await uploadToR2(file, "videos");
-    if (!uploaded.ok) return Response.json({ ok: false, error: uploaded.error }, { status: 502 });
-    r2Key = uploaded.key;
-    videoUrl = uploaded.url || videoUrl;
-    if (!videoUrl) {
-      return Response.json(
-        { ok: false, error: "R2 uploaded but R2_PUBLIC_URL is missing — set a public URL or paste a Video URL." },
-        { status: 400 },
-      );
-    }
-  }
-
+  let videoUrl = String(body?.videoUrl ?? "").trim();
+  if (videoKey) videoUrl = videoUrl || publicUrlForKey(videoKey) || "";
   if (!videoUrl) {
-    return Response.json({ ok: false, error: "Provide a video file or Video URL." }, { status: 400 });
+    return Response.json(
+      {
+        ok: false,
+        error:
+          "Provide videoKey (from R2 presign upload) or videoUrl. External URLs are allowed without an R2 key.",
+      },
+      { status: 400 },
+    );
   }
 
-  if (thumb instanceof File && thumb.size > 0) {
-    const uploaded = await uploadToR2(thumb, "covers");
-    if (!uploaded.ok) return Response.json({ ok: false, error: uploaded.error }, { status: 502 });
-    thumbnailUrl = uploaded.url;
-  }
+  let thumbnailUrl = String(body?.thumbnailUrl ?? "").trim() || null;
+  if (thumbKey) thumbnailUrl = thumbnailUrl || publicUrlForKey(thumbKey);
 
   const { data, error } = await admin
     .from("video_previews")
@@ -86,12 +99,14 @@ export async function POST(request: Request) {
       aspect_ratio: aspect,
       video_url: videoUrl,
       thumbnail_url: thumbnailUrl,
-      r2_key: r2Key,
+      r2_key: videoKey || null,
       is_featured: featured,
     })
     .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,created_at")
     .single();
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) {
+    return Response.json({ ok: false, error: `Supabase video_previews insert: ${error.message}` }, { status: 500 });
+  }
   return Response.json({ ok: true, preview: data });
 }

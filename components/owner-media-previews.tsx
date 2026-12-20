@@ -8,6 +8,7 @@ import {
   type VideoPreview,
   type VideoPreviewCategory,
 } from "@/lib/video-previews";
+import { formatHttpError, uploadFileDirectToR2 } from "@/lib/admin-upload-client";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 type AbDemo = {
@@ -58,13 +59,16 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       } | null;
 
       if (!videosRes.ok || !videosData?.ok) {
-        setError(videosData?.error ?? demosData?.error ?? "Could not load media previews.");
+        setError(formatHttpError(videosRes, videosData, demosData?.error ?? "Could not load media previews."));
         return;
       }
       setPreviews(videosData.previews ?? []);
       if (demosRes.ok && demosData?.ok) setDemos(demosData.demos ?? []);
-    } catch {
-      setError("Media previews API unreachable.");
+      else if (!demosRes.ok) {
+        setError(formatHttpError(demosRes, demosData, "Could not load A/B demos."));
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Media previews API unreachable.");
     }
   }, []);
 
@@ -84,24 +88,32 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       setError("Choose both Deck A (Raw) and Deck B (Mastered) audio files.");
       return;
     }
-    const body = new FormData();
-    body.set("title", abTitle.trim() || "A/B Monitor");
-    body.set("raw", rawFile);
-    body.set("master", masterFile);
     setAbPending(true);
     try {
-      const response = await fetch("/api/admin/ab-demos", { method: "POST", body });
+      const raw = await uploadFileDirectToR2(rawFile, "ab-demos");
+      const master = await uploadFileDirectToR2(masterFile, "ab-demos");
+      const response = await fetch("/api/admin/ab-demos", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: abTitle.trim() || "A/B Monitor",
+          rawKey: raw.key,
+          rawUrl: raw.url,
+          masterKey: master.key,
+          masterUrl: master.url,
+        }),
+      });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "A/B upload failed.");
+        setError(formatHttpError(response, data, "A/B upload failed."));
         return;
       }
       setNote("A/B audio pair uploaded and set active on the dual-deck.");
       setRawFile(null);
       setMasterFile(null);
       await load();
-    } catch {
-      setError("A/B upload request failed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "A/B upload request failed.");
     } finally {
       setAbPending(false);
     }
@@ -119,20 +131,41 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       setError("Upload an MP4/WebM or paste a Video URL.");
       return;
     }
-    const body = new FormData();
-    body.set("title", vTitle.trim());
-    body.set("category", category);
-    body.set("aspect", aspect);
-    body.set("featured", featured ? "true" : "false");
-    if (videoUrl.trim()) body.set("videoUrl", videoUrl.trim());
-    if (videoFile) body.set("file", videoFile);
-    if (thumbFile) body.set("thumbnail", thumbFile);
     setVideoPending(true);
     try {
-      const response = await fetch("/api/admin/video-previews", { method: "POST", body });
+      let videoKey: string | undefined;
+      let uploadedVideoUrl = videoUrl.trim();
+      let thumbnailKey: string | undefined;
+      let thumbnailUrl: string | undefined;
+
+      if (videoFile) {
+        const uploaded = await uploadFileDirectToR2(videoFile, "videos");
+        videoKey = uploaded.key;
+        uploadedVideoUrl = uploaded.url;
+      }
+      if (thumbFile) {
+        const uploaded = await uploadFileDirectToR2(thumbFile, "covers");
+        thumbnailKey = uploaded.key;
+        thumbnailUrl = uploaded.url;
+      }
+
+      const response = await fetch("/api/admin/video-previews", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: vTitle.trim(),
+          category,
+          aspect,
+          featured,
+          videoUrl: uploadedVideoUrl || undefined,
+          videoKey,
+          thumbnailUrl,
+          thumbnailKey,
+        }),
+      });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "Video preview upload failed.");
+        setError(formatHttpError(response, data, "Video preview upload failed."));
         return;
       }
       setNote("Video preview saved.");
@@ -141,8 +174,8 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       setVideoFile(null);
       setThumbFile(null);
       await load();
-    } catch {
-      setError("Video preview upload request failed.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Video preview upload request failed.");
     } finally {
       setVideoPending(false);
     }
@@ -157,7 +190,7 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
     });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
     if (!response.ok || !data?.ok) {
-      setError(data?.error ?? "Could not update featured flag.");
+      setError(formatHttpError(response, data, "Could not update featured flag."));
       return;
     }
     await load();
@@ -169,7 +202,7 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
     const response = await fetch(`/api/admin/video-previews/${id}`, { method: "DELETE" });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
     if (!response.ok || !data?.ok) {
-      setError(data?.error ?? "Could not delete preview.");
+      setError(formatHttpError(response, data, "Could not delete preview."));
       return;
     }
     await load();

@@ -161,6 +161,58 @@ export async function deleteFromR2(keyOrUrl: string | null | undefined): Promise
   }
 }
 
+/** Create a time-limited PUT URL so the browser uploads directly to R2 (bypasses Vercel 4.5MB body limit). */
+export async function createPresignedPutUpload(input: {
+  folder: R2Folder;
+  filename: string;
+  contentType: string;
+  expiresIn?: number;
+}): Promise<
+  | { ok: true; key: string; uploadUrl: string; publicUrl: string | null; contentType: string }
+  | { ok: false; error: string }
+> {
+  const config = getR2Config();
+  if (!config) {
+    return {
+      ok: false,
+      error:
+        "R2 is not configured. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, and R2_BUCKET_NAME (or R2_BUCKET).",
+    };
+  }
+
+  const contentType = input.contentType.trim() || "application/octet-stream";
+  const key = buildKey(input.folder, input.filename || "upload.bin");
+
+  try {
+    const client = createR2Client(config);
+    const uploadUrl = await getSignedUrl(
+      client,
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        ContentType: contentType,
+      }),
+      { expiresIn: input.expiresIn ?? 60 * 10 },
+    );
+    const publicBase = config.publicBase || getR2PublicBase();
+    return {
+      ok: true,
+      key,
+      uploadUrl,
+      publicUrl: publicUrlFor(key, publicBase),
+      contentType,
+    };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Could not create R2 upload URL.";
+    console.error("[r2:presign]", message);
+    return { ok: false, error: message };
+  }
+}
+
+export function publicUrlForKey(key: string): string | null {
+  return publicUrlFor(key, getR2PublicBase());
+}
+
 export async function uploadToR2(
   file: File,
   folder: R2Folder = "misc",
