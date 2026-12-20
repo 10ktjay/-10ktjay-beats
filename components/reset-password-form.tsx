@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import { formatAuthError } from "@/lib/auth/errors";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
@@ -38,7 +39,8 @@ export function ResetPasswordForm() {
         router.refresh();
       }, 900);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update password.");
+      console.error("[reset-password] update failed", err);
+      setError(formatAuthError(err, "Could not update password."));
     } finally {
       setPending(false);
     }
@@ -62,12 +64,14 @@ export function ResetPasswordForm() {
           Choose a new password for your 10K UNDERGROUNDMIX account.
         </p>
 
-        <form onSubmit={onSubmit} className="mt-6 space-y-3">
+        <form onSubmit={onSubmit} className="mt-6 space-y-3" autoComplete="on">
           <Field label="New password" htmlFor="reset-password">
             <input
               id="reset-password"
+              name="password"
               type="password"
               autoComplete="new-password"
+              enterKeyHint="next"
               value={password}
               onChange={(event) => setPassword(event.target.value)}
               className={inputClass}
@@ -78,8 +82,10 @@ export function ResetPasswordForm() {
           <Field label="Confirm password" htmlFor="reset-password-confirm">
             <input
               id="reset-password-confirm"
+              name="passwordConfirm"
               type="password"
               autoComplete="new-password"
+              enterKeyHint="done"
               value={confirm}
               onChange={(event) => setConfirm(event.target.value)}
               className={inputClass}

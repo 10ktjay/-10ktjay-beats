@@ -199,7 +199,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           type: "recovery",
           token_hash: callback.tokenHash,
         });
-        if (!error && data.session?.user) {
+        if (error) {
+          throw new Error(formatAuthError(error, "This password reset link is invalid or expired."));
+        }
+        if (data.session?.user) {
           if (callback.hasAuthParams) stripAuthParamsFromUrl("/account");
           enterRecovery(data.session.user.id);
           return data.session;
@@ -214,7 +217,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Fallback when initialize did not consume a lingering ?code=.
       if (!session && callback.code) {
         const exchanged = await supabase.auth.exchangeCodeForSession(callback.code);
-        if (!exchanged.error) session = exchanged.data.session;
+        if (exchanged.error) {
+          throw new Error(formatAuthError(exchanged.error, "This password reset link is invalid or expired."));
+        }
+        session = exchanged.data.session;
+      }
+
+      // PKCE recovery often lands as ?code= without type=recovery. Initialize
+      // notifies PASSWORD_RECOVERY on a macrotask — wait one tick before treating
+      // the session as a normal sign-in.
+      if (callback.hasAuthParams && !recoveryMode) {
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 0);
+        });
+        await new Promise<void>((resolve) => {
+          window.setTimeout(resolve, 0);
+        });
       }
 
       if (callback.hasAuthParams) stripAuthParamsFromUrl("/account");
@@ -237,8 +255,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         } else if (active) {
           setLoading(false);
         }
-      } catch {
-        if (active) setLoading(false);
+      } catch (err) {
+        console.error("[auth] callback / recovery bootstrap failed", err);
+        if (active) {
+          setPasswordRecovery(false);
+          setLoading(false);
+        }
       }
     })();
 
@@ -436,7 +458,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error("Password must be at least 6 characters.");
     }
     const { error } = await client.auth.updateUser({ password: next });
-    if (error) throw error;
+    if (error) throw new Error(formatAuthError(error, "Could not update password."));
 
     setPasswordRecovery(false);
 
@@ -444,16 +466,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       data: { session },
     } = await client.auth.getSession();
     const userId = session?.user?.id;
-    if (!userId) return;
+    const email = session?.user?.email?.toLowerCase() ?? "";
+    const displayName =
+      (session?.user?.user_metadata?.display_name as string | undefined)?.trim() ||
+      email.split("@")[0] ||
+      "Producer";
+
+    // Always leave the user signed in after a successful password update so
+    // mobile does not bounce from the success state into Members Only.
+    if (!userId) {
+      setUser({
+        displayName,
+        artistName: displayName,
+        daw: "Avid Pro Tools",
+        email,
+        tier: "free",
+        sinceYear: new Date().getFullYear(),
+        initial: displayName.slice(0, 1).toUpperCase(),
+        notifications: { ...DEFAULT_NOTIFICATIONS },
+        permissions: {},
+        isBanned: false,
+        role: "user",
+      });
+      return;
+    }
 
     try {
       let profile = await fetchProfile(client, userId);
       if (!profile) {
-        const email = session.user.email?.toLowerCase() ?? "";
-        const displayName =
-          (session.user.user_metadata?.display_name as string | undefined)?.trim() ||
-          email.split("@")[0] ||
-          "Producer";
         profile = await upsertProfile(client, userId, {
           display_name: displayName,
           email,
@@ -471,8 +511,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         detail: "Password reset completed from recovery link",
         at: stamp(),
       });
-    } catch {
-      /* session is valid even if profile hydrate fails */
+    } catch (profileErr) {
+      console.error("[auth] profile hydrate after password update failed", profileErr);
+      setUser({
+        id: userId,
+        displayName,
+        artistName: displayName,
+        daw: "Avid Pro Tools",
+        email,
+        tier: "free",
+        sinceYear: new Date().getFullYear(),
+        initial: displayName.slice(0, 1).toUpperCase(),
+        notifications: { ...DEFAULT_NOTIFICATIONS },
+        permissions: {},
+        isBanned: false,
+        role: "user",
+      });
     }
   }, [pushLocalLog]);
 

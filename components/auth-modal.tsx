@@ -99,7 +99,7 @@ export function AuthModal() {
       }
       setNote("Check your email for a password reset link.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not send reset email.");
+      setError(formatAuthError(err, "Could not send reset email."));
     } finally {
       setForgotPending(false);
     }

@@ -10,7 +10,19 @@ export function readAuthCallbackFromLocation(href = typeof window !== "undefined
     };
   }
 
-  const url = new URL(href);
+  let url: URL;
+  try {
+    url = new URL(href);
+  } catch {
+    return {
+      code: null as string | null,
+      tokenHash: null as string | null,
+      type: null as string | null,
+      isRecovery: false,
+      hasAuthParams: false,
+    };
+  }
+
   const hash = url.hash.startsWith("#") ? url.hash.slice(1) : url.hash;
   const hashParams = new URLSearchParams(hash);
 
@@ -20,6 +32,7 @@ export function readAuthCallbackFromLocation(href = typeof window !== "undefined
   const accessToken = hashParams.get("access_token");
   const refreshToken = hashParams.get("refresh_token");
 
+  // Hash recovery links always include type=recovery; PKCE often only has ?code=.
   const isRecovery = type === "recovery";
   const hasAuthParams = Boolean(code || tokenHash || accessToken || refreshToken);
 
