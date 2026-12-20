@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { BRAND_NAME, BRAND_TAGLINE, STUDIO_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
-import { SOCIALS } from "@/lib/catalog";
+import { NAV, SOCIALS } from "@/lib/catalog";
 import { isEmail } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
@@ -101,26 +101,13 @@ export function SiteFooter() {
         <div>
           <p className="text-xs font-semibold tracking-[0.18em] text-muted uppercase">Studio</p>
           <ul className="mt-3 space-y-2 text-sm text-secondary">
-            <li>
-              <Link href="/" className="hover:text-foreground">
-                Beats
-              </Link>
-            </li>
-            <li>
-              <Link href="/vault" className="hover:text-foreground">
-                Vault
-              </Link>
-            </li>
-            <li>
-              <Link href="/book" className="hover:text-foreground">
-                Book Me
-              </Link>
-            </li>
-            <li>
-              <Link href="/react" className="hover:text-foreground">
-                Reactions
-              </Link>
-            </li>
+            {NAV.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} className="hover:text-foreground">
+                  {item.label}
+                </Link>
+              </li>
+            ))}
             <li>
               <Link href="/members" className="hover:text-foreground">
                 Memberships
