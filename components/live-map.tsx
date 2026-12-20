@@ -20,15 +20,8 @@ const activeIcon = L.divIcon({
   iconAnchor: [14, 14],
 });
 
-/** Public CARTO Dark Matter raster tiles (HTTPS). Do not append `?key=` — that 403s. */
-const CARTO_DARK_TILES = "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png";
-
-function cartoDarkTileUrl() {
-  const key = process.env.NEXT_PUBLIC_CARTO_API_KEY?.trim();
-  // Public basemap CDN works without auth. If a key is configured, use `api_key`
-  // (CARTO’s param). The old `?key=` query returns 403 and leaves a black map.
-  return key ? `${CARTO_DARK_TILES}?api_key=${encodeURIComponent(key)}` : CARTO_DARK_TILES;
-}
+/** Free OpenStreetMap raster tiles — no API key. Dark styling via CSS filter. */
+const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
 
 function FlyTo({
   artist,
@@ -91,13 +84,13 @@ export default function LiveMap({
       zoom={focusZoom ?? 4}
       scrollWheelZoom
       className="live-map h-full w-full"
-      style={{ background: "#0a0a0c", height: "100%", width: "100%" }}
+      style={{ background: "#0d0d0d", height: "100%", width: "100%" }}
     >
       <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> &copy; <a href="https://carto.com/attributions">CARTO</a>'
-        url={cartoDarkTileUrl()}
-        subdomains="abcd"
-        maxZoom={20}
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        url={OSM_TILES}
+        maxZoom={19}
+        className="live-map-tiles"
         errorTileUrl="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
       />
       <InvalidateOnMount />

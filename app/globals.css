@@ -371,9 +371,15 @@ input:-webkit-autofill {
   height: 100%;
   background:
     radial-gradient(ellipse at 30% 20%, rgba(158, 16, 50, 0.18), transparent 55%),
-    #0a0a0c;
+    #0d0d0d;
   font-family: inherit;
   z-index: 0;
+}
+
+/* Invert OSM tiles into a dark glass look that matches #0D0D0D + crimson accents. */
+.live-map .leaflet-tile-pane,
+.live-map .leaflet-layer.live-map-tiles {
+  filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(95%) saturate(0.4);
 }
 
 .leaflet-pane,
