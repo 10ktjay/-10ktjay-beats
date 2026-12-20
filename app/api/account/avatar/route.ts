@@ -1,10 +1,13 @@
-import { uploadToR2 } from "@/lib/r2";
+import { publicUrlForKey } from "@/lib/r2";
 import { updateProfileRow } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
 
-const MAX_BYTES = 2.5 * 1024 * 1024;
 const ALLOWED = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
 
+/**
+ * JSON after direct R2 upload via /api/r2/presign (avatars):
+ * { avatarKey, avatarUrl?, contentType? }
+ */
 export async function POST(request: Request) {
   const supabase = await createClientOrNull();
   if (!supabase) {
@@ -19,43 +22,50 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Sign in required." }, { status: 401 });
   }
 
-  const form = await request.formData().catch(() => null);
-  const file = form?.get("avatar");
-  if (!(file instanceof File) || file.size === 0) {
-    return Response.json({ ok: false, error: "Choose an image to upload." }, { status: 400 });
+  const body = (await request.json().catch(() => null)) as {
+    avatarKey?: string;
+    avatarUrl?: string;
+    contentType?: string;
+  } | null;
+
+  const avatarKey = String(body?.avatarKey ?? "").trim();
+  if (!avatarKey) {
+    return Response.json(
+      { ok: false, error: "avatarKey required — upload via /api/r2/presign first." },
+      { status: 400 },
+    );
   }
-  if (file.size > MAX_BYTES) {
-    return Response.json({ ok: false, error: "Avatar must be under 2.5 MB." }, { status: 400 });
+  if (!avatarKey.startsWith("avatars/")) {
+    return Response.json({ ok: false, error: "avatarKey must be under avatars/." }, { status: 400 });
   }
-  const type = (file.type || "").toLowerCase();
-  if (!ALLOWED.has(type)) {
+
+  const contentType = String(body?.contentType ?? "").toLowerCase();
+  if (contentType && !ALLOWED.has(contentType)) {
     return Response.json({ ok: false, error: "Use a JPG, PNG, WEBP, or GIF." }, { status: 400 });
   }
 
-  const uploaded = await uploadToR2(file, "avatars");
-  if (!uploaded.ok) {
-    return Response.json({ ok: false, error: uploaded.error || "Upload failed." }, { status: 502 });
-  }
-  if (!uploaded.url) {
+  const url = String(body?.avatarUrl ?? "").trim() || publicUrlForKey(avatarKey) || "";
+  if (!url) {
     return Response.json(
       {
         ok: false,
-        error: "Avatar storage is not fully configured (missing public R2 URL).",
-        stubbed: uploaded.stubbed,
+        error:
+          "[save] Avatar public URL missing. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL on Vercel.",
       },
       { status: 503 },
     );
   }
 
   try {
-    const profile = await updateProfileRow(supabase, user.id, { avatar_url: uploaded.url });
+    const profile = await updateProfileRow(supabase, user.id, { avatar_url: url });
     return Response.json({
       ok: true,
-      url: uploaded.url,
+      url,
       avatarUrl: profile.avatarUrl,
+      avatarKey,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not save avatar.";
-    return Response.json({ ok: false, error: message, url: uploaded.url }, { status: 500 });
+    return Response.json({ ok: false, error: `[save] ${message}`, url }, { status: 500 });
   }
 }

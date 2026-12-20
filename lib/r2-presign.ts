@@ -1,0 +1,179 @@
+import { requireAdminSession, requireMasterOwnerSession, requireUserNotBanned } from "@/lib/auth/require-admin";
+import { canAccessAdminTab, isOwnerAccount } from "@/lib/auth/permissions";
+import { createPresignedPutUpload, isR2Configured, type R2Folder } from "@/lib/r2";
+import { classifySafeUpload } from "@/lib/safe-upload";
+import { createClientOrNull } from "@/utils/supabase/server";
+
+export const R2_PRESIGN_FOLDERS = new Set<R2Folder>([
+  "bookings",
+  "reactions",
+  "beats",
+  "packs",
+  "vault",
+  "covers",
+  "videos",
+  "ab-demos",
+  "avatars",
+  "misc",
+]);
+
+export const R2_PRESIGN_MAX_BYTES: Record<R2Folder, number> = {
+  videos: 250 * 1024 * 1024,
+  "ab-demos": 80 * 1024 * 1024,
+  beats: 80 * 1024 * 1024,
+  packs: 120 * 1024 * 1024,
+  vault: 120 * 1024 * 1024,
+  covers: 8 * 1024 * 1024,
+  avatars: 3 * 1024 * 1024,
+  bookings: 30 * 1024 * 1024,
+  reactions: 80 * 1024 * 1024,
+  misc: 80 * 1024 * 1024,
+};
+
+const ADMIN_FOLDERS = new Set<R2Folder>([
+  "beats",
+  "packs",
+  "vault",
+  "covers",
+  "videos",
+  "ab-demos",
+]);
+
+const PUBLIC_FOLDERS = new Set<R2Folder>(["bookings", "reactions", "misc"]);
+
+async function requireSignedInUser() {
+  const supabase = await createClientOrNull();
+  if (!supabase) {
+    return { ok: false as const, status: 503, error: "Auth is not configured." };
+  }
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) {
+    return { ok: false as const, status: 401, error: "Sign in required." };
+  }
+  return { ok: true as const, user };
+}
+
+async function authorizeFolder(folder: R2Folder): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  if (ADMIN_FOLDERS.has(folder)) {
+    const ownerAuth = await requireMasterOwnerSession();
+    if (ownerAuth.ok) return { ok: true };
+
+    const auth = await requireAdminSession();
+    if (!auth.ok) return { ok: false, status: auth.status, error: auth.error };
+    const access = { email: auth.profile.email, permissions: auth.profile.permissions };
+    const allowed =
+      isOwnerAccount({ email: auth.profile.email, role: auth.profile.role }) ||
+      canAccessAdminTab(access, "uploads") ||
+      canAccessAdminTab(access, "submissions");
+    if (!allowed) {
+      return { ok: false, status: 403, error: "Missing upload permission." };
+    }
+    return { ok: true };
+  }
+
+  if (folder === "avatars") {
+    const auth = await requireSignedInUser();
+    if (!auth.ok) return auth;
+    const banned = await requireUserNotBanned();
+    if (!banned.ok) return { ok: false, status: banned.status, error: banned.error };
+    return { ok: true };
+  }
+
+  if (PUBLIC_FOLDERS.has(folder)) {
+    const banned = await requireUserNotBanned();
+    if (!banned.ok) return { ok: false, status: banned.status, error: banned.error };
+    return { ok: true };
+  }
+
+  return { ok: false, status: 400, error: `Invalid R2 folder: ${folder}` };
+}
+
+function validatePublicFile(folder: R2Folder, filename: string, contentType: string) {
+  if (folder === "avatars") {
+    const allowed = new Set(["image/jpeg", "image/png", "image/webp", "image/gif"]);
+    const type = contentType.toLowerCase();
+    if (!allowed.has(type)) {
+      return "Avatar must be JPG, PNG, WEBP, or GIF.";
+    }
+    return null;
+  }
+
+  if (folder === "bookings") {
+    // Stems may be audio or transfer archives; keep light validation.
+    return null;
+  }
+
+  if (folder === "reactions" || folder === "misc") {
+    const safe = classifySafeUpload({ name: filename, type: contentType });
+    if (!safe.ok) return safe.error;
+  }
+
+  return null;
+}
+
+/** Shared handler for /api/r2/presign and /api/admin/r2/presign. */
+export async function handleR2PresignRequest(request: Request) {
+  if (!isR2Configured()) {
+    return Response.json(
+      {
+        ok: false,
+        error:
+          "R2 is not configured on the server. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME (or R2_BUCKET), optional R2_ENDPOINT, and NEXT_PUBLIC_R2_PUBLIC_URL (or R2_PUBLIC_URL).",
+      },
+      { status: 503 },
+    );
+  }
+
+  const body = (await request.json().catch(() => null)) as {
+    folder?: string;
+    filename?: string;
+    contentType?: string;
+    size?: number;
+  } | null;
+
+  const folder = (body?.folder ?? "").trim() as R2Folder;
+  const filename = (body?.filename ?? "upload.bin").trim() || "upload.bin";
+  const contentType = (body?.contentType ?? "application/octet-stream").trim();
+  const size = typeof body?.size === "number" ? body.size : 0;
+
+  if (!R2_PRESIGN_FOLDERS.has(folder)) {
+    return Response.json({ ok: false, error: `Invalid R2 folder: ${folder || "(empty)"}` }, { status: 400 });
+  }
+
+  const auth = await authorizeFolder(folder);
+  if (!auth.ok) {
+    return Response.json({ ok: false, error: auth.error }, { status: auth.status });
+  }
+
+  const max = R2_PRESIGN_MAX_BYTES[folder] ?? R2_PRESIGN_MAX_BYTES.misc;
+  if (size > max) {
+    return Response.json(
+      {
+        ok: false,
+        error: `File too large (${Math.round(size / (1024 * 1024))}MB). Max for ${folder} is ${Math.round(max / (1024 * 1024))}MB.`,
+      },
+      { status: 413 },
+    );
+  }
+
+  const fileError = validatePublicFile(folder, filename, contentType);
+  if (fileError) {
+    return Response.json({ ok: false, error: fileError }, { status: 400 });
+  }
+
+  const signed = await createPresignedPutUpload({ folder, filename, contentType });
+  if (!signed.ok) {
+    return Response.json({ ok: false, error: `[presign] ${signed.error}` }, { status: 502 });
+  }
+
+  return Response.json({
+    ok: true,
+    uploadUrl: signed.uploadUrl,
+    key: signed.key,
+    publicUrl: signed.publicUrl,
+    contentType: signed.contentType,
+    expiresIn: 600,
+  });
+}

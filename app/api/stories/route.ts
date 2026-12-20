@@ -1,11 +1,10 @@
 import { buildAttestation } from "@/lib/attestation";
 import { geocodeLocation } from "@/lib/geocode";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
-import { collectMediaFromForm, friendlyDbError, parseCoords } from "@/lib/media-upload";
-import { validateExternalLink } from "@/lib/link-preview";
+import { friendlyDbError, parseCoordsFromBody, parseUploadedMedia } from "@/lib/media-upload";
 import { queueReceiptMessage, storyQueuePosition } from "@/lib/hub-queue";
 import { connection } from "next/server";
-import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
+import { createAdminClient, createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { withOptionalHiddenColumn } from "@/lib/hub-query";
 
 const STORY_PUBLIC_COLS =
@@ -55,61 +54,48 @@ export async function GET() {
   );
 }
 
+/**
+ * JSON after optional direct R2 uploads:
+ * { storyText, locationText, showName, authorName, rightsCleared, topic,
+ *   externalLink?, lat?, lng?, media?: [...] }
+ */
 export async function POST(request: Request) {
   const banned = await requireUserNotBanned();
   if (!banned.ok) return Response.json({ ok: false, error: banned.error }, { status: banned.status });
 
-  const contentType = request.headers.get("content-type") || "";
-  let storyText = "";
-  let locationText = "";
-  let showName = false;
-  let authorName: string | null = null;
-  let rightsCleared = false;
-  let topic = "Story";
-  let lat: number | null = null;
-  let lng: number | null = null;
-  let media: Awaited<ReturnType<typeof collectMediaFromForm>>["media"] = [];
+  const body = (await request.json().catch(() => null)) as {
+    storyText?: string;
+    locationText?: string;
+    location?: string;
+    showName?: boolean;
+    authorName?: string;
+    rightsCleared?: boolean;
+    topic?: string;
+    externalLink?: string;
+    lat?: number | null;
+    lng?: number | null;
+    media?: unknown;
+  } | null;
 
-  if (contentType.includes("multipart/form-data")) {
-    const form = await request.formData();
-    storyText = String(form.get("storyText") ?? "").trim();
-    locationText = String(form.get("locationText") ?? form.get("location") ?? "").trim();
-    showName = String(form.get("showName") ?? "") === "true";
-    authorName = showName ? String(form.get("authorName") ?? "").trim() || null : null;
-    rightsCleared = String(form.get("rightsCleared") ?? "") === "true";
-    topic = String(form.get("topic") ?? "Story").trim() || "Story";
-    const coords = parseCoords(form);
-    lat = coords.lat;
-    lng = coords.lng;
-    const collected = await collectMediaFromForm(form, "misc");
-    if (collected.error) return Response.json({ ok: false, error: collected.error }, { status: 400 });
-    media = collected.media;
-  } else {
-    const body = (await request.json().catch(() => null)) as {
-      storyText?: string;
-      locationText?: string;
-      showName?: boolean;
-      authorName?: string;
-      rightsCleared?: boolean;
-      topic?: string;
-      externalLink?: string;
-      lat?: number;
-      lng?: number;
-    } | null;
-    storyText = body?.storyText?.trim() ?? "";
-    locationText = body?.locationText?.trim() ?? "";
-    showName = Boolean(body?.showName);
-    authorName = showName ? body?.authorName?.trim() || null : null;
-    rightsCleared = Boolean(body?.rightsCleared);
-    topic = body?.topic?.trim() || "Story";
-    lat = body?.lat ?? null;
-    lng = body?.lng ?? null;
-    if (body?.externalLink?.trim()) {
-      const preview = validateExternalLink(body.externalLink);
-      if (!preview.ok) return Response.json({ ok: false, error: preview.error }, { status: 400 });
-      media = [{ type: "link", url: preview.url, name: preview.platform }];
-    }
+  if (!body) {
+    return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
   }
+
+  const storyText = String(body.storyText ?? "").trim();
+  const locationText = String(body.locationText ?? body.location ?? "").trim();
+  const showName = Boolean(body.showName);
+  const authorName = showName ? String(body.authorName ?? "").trim() || null : null;
+  const rightsCleared = Boolean(body.rightsCleared);
+  const topic = String(body.topic ?? "Story").trim() || "Story";
+  const coordsBody = parseCoordsFromBody(body);
+  let lat = coordsBody.lat;
+  let lng = coordsBody.lng;
+
+  const collected = parseUploadedMedia(body.media, body.externalLink);
+  if (collected.error) {
+    return Response.json({ ok: false, error: collected.error }, { status: 400 });
+  }
+  const media = collected.media;
 
   if (!storyText) {
     return Response.json({ ok: false, error: "Add your story." }, { status: 400 });
@@ -135,9 +121,15 @@ export async function POST(request: Request) {
     consentGranted: media.length === 0 ? true : rightsCleared,
   });
 
-  const admin = createAdminClient();
+  if (!hasServiceRoleKey()) {
+    return Response.json(
+      { ok: false, error: "[save] SUPABASE_SERVICE_ROLE_KEY missing — cannot write anonymous_stories under RLS." },
+      { status: 503 },
+    );
+  }
+  const admin = createServiceRoleClient();
   if (!admin) {
-    return Response.json({ ok: false, error: "Studio desk is temporarily unavailable. Try again soon." }, { status: 503 });
+    return Response.json({ ok: false, error: "[save] Studio desk is temporarily unavailable." }, { status: 503 });
   }
 
   const { data, error } = await admin
@@ -158,7 +150,7 @@ export async function POST(request: Request) {
     .single();
 
   if (error) {
-    return Response.json({ ok: false, error: friendlyDbError(error) }, { status: 500 });
+    return Response.json({ ok: false, error: `[save] ${friendlyDbError(error)}` }, { status: 500 });
   }
 
   const queuePosition = await storyQueuePosition(admin, data.created_at);

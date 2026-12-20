@@ -1,46 +1,73 @@
-import { uploadToR2, type R2Folder } from "@/lib/r2";
 import type { MediaAttachment } from "@/lib/hub";
 import { validateExternalLink } from "@/lib/link-preview";
-import { classifySafeUpload } from "@/lib/safe-upload";
+import { publicUrlForKey } from "@/lib/r2";
 
-const MAX_FILE = 80 * 1024 * 1024;
+const MEDIA_TYPES = new Set(["audio", "video", "image", "link"]);
 
-export async function collectMediaFromForm(
-  form: FormData,
-  folder: R2Folder = "misc",
-): Promise<{ media: MediaAttachment[]; error?: string }> {
+/** Parse pre-uploaded media refs from a JSON body (after direct R2 PUT). */
+export function parseUploadedMedia(
+  raw: unknown,
+  externalLink?: string | null,
+): { media: MediaAttachment[]; error?: string } {
   const media: MediaAttachment[] = [];
-  const link = typeof form.get("externalLink") === "string" ? String(form.get("externalLink")).trim() : "";
+
+  const link = (externalLink ?? "").trim();
   if (link) {
     const preview = validateExternalLink(link);
     if (!preview.ok) return { media: [], error: preview.error };
     media.push({ type: "link", url: preview.url, name: preview.platform });
   }
 
-  const files = form.getAll("media").filter((item): item is File => item instanceof File && item.size > 0);
-  for (const file of files) {
-    if (file.size > MAX_FILE) {
-      return { media: [], error: `${file.name} is over 80 MB. Paste a streaming link instead.` };
-    }
-    const classified = classifySafeUpload(file);
-    if (!classified.ok) return { media: [], error: classified.error };
+  if (!Array.isArray(raw)) return { media };
 
-    const uploaded = await uploadToR2(file, folder);
-    if (!uploaded.ok) {
-      return { media: [], error: "Upload failed. Try again or paste a link instead." };
+  for (const item of raw) {
+    if (!item || typeof item !== "object") continue;
+    const row = item as Record<string, unknown>;
+    const type = String(row.type ?? "").trim();
+    if (!MEDIA_TYPES.has(type)) {
+      return { media: [], error: `Invalid media type: ${type || "(empty)"}` };
+    }
+    if (type === "link") {
+      const url = String(row.url ?? "").trim();
+      if (!url) return { media: [], error: "Link media requires a url." };
+      const preview = validateExternalLink(url);
+      if (!preview.ok) return { media: [], error: preview.error };
+      media.push({ type: "link", url: preview.url, name: String(row.name ?? preview.platform) });
+      continue;
+    }
+
+    const key = String(row.r2_key ?? row.key ?? "").trim();
+    let url = String(row.url ?? "").trim();
+    if (key) url = url || publicUrlForKey(key) || "";
+    if (!url) {
+      return {
+        media: [],
+        error:
+          "Uploaded media needs a public URL. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL, or pass url with r2_key.",
+      };
     }
     media.push({
-      type: classified.kind,
-      url: uploaded.url || `r2://${uploaded.key}`,
-      r2_key: uploaded.key,
-      mime: classified.contentType,
-      name: file.name,
+      type: type as MediaAttachment["type"],
+      url,
+      r2_key: key || null,
+      mime: typeof row.mime === "string" ? row.mime : null,
+      name: typeof row.name === "string" ? row.name : null,
     });
   }
 
   return { media };
 }
 
+export function parseCoordsFromBody(body: {
+  lat?: number | null;
+  lng?: number | null;
+}): { lat: number | null; lng: number | null } {
+  const lat = typeof body.lat === "number" && Number.isFinite(body.lat) ? body.lat : null;
+  const lng = typeof body.lng === "number" && Number.isFinite(body.lng) ? body.lng : null;
+  return { lat, lng };
+}
+
+/** @deprecated FormData path — prefer parseUploadedMedia after direct R2 PUT. */
 export function parseCoords(form: FormData): { lat: number | null; lng: number | null } {
   const latRaw = form.get("lat");
   const lngRaw = form.get("lng");
@@ -54,5 +81,6 @@ export function parseCoords(form: FormData): { lat: number | null; lng: number |
 
 export function friendlyDbError(err: unknown) {
   console.error("[hub:db]", err instanceof Error ? err.message : err);
-  return "Couldn’t save that right now. Please try again in a moment.";
+  const message = err instanceof Error ? err.message : String(err);
+  return `Supabase save failed: ${message}`;
 }

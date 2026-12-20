@@ -312,17 +312,6 @@ function HubSubmitForm({
       return setError("Links need to start with http:// or https://.");
     }
 
-    const body = new FormData();
-    if (externalLink.trim()) body.set("externalLink", externalLink.trim());
-    if (mediaFiles) Array.from(mediaFiles).forEach((file) => body.append("media", file));
-    body.set("rightsCleared", rightsCleared ? "true" : "false");
-    body.set("showName", showName ? "true" : "false");
-    if (showName) body.set("authorName", authorName.trim());
-    body.set("location", location.label.trim());
-    body.set("locationText", location.label.trim());
-    if (location.lat != null) body.set("lat", String(location.lat));
-    if (location.lng != null) body.set("lng", String(location.lng));
-
     if (type === "reaction") {
       if (!rightsCleared) return setError("Confirm rights for your media/links.");
       if (!artistName.trim()) return setError("Add the artist name.");
@@ -348,26 +337,85 @@ function HubSubmitForm({
 
     setPending(true);
     try {
+      const { formatHttpError, uploadFileDirectToR2 } = await import("@/lib/upload-client");
+      const { classifySafeUpload } = await import("@/lib/safe-upload");
+      const folder = type === "reaction" ? "reactions" : "misc";
+      const media: Array<{
+        type: "audio" | "video" | "image";
+        url: string;
+        r2_key: string;
+        mime: string;
+        name: string;
+      }> = [];
+
+      if (mediaFiles?.length) {
+        for (const file of Array.from(mediaFiles)) {
+          const safe = classifySafeUpload(file);
+          if (!safe.ok) {
+            setError(safe.error);
+            return;
+          }
+          const uploaded = await uploadFileDirectToR2(file, folder);
+          media.push({
+            type: safe.kind,
+            url: uploaded.url,
+            r2_key: uploaded.key,
+            mime: safe.contentType,
+            name: file.name,
+          });
+        }
+      }
+
+      const shared = {
+        rightsCleared,
+        showName,
+        authorName: showName ? authorName.trim() : "",
+        location: location.label.trim(),
+        locationText: location.label.trim(),
+        lat: location.lat,
+        lng: location.lng,
+        externalLink: externalLink.trim() || undefined,
+        media,
+      };
+
       let response: Response;
       if (type === "reaction") {
-        body.set("artistName", artistName.trim());
-        body.set("trackTitle", trackTitle.trim());
-        body.set("genre", genre);
-        body.set("bio", bio.trim());
-        body.set("platform", platform);
-        body.set("handle", handle.trim());
-        body.set("trackUrl", externalLink.trim());
-        body.set("consent", consent);
-        body.set("email", consent === "private" ? email.trim() : "");
-        response = await fetch("/api/reactions/submit", { method: "POST", body });
+        response = await fetch("/api/reactions/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...shared,
+            artistName: artistName.trim(),
+            trackTitle: trackTitle.trim(),
+            genre,
+            bio: bio.trim(),
+            platform,
+            handle: handle.trim(),
+            trackUrl: externalLink.trim(),
+            consent,
+            email: consent === "private" ? email.trim() : "",
+          }),
+        });
       } else if (type === "qa") {
-        body.set("topic", topic);
-        body.set("question", question.trim());
-        response = await fetch("/api/reactions/qa", { method: "POST", body });
+        response = await fetch("/api/reactions/qa", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...shared,
+            topic,
+            question: question.trim(),
+          }),
+        });
       } else {
-        body.set("storyText", storyText.trim());
-        body.set("topic", topic);
-        response = await fetch("/api/reactions/story", { method: "POST", body });
+        response = await fetch("/api/reactions/story", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            ...shared,
+            storyText: storyText.trim(),
+            topic,
+          }),
+        });
       }
 
       const data = (await response.json().catch(() => null)) as {
@@ -378,14 +426,14 @@ function HubSubmitForm({
         queuePosition?: number;
       } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "Couldn’t submit that. Please try again.");
+        setError(`[save] ${formatHttpError(response, data, "Couldn’t submit that.")}`);
         return;
       }
       setSuccess(data.message ?? "Submitted.");
       if (data.receipt) setReceipt(data.receipt);
       else if (data.queuePosition) setReceipt(`You're #${data.queuePosition} in line`);
-    } catch {
-      setError("Couldn’t reach the studio desk. Try again in a moment.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Couldn’t reach the studio desk. Try again in a moment.");
     } finally {
       setPending(false);
     }

@@ -78,32 +78,51 @@ export function ReactStudio() {
       return setError("Confirm you own or have cleared rights to the audio you are submitting.");
     }
 
-    const body = new FormData();
-    body.set("artistName", artistName.trim());
-    body.set("trackTitle", trackTitle.trim());
-    body.set("genre", genre);
-    body.set("location", location.trim());
-    body.set("bio", bio.trim());
-    body.set("platform", platform);
-    body.set("handle", handle.trim());
-    body.set("focus", focus);
-    body.set("trackUrl", trackUrl.trim());
-    body.set("consent", consent);
-    body.set("email", consent === "private" ? email.trim() : "");
-    body.set("rightsCleared", "true");
-    if (file) body.set("track", file);
-
     setPending(true);
     try {
-      const response = await fetch("/api/reactions", { method: "POST", body });
+      const { formatHttpError, uploadFileDirectToR2 } = await import("@/lib/upload-client");
+      let trackKey: string | undefined;
+      let trackUrlUploaded: string | undefined;
+      let trackName: string | undefined;
+      let trackMime: string | undefined;
+      if (file) {
+        const uploaded = await uploadFileDirectToR2(file, "reactions");
+        trackKey = uploaded.key;
+        trackUrlUploaded = uploaded.url;
+        trackName = file.name;
+        trackMime = uploaded.contentType;
+      }
+
+      const response = await fetch("/api/reactions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          artistName: artistName.trim(),
+          trackTitle: trackTitle.trim(),
+          genre,
+          location: location.trim(),
+          bio: bio.trim(),
+          platform,
+          handle: handle.trim(),
+          focus,
+          trackUrl: trackUrl.trim(),
+          consent,
+          email: consent === "private" ? email.trim() : "",
+          rightsCleared: true,
+          trackKey,
+          trackUrlUploaded,
+          trackName,
+          trackMime,
+        }),
+      });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; message?: string } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "The react desk did not accept that. Try again.");
+        setError(`[save] ${formatHttpError(response, data, "The react desk did not accept that.")}`);
         return;
       }
       setSuccess(data.message ?? "Submission received.");
-    } catch {
-      setError("Could not reach the react desk. Try again in a moment.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reach the react desk. Try again in a moment.");
     } finally {
       setPending(false);
     }

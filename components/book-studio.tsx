@@ -166,38 +166,57 @@ function BookStudioInner() {
       return setError("Confirm you have cleared rights for the files or footage you are submitting.");
     }
 
-    const body = new FormData();
-    body.set("name", name.trim());
-    body.set("dob", dob);
-    body.set("email", email.trim());
-    body.set("projectTitle", title.trim());
-    body.set("packageId", selected.id);
-    body.set("date", date);
-    body.set("rush", rush ? "true" : "false");
-    body.set("referenceUrl", reference.trim());
-    body.set("mixNotes", isMix ? mixNotes.trim() : "");
-    body.set("editingNotes", isMix ? "" : editingNotes.trim());
-    body.set("stemLink", isMix ? stemLink.trim() : "");
-    body.set("footageLink", isMix ? "" : footageLink.trim());
-    body.set("payment", payment);
-    body.set("rightsCleared", "true");
-    if (isMix && file) body.set("stems", file);
-
     setPending(true);
     try {
-      const response = await fetch("/api/bookings", { method: "POST", body });
+      const { formatHttpError, uploadFileDirectToR2 } = await import("@/lib/upload-client");
+      let stemKey: string | undefined;
+      let stemUrl: string | undefined;
+      let stemName: string | undefined;
+      let stemSize: number | undefined;
+      if (isMix && file) {
+        const uploaded = await uploadFileDirectToR2(file, "bookings");
+        stemKey = uploaded.key;
+        stemUrl = uploaded.url;
+        stemName = file.name;
+        stemSize = file.size;
+      }
+
+      const response = await fetch("/api/bookings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: name.trim(),
+          dob,
+          email: email.trim(),
+          projectTitle: title.trim(),
+          packageId: selected.id,
+          date,
+          rush,
+          referenceUrl: reference.trim(),
+          mixNotes: isMix ? mixNotes.trim() : "",
+          editingNotes: isMix ? "" : editingNotes.trim(),
+          stemLink: isMix ? stemLink.trim() : "",
+          footageLink: isMix ? "" : footageLink.trim(),
+          payment,
+          rightsCleared: true,
+          stemKey,
+          stemUrl,
+          stemName,
+          stemSize,
+        }),
+      });
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
         error?: string;
         message?: string;
       } | null;
       if (!response.ok || !data?.ok) {
-        setError(data?.error ?? "The booking desk did not accept that. Try again.");
+        setError(`[save] ${formatHttpError(response, data, "The booking desk did not accept that.")}`);
         return;
       }
       setSuccess(data.message ?? `Request received. Studio mail goes to ${STUDIO_EMAIL}.`);
-    } catch {
-      setError("Could not reach the booking desk. Try again in a moment.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Could not reach the booking desk. Try again in a moment.");
     } finally {
       setPending(false);
     }

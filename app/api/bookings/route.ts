@@ -7,7 +7,7 @@ import {
   packageTurnaroundLabel,
 } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
-import { uploadToR2 } from "@/lib/r2";
+import { publicUrlForKey } from "@/lib/r2";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 import { insertActivity, insertBooking } from "@/lib/supabase/studio";
@@ -15,27 +15,59 @@ import { createClientOrNull } from "@/utils/supabase/server";
 
 const MAX_FILE = 30 * 1024 * 1024;
 
+/**
+ * JSON after optional direct R2 stem upload:
+ * { name, dob, email, projectTitle, packageId, date, rush, referenceUrl,
+ *   mixNotes, editingNotes, stemLink, footageLink, payment, rightsCleared,
+ *   stemKey?, stemUrl?, stemName?, stemSize? }
+ */
 export async function POST(request: Request) {
   const banned = await requireUserNotBanned();
   if (!banned.ok) return error(banned.error, banned.status);
 
-  const form = await request.formData();
-  const name = text(form, "name");
-  const dob = text(form, "dob");
-  const email = text(form, "email").toLowerCase();
-  const projectTitle = text(form, "projectTitle");
-  const packageId = text(form, "packageId");
-  const date = text(form, "date");
-  const rush = text(form, "rush") === "true";
-  const referenceUrl = text(form, "referenceUrl");
-  const mixNotes = text(form, "mixNotes") || text(form, "notes");
-  const editingNotes = text(form, "editingNotes");
-  const stemLink = text(form, "stemLink");
-  const footageLink = text(form, "footageLink");
-  const payment = text(form, "payment");
-  const rightsCleared = text(form, "rightsCleared") === "true";
-  const upload = form.get("stems");
-  const file = upload instanceof File && upload.size > 0 ? upload : null;
+  const body = (await request.json().catch(() => null)) as {
+    name?: string;
+    dob?: string;
+    email?: string;
+    projectTitle?: string;
+    packageId?: string;
+    date?: string;
+    rush?: boolean | string;
+    referenceUrl?: string;
+    mixNotes?: string;
+    editingNotes?: string;
+    notes?: string;
+    stemLink?: string;
+    footageLink?: string;
+    payment?: string;
+    rightsCleared?: boolean | string;
+    stemKey?: string;
+    stemUrl?: string;
+    stemName?: string;
+    stemSize?: number;
+  } | null;
+
+  if (!body) return error("Invalid JSON body.");
+
+  const name = String(body.name ?? "").trim();
+  const dob = String(body.dob ?? "").trim();
+  const email = String(body.email ?? "").trim().toLowerCase();
+  const projectTitle = String(body.projectTitle ?? "").trim();
+  const packageId = String(body.packageId ?? "").trim();
+  const date = String(body.date ?? "").trim();
+  const rush = body.rush === true || body.rush === "true";
+  const referenceUrl = String(body.referenceUrl ?? "").trim();
+  const mixNotes = String(body.mixNotes ?? body.notes ?? "").trim();
+  const editingNotes = String(body.editingNotes ?? "").trim();
+  const stemLink = String(body.stemLink ?? "").trim();
+  const footageLink = String(body.footageLink ?? "").trim();
+  const payment = String(body.payment ?? "").trim();
+  const rightsCleared = body.rightsCleared === true || body.rightsCleared === "true";
+  const stemKey = String(body.stemKey ?? "").trim();
+  const stemName = String(body.stemName ?? "").trim();
+  const stemSize = typeof body.stemSize === "number" ? body.stemSize : 0;
+  const hasStemUpload = Boolean(stemKey);
+
   let pack = packageById(packageId);
   try {
     const { createAdminClient } = await import("@/lib/supabase/admin");
@@ -68,17 +100,20 @@ export async function POST(request: Request) {
 
   const isMix = pack.category === "mix";
   if (isMix) {
-    if (!file && !stemLink) return error("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
+    if (!hasStemUpload && !stemLink) return error("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
     if (stemLink && !isHttpUrl(stemLink)) return error("The stem link needs to start with http:// or https://.");
-    if (file && file.size > MAX_FILE) {
+    if (hasStemUpload && stemSize > MAX_FILE) {
       return error("File is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.", 413);
+    }
+    if (hasStemUpload && stemKey && !stemKey.startsWith("bookings/")) {
+      return error("stemKey must be under bookings/.");
     }
   } else {
     if (!footageLink) {
       return error("Add a footage link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
     }
     if (!isHttpUrl(footageLink)) return error("Footage links need to start with http:// or https://.");
-    if (file) return error("Video bookings are remote-only — send a footage link instead of uploading a shoot file.");
+    if (hasStemUpload) return error("Video bookings are remote-only — send a footage link instead of uploading a shoot file.");
   }
 
   const quotedPriceCents = packageQuotedPriceCents(pack, rush);
@@ -87,22 +122,21 @@ export async function POST(request: Request) {
   const dueToday = dueTodayCents / 100;
   const paymentLabel = payment === "full" ? "Paid in Full" : "50% Deposit";
 
-  let r2Key: string | null = null;
+  let r2Key: string | null = stemKey || null;
   let r2Url: string | null = null;
-  let r2Stubbed = false;
-  if (file) {
-    const uploaded = await uploadToR2(file, "bookings");
-    if (!uploaded.ok) {
-      return error(`Could not store stems upload: ${uploaded.error}`, 502);
+  if (stemKey) {
+    r2Url = String(body.stemUrl ?? "").trim() || publicUrlForKey(stemKey);
+    if (!r2Url) {
+      return error(
+        "[save] Stem public URL missing. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL on Vercel.",
+        503,
+      );
     }
-    r2Key = uploaded.key;
-    r2Url = uploaded.url;
-    r2Stubbed = uploaded.stubbed;
   }
 
   const mediaLink = isMix ? stemLink : footageLink;
   const stemsStored = r2Url || (r2Key ? `r2://${r2Key}` : "") || mediaLink;
-  const assetLabel = file?.name || mediaLink || stemsStored || projectTitle;
+  const assetLabel = stemName || mediaLink || stemsStored || projectTitle;
 
   let persisted = false;
   const supabase = await createClientOrNull();
@@ -177,9 +211,9 @@ export async function POST(request: Request) {
       `Due today: $${dueToday.toFixed(2)}`,
       `Reference song/video: ${referenceUrl || "—"}`,
       `Stems / footage link: ${mediaLink || "—"}`,
-      `Upload: ${file?.name ?? "none"}`,
+      `Upload: ${stemName || (stemKey ? "uploaded" : "none")}`,
       `R2 key: ${r2Key || "—"}`,
-      `R2 url: ${r2Url || (r2Stubbed ? "(stubbed — no public URL)" : "—")}`,
+      `R2 url: ${r2Url || "—"}`,
       `Mixing notes: ${isMix ? mixNotes || "—" : "—"}`,
       `Editing notes: ${isMix ? "—" : editingNotes || mixNotes || "—"}`,
       `Rights / consent attestation: ${rightsCleared ? "granted" : "missing"}`,
@@ -212,12 +246,10 @@ export async function POST(request: Request) {
   const stubbed = studioMail.ok && studioMail.stubbed;
   const mailed = studioMail.ok && !studioMail.stubbed;
 
-  const r2Note = file
-    ? r2Stubbed
-      ? " Stem upload stubbed (R2 env incomplete)."
-      : r2Key
-        ? ` Stem upload stored in R2 (${r2Key}).`
-        : ""
+  const r2Note = stemKey
+    ? r2Key
+      ? ` Stem upload stored in R2 (${r2Key}).`
+      : ""
     : "";
 
   return Response.json({
@@ -241,11 +273,6 @@ export async function POST(request: Request) {
         ? `Booking received, but email failed. Due today: $${dueToday.toFixed(2)}.${r2Note}`
         : `Booking received for ${projectTitle}. Due today: $${dueToday.toFixed(2)}.${stubbed ? " (email stubbed — Resend key missing)" : ""}${r2Note}`,
   });
-}
-
-function text(form: FormData, key: string) {
-  const value = form.get(key);
-  return typeof value === "string" ? value.trim() : "";
 }
 
 function error(message: string, status = 400) {

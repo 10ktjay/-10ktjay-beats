@@ -214,16 +214,24 @@ function AccountShell({ welcome }: { welcome: boolean }) {
     setAvatarPending(true);
     setSaved("");
     try {
-      const body = new FormData();
-      body.set("avatar", file);
-      const response = await fetch("/api/account/avatar", { method: "POST", body });
+      const { formatHttpError, uploadFileDirectToR2 } = await import("@/lib/upload-client");
+      const uploaded = await uploadFileDirectToR2(file, "avatars");
+      const response = await fetch("/api/account/avatar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          avatarKey: uploaded.key,
+          avatarUrl: uploaded.url,
+          contentType: uploaded.contentType,
+        }),
+      });
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
         error?: string;
         avatarUrl?: string;
       } | null;
       if (!response.ok || !data?.ok) {
-        throw new Error(data?.error || "Avatar upload failed.");
+        throw new Error(`[save] ${formatHttpError(response, data, "Avatar save failed.")}`);
       }
       await updateProfile({ avatarUrl: data.avatarUrl ?? null });
       setSaved("Avatar updated.");
