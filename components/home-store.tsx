@@ -9,6 +9,7 @@ import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import type { Beat } from "@/lib/types";
 import { CoverArt } from "@/components/cover-art";
+import { LicenseComparison } from "@/components/license-comparison";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { useStudio } from "@/components/studio-provider";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
@@ -168,10 +169,13 @@ export function HomeStore() {
                 <h2 className="font-display text-2xl font-semibold text-foreground">Build your order</h2>
                 <p className="mt-1 text-sm text-muted">Pick a lease tier, filter the rack, and add beats.</p>
               </div>
-              <div className="flex flex-wrap gap-2 text-xs font-semibold">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
                 <PriceChip label="Basic" price={basic.price} />
                 <PriceChip label="Premium" price={premium.price} />
                 <PriceChip label="Exclusive" price={exclusive.price} />
+                <a href="#compare-licenses" className="text-gold hover:underline">
+                  Compare
+                </a>
               </div>
             </div>
 
@@ -389,6 +393,8 @@ export function HomeStore() {
         </div>
       </section>
       ) : null}
+
+      {sectionVisible("catalog") ? <LicenseComparison /> : null}
 
       {sectionVisible("faq") ? (
       <section className="border-t border-white/10">

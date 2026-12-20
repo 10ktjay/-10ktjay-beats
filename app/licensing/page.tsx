@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { STUDIO_EMAIL } from "@/lib/catalog";
 import { PRODUCER_CREDIT } from "@/lib/brand";
 import { LegalBlock, LegalShell } from "@/components/legal-shell";
+import { LicenseComparison } from "@/components/license-comparison";
 
 export const metadata: Metadata = {
   title: "Licensing",
@@ -15,6 +16,7 @@ export default function LicensingPage() {
       title="Beat licenses"
       lede="Read the tier you are buying before you check the agreement in the cart. Each tier lists advance/lease fee, master royalty points, publishing split, and required credit. This is studio policy for the store, not legal advice. Last updated December 18, 2026."
     >
+      <LicenseComparison variant="legal" />
       <LegalBlock id="basic" title="Basic Lease — MP3 — $29.99">
         <p>You receive an untagged MP3 of one instrumental for one new song.</p>
         <p>

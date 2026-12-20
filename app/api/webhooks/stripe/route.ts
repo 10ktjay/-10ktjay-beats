@@ -1,11 +1,14 @@
 import type Stripe from "stripe";
+import { BRAND_NAME } from "@/lib/brand";
 import { BEATS, licenseById } from "@/lib/catalog";
 import {
   formatOwnerBlock,
   moneyFromCents,
   sendOwnerCopy,
 } from "@/lib/owner-notify";
+import { sendEmail } from "@/lib/resend";
 import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
+import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
@@ -26,6 +29,18 @@ export async function POST(request: Request) {
   const rawBody = await request.text();
   const signature = request.headers.get("stripe-signature");
   const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET?.trim();
+  const isProduction = process.env.VERCEL_ENV === "production" || process.env.NODE_ENV === "production";
+
+  // Production must verify signatures — blank secret is local/test only.
+  if (!webhookSecret) {
+    if (isProduction) {
+      console.error("[stripe:webhook] STRIPE_WEBHOOK_SECRET missing in production");
+      return Response.json(
+        { ok: false, error: "Webhook secret is not configured." },
+        { status: 503 },
+      );
+    }
+  }
 
   let event: Stripe.Event;
   try {
@@ -193,6 +208,7 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     const orderDate = new Date().toISOString().slice(0, 10);
     const promoCode = session.metadata?.promoCode || "";
     const artistName = legalName || buyerEmail.split("@")[0] || "Licensee";
+    const siteUrl = getConfiguredSiteUrl();
 
     if (admin && userId) {
       await insertOrder(admin, {
@@ -241,15 +257,51 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       ]),
     }).catch((err) => console.error("[owner-copy:cart]", err));
 
+    // Buyer confirmation — no DOB / legal name / split sheets (owner-only).
+    if (buyerEmail) {
+      await sendEmail({
+        to: buyerEmail,
+        subject: `${BRAND_NAME} order confirmed · ${orderNumber}`,
+        text: formatOwnerBlock([
+          `Thanks for your order from ${BRAND_NAME}.`,
+          "",
+          `Order: ${orderNumber}`,
+          `Total paid: ${paid}`,
+          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
+          "",
+          "Items:",
+          ...(labels.length ? labels.map((label, index) => `  ${index + 1}. ${label}`) : ["  (see Stripe receipt)"]),
+          "",
+          `License terms: ${siteUrl}/licensing`,
+          `Refunds: ${siteUrl}/refund-policy`,
+          `Studio account / downloads: ${siteUrl}/studio?tab=orders`,
+          "",
+          "If a file is corrupt or the wrong beat, reply within 24 hours with your order number.",
+          "",
+          `— ${BRAND_NAME}`,
+        ]),
+      }).catch((err) => console.error("[buyer-email:cart]", err));
+    }
+
     return;
   }
 
   if (kind === "membership") {
     const tier = session.metadata?.tier === "vip" ? "vip" : "insider";
     const period = session.mode === "subscription" ? "monthly subscription" : "checkout";
+    const subscriptionId =
+      typeof session.subscription === "string"
+        ? session.subscription
+        : session.subscription?.id || "";
+    const customerId =
+      typeof session.customer === "string" ? session.customer : session.customer?.id || "";
 
     if (admin && userId) {
-      await updateProfileRow(admin, userId, { membership_tier: tier });
+      await updateProfileRow(admin, userId, {
+        membership_tier: tier,
+        ...(customerId ? { stripe_customer_id: customerId } : {}),
+        ...(subscriptionId ? { stripe_subscription_id: subscriptionId } : {}),
+      });
       await insertActivity(admin, userId, {
         kind: "account",
         title: "Membership activated",
@@ -272,10 +324,29 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
         `Billing: ${period}`,
         `Amount paid: ${paid}`,
         `Stripe session: ${session.id}`,
-        `Subscription: ${typeof session.subscription === "string" ? session.subscription : session.subscription?.id || "—"}`,
+        `Customer: ${customerId || "—"}`,
+        `Subscription: ${subscriptionId || "—"}`,
         `Receipt / invoice URL: ${receiptUrl || "—"}`,
       ]),
     }).catch((err) => console.error("[owner-copy:membership]", err));
+
+    if (buyerEmail) {
+      const siteUrl = getConfiguredSiteUrl();
+      await sendEmail({
+        to: buyerEmail,
+        subject: `${BRAND_NAME} ${tier === "vip" ? "VIP" : "Insider"} membership active`,
+        text: formatOwnerBlock([
+          `Your ${tier === "vip" ? "VIP" : "Insider"} membership is active.`,
+          "",
+          `Amount paid: ${paid}`,
+          receiptUrl ? `Receipt: ${receiptUrl}` : null,
+          `Manage account: ${siteUrl}/account`,
+          `Members: ${siteUrl}/members`,
+          "",
+          `— ${BRAND_NAME}`,
+        ]),
+      }).catch((err) => console.error("[buyer-email:membership]", err));
+    }
   }
 }
 
@@ -304,8 +375,17 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
     ? new Date(invoice.period_end * 1000).toISOString().slice(0, 10)
     : "—";
 
+  const customerId =
+    typeof subscription.customer === "string"
+      ? subscription.customer
+      : subscription.customer?.id || "";
+
   if (admin && userId && tier) {
-    await updateProfileRow(admin, userId, { membership_tier: tier });
+    await updateProfileRow(admin, userId, {
+      membership_tier: tier,
+      ...(customerId ? { stripe_customer_id: customerId } : {}),
+      stripe_subscription_id: subscriptionId,
+    });
     await insertActivity(admin, userId, {
       kind: "account",
       title: "Membership invoice paid",
@@ -325,6 +405,7 @@ async function onInvoicePaid(invoice: Stripe.Invoice) {
       `Billing period: ${periodStart} → ${periodEnd}`,
       `Amount paid: ${moneyFromCents(invoice.amount_paid)}`,
       `Invoice ID: ${invoice.id}`,
+      `Customer: ${customerId || "—"}`,
       `Subscription: ${subscriptionId}`,
       `Hosted invoice URL: ${invoice.hosted_invoice_url || "—"}`,
       `Invoice PDF: ${invoice.invoice_pdf || "—"}`,
@@ -338,7 +419,10 @@ async function onSubscriptionDeleted(subscription: Stripe.Subscription) {
   const email = subscription.metadata?.email || "";
 
   if (admin && userId) {
-    await updateProfileRow(admin, userId, { membership_tier: "free" });
+    await updateProfileRow(admin, userId, {
+      membership_tier: "free",
+      stripe_subscription_id: null,
+    });
     await insertActivity(admin, userId, {
       kind: "account",
       title: "Membership ended",

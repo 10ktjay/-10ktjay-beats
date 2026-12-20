@@ -181,6 +181,16 @@ export async function insertActivity(
   return mapActivityRow(data);
 }
 
+export async function findOrderByNumber(client: SupabaseClient, orderNumber: string) {
+  const { data, error } = await client
+    .from("orders")
+    .select("id,user_id,order_number,items,created_at,status,total_amount")
+    .eq("order_number", orderNumber)
+    .maybeSingle();
+  if (error) throw error;
+  return data ? mapOrderRow(data) : null;
+}
+
 export async function insertOrder(
   client: SupabaseClient,
   input: {
@@ -191,6 +201,9 @@ export async function insertOrder(
     status?: string;
   },
 ) {
+  const existing = await findOrderByNumber(client, input.orderNumber).catch(() => null);
+  if (existing) return existing;
+
   const { data, error } = await client
     .from("orders")
     .insert({
@@ -202,7 +215,14 @@ export async function insertOrder(
     })
     .select("id,user_id,order_number,items,created_at,status,total_amount")
     .single();
-  if (error) throw error;
+  if (error) {
+    // Unique race: another webhook delivery already inserted this order.
+    if (/duplicate|unique/i.test(error.message)) {
+      const again = await findOrderByNumber(client, input.orderNumber).catch(() => null);
+      if (again) return again;
+    }
+    throw error;
+  }
   return mapOrderRow(data);
 }
 

@@ -103,6 +103,8 @@ export type ProfilePatch = {
   daw?: string;
   membership_tier?: AccountTierId;
   email_notifications?: boolean;
+  stripe_customer_id?: string | null;
+  stripe_subscription_id?: string | null;
 };
 
 export type NotificationsToBool = NotificationPrefs | boolean;

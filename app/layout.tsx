@@ -3,6 +3,7 @@ import { Manrope, Syne } from "next/font/google";
 import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider } from "@/components/auth-provider";
 import { ContactSection } from "@/components/contact-section";
+import { SiteJsonLd } from "@/components/json-ld";
 import { NewsletterModal } from "@/components/newsletter-modal";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
@@ -92,6 +93,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${syne.variable} ${manrope.variable} h-full max-w-[100%] overflow-x-clip antialiased`}>
       <body className="relative min-h-full max-w-[100%] overflow-x-clip bg-background font-sans text-foreground">
+        <SiteJsonLd />
         <div className="ambient-glow pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
           <div className="ambient-orb ambient-orb-a" />
           <div className="ambient-orb ambient-orb-b" />
