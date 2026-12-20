@@ -1,103 +1,169 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { canAccessAdminTab, hasAnyAdminAccess } from "@/lib/auth/permissions";
+import { ADMIN_ACCENT, ADMIN_GLASS, ADMIN_TABS, type AdminTabId } from "@/lib/admin-ui";
+import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { SignInGate } from "@/components/sign-in-gate";
+import { OverviewPanel } from "@/components/admin/overview-panel";
+import { OrdersBookingsPanel } from "@/components/admin/orders-bookings-panel";
 import { UsersPanel } from "@/components/admin/users-panel";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
 import { BookPricesPanel } from "@/components/admin/book-prices-panel";
-import { BookingsPanel } from "@/components/admin/bookings-panel";
 import { SubmissionsDesk } from "@/components/admin/submissions-desk";
-import { cx } from "@/lib/format";
+import { inputClass } from "@/components/ui";
 
-type TabId = "users" | "uploads" | "bookings" | "submissions";
+function readTabFromUrl(): AdminTabId {
+  if (typeof window === "undefined") return "overview";
+  const value = new URLSearchParams(window.location.search).get("tab");
+  if (ADMIN_TABS.some((item) => item.id === value)) return value as AdminTabId;
+  return "overview";
+}
 
-export function AdminShell({ initialTab = "users" }: { initialTab?: TabId }) {
+export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
   const { user, loading } = useAuth();
-  const [tab, setTab] = useState<TabId>(initialTab);
+  const [tab, setTab] = useState<AdminTabId>(initialTab ?? "overview");
+
+  useEffect(() => {
+    if (!initialTab) setTab(readTabFromUrl());
+  }, [initialTab]);
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (tab === "overview") params.delete("tab");
+    else params.set("tab", tab);
+    const next = `${window.location.pathname}${params.toString() ? `?${params}` : ""}`;
+    window.history.replaceState(null, "", next);
+  }, [tab]);
 
   const access = useMemo(
     () => ({ email: user?.email, permissions: user?.permissions }),
     [user?.email, user?.permissions],
   );
 
-  const tabs = useMemo(
-    () =>
-      (
-        [
-          { id: "users" as const, label: "Users & Members" },
-          { id: "uploads" as const, label: "Uploads" },
-          { id: "bookings" as const, label: "Bookings" },
-          { id: "submissions" as const, label: "Submissions & Live Desk" },
-        ] as const
-      ).filter((item) => canAccessAdminTab(access, item.id)),
-    [access],
-  );
+  const tabs = useMemo(() => {
+    return ADMIN_TABS.filter((item) => {
+      switch (item.id) {
+        case "overview":
+          return hasAnyAdminAccess(access);
+        case "moderation":
+          return canAccessAdminTab(access, "submissions") || canAccessAdminTab(access, "live");
+        case "orders":
+          return canAccessAdminTab(access, "bookings");
+        case "users":
+          return canAccessAdminTab(access, "users");
+        case "catalog":
+          return canAccessAdminTab(access, "uploads");
+        default:
+          return false;
+      }
+    });
+  }, [access]);
+
+  useEffect(() => {
+    if (tabs.length && !tabs.some((item) => item.id === tab)) {
+      setTab(tabs[0].id);
+    }
+  }, [tabs, tab]);
 
   if (loading) {
-    return <div className="mx-auto max-w-7xl px-4 py-16 text-sm text-muted">Checking admin access…</div>;
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-16 text-sm text-[#A1A1AA]">Checking admin access…</div>
+    );
   }
 
   return (
     <SignInGate title="Sign in to access admin tools" description="Master Owner and granted team members only.">
       {!user || !hasAnyAdminAccess(access) ? (
         <section className="mx-auto max-w-md px-4 py-16 text-center">
-          <h1 className="font-display text-2xl font-semibold text-foreground">Admin access required</h1>
-          <p className="mt-3 text-sm text-secondary">
+          <h1 className="font-display text-2xl font-semibold text-white">Admin access required</h1>
+          <p className="mt-3 text-sm text-[#A1A1AA]">
             Your account does not have admin permissions. Contact the Master Owner.
           </p>
         </section>
       ) : (
-        <div className={cx(tab === "submissions" ? "px-4 py-8" : "mx-auto max-w-7xl px-4 py-8")}>
-          <div className={cx("flex flex-wrap items-start justify-between gap-4", tab === "submissions" && "mx-auto max-w-7xl")}>
-            <div>
-              <p className="text-xs font-semibold tracking-wide text-gold uppercase">Control room</p>
-              <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Admin</h1>
+        <div className="mx-auto max-w-7xl overflow-x-clip px-4 py-8">
+          <header className={`${ADMIN_GLASS} p-5 sm:p-6`}>
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div>
+                <p
+                  className="text-xs font-semibold tracking-[0.16em] uppercase"
+                  style={{ color: ADMIN_ACCENT }}
+                >
+                  Control center
+                </p>
+                <h1 className="mt-1 font-display text-3xl font-semibold text-white">Admin</h1>
+                <p className="mt-1 text-sm text-[#A1A1AA]">
+                  Moderation, orders, users, and catalog — thumb-friendly on mobile.
+                </p>
+              </div>
+              {canAccessAdminTab(access, "live") ? (
+                <Link
+                  href="/admin/live-react"
+                  className="inline-flex rounded-full px-4 py-2.5 text-sm font-semibold text-white"
+                  style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
+                >
+                  Open Live Stage
+                </Link>
+              ) : null}
             </div>
-            {canAccessAdminTab(access, "live") ? (
-              <Link
-                href="/admin/live-react"
-                className="inline-flex rounded-full bg-gold px-4 py-2.5 text-sm font-semibold text-white transition hover:brightness-110"
-              >
-                Open Live Stage
-              </Link>
-            ) : null}
+          </header>
+
+          {/* Mobile section selector */}
+          <div className="mt-4 md:hidden">
+            <label className="sr-only" htmlFor="admin-tab">
+              Admin section
+            </label>
+            <select
+              id="admin-tab"
+              className={inputClass}
+              value={tab}
+              onChange={(event) => setTab(event.target.value as AdminTabId)}
+            >
+              {tabs.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
           </div>
 
-          <div className={cx("mt-6 flex gap-2 overflow-x-auto border-b border-line pb-px", tab === "submissions" && "mx-auto max-w-7xl")}>
+          {/* Desktop tabs */}
+          <div className={`${ADMIN_GLASS} mt-4 hidden gap-1 p-1 md:flex`}>
             {tabs.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setTab(item.id)}
                 className={cx(
-                  "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold transition",
-                  tab === item.id
-                    ? "border-gold text-foreground"
-                    : "border-transparent text-secondary hover:text-foreground",
+                  "flex-1 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
+                  tab === item.id ? "bg-white/[0.08] text-white" : "text-[#A1A1AA] hover:text-white",
                 )}
+                style={tab === item.id ? { boxShadow: `inset 0 -2px 0 ${ADMIN_ACCENT}` } : undefined}
               >
                 {item.label}
               </button>
             ))}
           </div>
 
-          <div className={cx("mt-6", tab === "submissions" && "mx-auto max-w-7xl")}>
-            {tab === "users" && canAccessAdminTab(access, "users") ? <UsersPanel /> : null}
-            {tab === "uploads" && canAccessAdminTab(access, "uploads") ? (
-              <>
-                <UploadsPanel />
-                <BookPricesPanel />
-              </>
-            ) : null}
-            {tab === "bookings" && canAccessAdminTab(access, "bookings") ? <BookingsPanel /> : null}
-            {tab === "submissions" && canAccessAdminTab(access, "submissions") ? (
+          <div className="mt-6">
+            {tab === "overview" ? <OverviewPanel onJump={(next) => setTab(next as AdminTabId)} /> : null}
+            {tab === "moderation" &&
+            (canAccessAdminTab(access, "submissions") || canAccessAdminTab(access, "live")) ? (
               <SubmissionsDesk embedded />
             ) : null}
+            {tab === "orders" && canAccessAdminTab(access, "bookings") ? <OrdersBookingsPanel /> : null}
+            {tab === "users" && canAccessAdminTab(access, "users") ? <UsersPanel /> : null}
+            {tab === "catalog" && canAccessAdminTab(access, "uploads") ? (
+              <div className="space-y-8">
+                <UploadsPanel />
+                <BookPricesPanel />
+              </div>
+            ) : null}
             {tabs.length === 0 ? (
-              <p className="text-sm text-muted">No admin tabs available for this account.</p>
+              <p className="text-sm text-[#A1A1AA]">No admin tabs available for this account.</p>
             ) : null}
           </div>
         </div>

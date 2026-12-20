@@ -7,6 +7,7 @@ import { hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/h
 import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { SignInGate } from "@/components/sign-in-gate";
+import { ADMIN_ACCENT, ADMIN_GLASS } from "@/lib/admin-ui";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 import { MediaStage } from "@/components/media-stage";
 
@@ -42,7 +43,7 @@ function StatusBits({ item }: { item: HubPin }) {
         <span key={bit}>
           {index > 0 ? " · " : null}
           {bit === "Completed" || bit === "Hidden" ? (
-            <span className="font-semibold text-[#C81D48]">{bit}</span>
+            <span className="font-semibold" style={{ color: ADMIN_ACCENT }}>{bit}</span>
           ) : (
             bit
           )}
@@ -354,20 +355,35 @@ export function SubmissionsDesk({
           </div>
         </div>
       ) : (
-        <div className="mb-4 flex flex-wrap gap-2">
-          {FILTERS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setFilter(item.id)}
-              className={cx(
-                "rounded-full border px-3 py-1.5 text-xs font-semibold",
-                filter === item.id ? "border-gold bg-gold text-white" : "border-line text-secondary",
-              )}
-            >
-              {item.label}
-            </button>
-          ))}
+        <div className="mb-4 space-y-3">
+          <div>
+            <h2 className="font-display text-xl font-semibold text-white">Moderation</h2>
+            <p className="mt-1 text-sm text-[#A1A1AA]">
+              React pins, Q&amp;A, and stories — Approve / Hide / Delete with confirm on delete.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {FILTERS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setFilter(item.id)}
+                className={cx(
+                  "min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold",
+                  filter === item.id
+                    ? "border-transparent text-white"
+                    : "border-white/[0.12] text-[#A1A1AA]",
+                )}
+                style={
+                  filter === item.id
+                    ? { backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }
+                    : undefined
+                }
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
 
@@ -393,9 +409,9 @@ export function SubmissionsDesk({
           !embedded && "mx-auto max-w-7xl px-4 py-4",
         )}
       >
-        <ul className="max-h-[70dvh] space-y-2 overflow-y-auto rounded-2xl border border-line bg-panel p-2">
+        <ul className={`${ADMIN_GLASS} max-h-[70dvh] space-y-2 overflow-y-auto p-2`}>
           {items.length === 0 ? (
-            <li className="px-3 py-8 text-center text-sm text-muted">Queue empty.</li>
+            <li className="px-3 py-8 text-center text-sm text-[#A1A1AA]">Queue empty.</li>
           ) : (
             items.map((item) => {
               const key = `${item.kind}:${item.id}`;
@@ -407,18 +423,21 @@ export function SubmissionsDesk({
                     className={cx(
                       "w-full rounded-xl border px-3 py-3 text-left transition",
                       activeKey === key
-                        ? "border-gold bg-canvas"
-                        : "border-transparent hover:border-line hover:bg-canvas",
+                        ? "border-[#E11D2E]/50 bg-white/[0.05]"
+                        : "border-transparent hover:border-white/[0.08] hover:bg-white/[0.03]",
                     )}
                   >
-                    <p className="text-[10px] font-semibold tracking-wide text-gold uppercase">
+                    <p
+                      className="text-[10px] font-semibold tracking-wide uppercase"
+                      style={{ color: ADMIN_ACCENT }}
+                    >
                       {kindLabel(item.kind)}
                       {item.isHidden ? (
-                        <span className="ml-2 tracking-wide text-[#C81D48]">· Hidden</span>
+                        <span className="ml-2 tracking-wide">· Hidden</span>
                       ) : null}
                     </p>
-                    <p className="truncate text-sm font-semibold text-foreground">{item.title}</p>
-                    <p className="truncate text-xs text-muted">
+                    <p className="truncate text-sm font-semibold text-white">{item.title}</p>
+                    <p className="truncate text-xs text-[#A1A1AA]">
                       {item.authorName || "Anonymous"} · <StatusBits item={item} />
                     </p>
                   </button>
@@ -429,31 +448,38 @@ export function SubmissionsDesk({
         </ul>
 
         {active ? (
-          <div className="grid min-h-[70dvh] overflow-hidden rounded-2xl border border-line bg-panel lg:grid-cols-2">
-            <div className="flex flex-col border-b border-line p-5 lg:border-r lg:border-b-0">
-              <p className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide text-gold uppercase">
+          <div className={`${ADMIN_GLASS} grid min-h-[70dvh] overflow-hidden lg:grid-cols-2`}>
+            <div className="flex flex-col border-b border-white/[0.08] p-5 lg:border-r lg:border-b-0">
+              <p
+                className="flex flex-wrap items-center gap-2 text-xs font-semibold tracking-wide uppercase"
+                style={{ color: ADMIN_ACCENT }}
+              >
                 <span>
                   {kindLabel(active.kind)} · Now on stage
                 </span>
                 {isCompletedPin(active) ? (
-                  <span className="rounded-full border border-[#C81D48]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#C81D48]">
+                  <span className="rounded-full border border-[#E11D2E]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#FCA5A5]">
                     Completed
                   </span>
                 ) : null}
                 {active.isHidden ? (
-                  <span className="rounded-full border border-[#C81D48]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#C81D48]">
+                  <span className="rounded-full border border-[#E11D2E]/50 bg-[#9E1032]/20 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-[#FCA5A5]">
                     Hidden
                   </span>
                 ) : null}
               </p>
-              <h2 className="mt-2 font-display text-3xl font-semibold text-foreground">{active.title}</h2>
-              <p className="mt-1 text-sm text-secondary">
+              <h2 className="mt-2 font-display text-3xl font-semibold text-white">{active.title}</h2>
+              <p className="mt-1 text-sm text-[#A1A1AA]">
                 {active.authorName || "Anonymous"}
                 {active.locationText ? ` · ${active.locationText}` : ""}
                 {active.topic ? ` · ${active.topic}` : ""}
               </p>
-              {active.handle ? <p className="mt-2 text-sm text-gold">{active.handle}</p> : null}
-              <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-secondary">{active.body}</p>
+              {active.handle ? (
+                <p className="mt-2 text-sm" style={{ color: ADMIN_ACCENT }}>
+                  {active.handle}
+                </p>
+              ) : null}
+              <p className="mt-4 whitespace-pre-wrap text-sm leading-6 text-[#D4D4D8]">{active.body}</p>
 
               <div className="mt-6">
                 <MediaStage media={active.media} />
