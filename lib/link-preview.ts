@@ -42,7 +42,6 @@ export function validateExternalLink(raw: string): LinkPreviewResult {
   }
 
   const host = url.hostname.replace(/^www\./, "").toLowerCase();
-  const path = url.pathname;
 
   if (host === "youtu.be" || host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com")) {
     const id = youtubeId(url);

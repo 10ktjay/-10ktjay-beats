@@ -3,7 +3,7 @@
 import dynamic from "next/dynamic";
 import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { ARTISTS, GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { hubPinIsCompleted, hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/hub";
 import { cx, isEmail, isHttpUrl } from "@/lib/format";
 import { PUBLIC_ACCEPT } from "@/lib/safe-upload";
@@ -98,9 +98,10 @@ function CommunityHubInner() {
   }, [mapFilter]);
 
   const mapArtists = useMemo(() => {
-    const fromHub = pins.map(hubPinToMapArtist).filter(Boolean);
-    if (fromHub.length) return fromHub as NonNullable<ReturnType<typeof hubPinToMapArtist>>[];
-    return ARTISTS;
+    // Never fall back to catalog demo artists on the public map.
+    return pins
+      .map(hubPinToMapArtist)
+      .filter(Boolean) as NonNullable<ReturnType<typeof hubPinToMapArtist>>[];
   }, [pins]);
 
   const selectedPin = pins.find((pin) => `${pin.kind}:${pin.id}` === selectedId) ?? null;

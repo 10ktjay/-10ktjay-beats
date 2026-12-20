@@ -294,7 +294,7 @@ export function SiteHeader() {
                   if (!catalogQuery) setSearchOpen(false);
                 }}
                 placeholder="Search…"
-                className="h-8 w-[7.5rem] rounded-full border border-white/[0.1] bg-white/[0.06] px-3 text-sm text-[#F8FAFC] outline-none backdrop-blur-xl placeholder:text-[#94A3B8] focus:border-[#C81D48]/50 sm:w-44 md:w-52"
+                className="input-control h-8 w-[7.5rem] rounded-full border border-white/[0.1] bg-white/[0.06] px-3 text-base text-[#F8FAFC] outline-none backdrop-blur-xl placeholder:text-[#94A3B8] focus:border-[#C81D48]/50 sm:w-44 sm:text-sm md:w-52"
                 aria-label="Search beats"
               />
             ) : (

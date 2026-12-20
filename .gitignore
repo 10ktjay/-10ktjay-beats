@@ -19,6 +19,7 @@
 
 # production
 /build
+/FloatingKeys/build/
 
 # misc
 .DS_Store

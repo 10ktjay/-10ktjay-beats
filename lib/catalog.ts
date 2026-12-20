@@ -32,7 +32,7 @@ export const NAV = [
   { href: "/vault", label: "Vault", vaultDot: true },
   { href: "/book", label: "Book Me" },
   { href: "/react", label: "Reactions" },
-  { href: "/#contact", label: "Contact" },
+  { href: "/contact", label: "Contact" },
 ] as const;
 
 export const SECTIONS: BeatSection[] = [

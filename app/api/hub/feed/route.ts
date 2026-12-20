@@ -188,11 +188,23 @@ export async function GET(request: Request) {
     return noStore({ ok: false, error: errors.join(" · "), warnings, pins: [] }, { status: 500 });
   }
 
-  pins.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Drop obvious smoke-test submissions so they never appear on the public map.
+  const publicPins = pins.filter((pin) => !isSmokeTestPin(pin));
+  publicPins.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return noStore({
     ok: true,
-    pins,
+    pins: publicPins,
     warnings: warnings.length ? warnings : undefined,
     partialErrors: errors.length ? errors : undefined,
   });
+}
+
+/** Staging leftovers like title/author "Test" — hide from public feed until moderated. */
+function isSmokeTestPin(pin: HubPin) {
+  const title = pin.title.trim().toLowerCase();
+  const author = (pin.authorName ?? "").trim().toLowerCase();
+  const body = (pin.body ?? "").trim().toLowerCase();
+  if ((title === "test" || title === "text") && (author === "test" || author === "text")) return true;
+  if (title === "test" && body === "test") return true;
+  return false;
 }

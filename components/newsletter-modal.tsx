@@ -122,7 +122,7 @@ export function NewsletterModal() {
               onChange={(event) => setEmail(event.target.value)}
               placeholder="Email address"
               aria-label="Email address"
-              className="min-w-0 flex-1 border-0 bg-transparent px-4 py-3 text-sm text-white outline-none placeholder:text-muted"
+              className="input-control min-w-0 flex-1 border-0 bg-transparent px-4 py-3 text-base text-white outline-none placeholder:text-muted sm:text-sm"
               autoComplete="email"
             />
             <button
