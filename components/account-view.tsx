@@ -15,6 +15,7 @@ import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, money } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
+import { DeleteAccountZone } from "@/components/delete-account-zone";
 import { OwnerCommandCenter } from "@/components/owner-command-center";
 import { ResetPasswordForm } from "@/components/reset-password-form";
 import { SignInGate } from "@/components/sign-in-gate";
@@ -297,6 +298,8 @@ function AccountForm({ welcome }: { welcome: boolean }) {
           <OwnerCommandCenter />
         </div>
       ) : null}
+
+      <DeleteAccountZone />
     </div>
   );
 }
