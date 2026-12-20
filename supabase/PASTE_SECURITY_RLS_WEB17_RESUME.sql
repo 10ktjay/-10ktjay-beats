@@ -24,6 +24,7 @@ begin
     ) into has_status;
 
     execute format('drop policy if exists %I on public.beats', 'Anyone read published beats');
+    execute format('drop policy if exists %I on public.beats', 'Public can view beats');
 
     if has_is_published then
       execute format(
@@ -63,6 +64,9 @@ begin
     ) into vp_visible;
 
     execute format('drop policy if exists %I on public.video_previews', 'Anyone read featured video previews');
+    execute format('drop policy if exists %I on public.video_previews', 'Public can view video previews');
+    execute format('drop policy if exists %I on public.video_previews', 'Anyone can read video_previews');
+    execute format('drop policy if exists %I on public.video_previews', 'Enable read access for all users');
 
     if vp_featured and vp_visible then
       execute format(
@@ -98,6 +102,9 @@ begin
     ) into ab_active;
 
     execute format('drop policy if exists %I on public.ab_demos', 'Anyone read active ab demos');
+    execute format('drop policy if exists %I on public.ab_demos', 'Public can view ab demos');
+    execute format('drop policy if exists %I on public.ab_demos', 'Anyone can read ab_demos');
+    execute format('drop policy if exists %I on public.ab_demos', 'Enable read access for all users');
 
     if ab_active then
       execute format(
