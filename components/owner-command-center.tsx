@@ -62,14 +62,14 @@ type OrderRow = {
   user_id?: string | null;
 };
 
-const TABS: Array<{ id: TabId; label: string }> = [
-  { id: "pricing", label: "Pricing & Packages" },
-  { id: "beats", label: "Beats & Vault" },
-  { id: "media", label: "Media Previews" },
-  { id: "homepage", label: "Homepage & Sections" },
-  { id: "faq", label: "FAQ Manager" },
-  { id: "ops", label: "Promos, Orders & Bookings" },
-  { id: "legal", label: "Legal & Email" },
+const TABS: Array<{ id: TabId; label: string; shortLabel?: string }> = [
+  { id: "pricing", label: "Pricing & Packages", shortLabel: "Pricing" },
+  { id: "beats", label: "Beats & Vault", shortLabel: "Beats" },
+  { id: "media", label: "Media Previews", shortLabel: "Media" },
+  { id: "homepage", label: "Homepage & Sections", shortLabel: "Homepage" },
+  { id: "faq", label: "FAQ Manager", shortLabel: "FAQ" },
+  { id: "ops", label: "Promos & Orders", shortLabel: "Orders" },
+  { id: "legal", label: "Legal & Email", shortLabel: "Legal" },
 ];
 
 function swapOrder<T extends { sort_order: number }>(items: T[], index: number, direction: -1 | 1): T[] {
@@ -513,21 +513,27 @@ export function OwnerCommandCenter() {
         </p>
       </div>
 
-      <div className="flex gap-1.5 overflow-x-auto border-b border-white/10 px-3 py-2.5">
-        {TABS.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setTab(item.id)}
-            className={
-              tab === item.id
-                ? "shrink-0 rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-3 py-1.5 text-xs font-semibold text-white"
-                : "shrink-0 rounded-full border border-white/12 px-3 py-1.5 text-xs font-semibold text-[#D1D5DB] hover:border-[#C81D48]/40"
-            }
-          >
-            {item.label}
-          </button>
-        ))}
+      <div className="border-b border-white/10 px-3 py-2.5">
+        <div className="-mx-1 flex flex-wrap gap-1.5 sm:flex-nowrap sm:overflow-x-auto sm:pb-0.5 sm:pe-3 [scrollbar-width:thin]">
+          {TABS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setTab(item.id)}
+              title={item.label}
+              className={
+                tab === item.id
+                  ? "shrink-0 rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white"
+                  : "shrink-0 rounded-full border border-white/12 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#D1D5DB] hover:border-[#C81D48]/40"
+              }
+            >
+              <span className="sm:hidden">{item.shortLabel ?? item.label}</span>
+              <span className="hidden sm:inline">{item.label}</span>
+            </button>
+          ))}
+          {/* Trailing spacer so the last tab isn't clipped when the strip scrolls */}
+          <span className="hidden w-3 shrink-0 sm:block" aria-hidden="true" />
+        </div>
       </div>
 
       <div className="space-y-4 p-4 sm:p-5">

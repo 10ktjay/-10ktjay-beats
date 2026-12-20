@@ -693,3 +693,6 @@ alter table public.profiles
   add column if not exists creator_role text,
   add column if not exists pro_society text,
   add column if not exists ipi_cae text;
+
+-- Refresh PostgREST schema cache after paste
+NOTIFY pgrst, 'reload schema';
