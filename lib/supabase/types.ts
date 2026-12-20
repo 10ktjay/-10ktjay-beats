@@ -15,6 +15,17 @@ export type ProfileRow = {
   role?: string | null;
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  artist_name?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  avatar_url?: string | null;
+  social_instagram?: string | null;
+  social_x?: string | null;
+  creator_role?: string | null;
+  pro_society?: string | null;
+  ipi_cae?: string | null;
 };
 
 export type BeatRow = {
@@ -105,7 +116,26 @@ export type ProfilePatch = {
   email_notifications?: boolean;
   stripe_customer_id?: string | null;
   stripe_subscription_id?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
+  artist_name?: string | null;
+  bio?: string | null;
+  location?: string | null;
+  avatar_url?: string | null;
+  social_instagram?: string | null;
+  social_x?: string | null;
+  creator_role?: string | null;
+  pro_society?: string | null;
+  ipi_cae?: string | null;
 };
+
+/** Core columns always present on profiles. */
+export const PROFILE_SELECT_CORE =
+  "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id";
+
+/** Extended account UX columns (requires 20261220_profile_account_fields migration). */
+export const PROFILE_SELECT_FULL =
+  `${PROFILE_SELECT_CORE},first_name,last_name,artist_name,bio,location,avatar_url,social_instagram,social_x,creator_role,pro_society,ipi_cae`;
 
 export type NotificationsToBool = NotificationPrefs | boolean;
 

@@ -135,6 +135,17 @@ export async function POST(request: Request) {
       stripe_subscription_id: null,
       is_banned: false,
       banned_reason: null,
+      first_name: null,
+      last_name: null,
+      artist_name: null,
+      bio: null,
+      location: null,
+      avatar_url: null,
+      social_instagram: null,
+      social_x: null,
+      creator_role: null,
+      pro_society: null,
+      ipi_cae: null,
       updated_at: new Date().toISOString(),
     })
     .eq("id", user.id);

@@ -18,7 +18,7 @@ import {
   type HistoryEvent,
   type NotificationPrefs,
 } from "@/lib/account-data";
-import type { AuthUser } from "@/lib/auth-types";
+import type { AuthUser, UpdateProfileInput } from "@/lib/auth-types";
 import { isSupabaseConfigured } from "@/lib/supabase/config";
 import {
   fetchActivity,
@@ -30,9 +30,10 @@ import {
 } from "@/lib/supabase/studio";
 import { EmailConfirmRequiredError, formatAuthError } from "@/lib/auth/errors";
 import { readAuthCallbackFromLocation, stripAuthParamsFromUrl } from "@/lib/auth/recovery";
+import { cleanSocialUrl } from "@/lib/social-links";
 import { createClientOrNull } from "@/utils/supabase/client";
 
-export type { AuthUser };
+export type { AuthUser, UpdateProfileInput };
 
 type SignInInput = {
   artistName: string;
@@ -41,14 +42,6 @@ type SignInInput = {
   displayName?: string;
   daw?: DawOption | "";
   tier?: AccountTierId;
-};
-
-type UpdateProfileInput = {
-  displayName?: string;
-  artistName?: string;
-  daw?: DawOption | "";
-  email?: string;
-  notifications?: Partial<NotificationPrefs>;
 };
 
 type AuthContextValue = {
@@ -97,6 +90,16 @@ function mockUser(input: SignInInput): AuthUser {
   return {
     displayName,
     artistName: name,
+    firstName: "",
+    lastName: "",
+    bio: "",
+    location: "",
+    avatarUrl: null,
+    socialInstagram: "",
+    socialX: "",
+    creatorRole: "",
+    proSociety: "",
+    ipiCae: "",
     daw: input.daw ?? "Avid Pro Tools",
     email: input.email.trim().toLowerCase(),
     tier: input.tier ?? "free",
@@ -535,6 +538,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const bits: string[] = [];
       if (input.displayName !== undefined) bits.push("display name");
       if (input.artistName !== undefined) bits.push("artist name");
+      if (input.firstName !== undefined || input.lastName !== undefined) bits.push("legal name");
+      if (input.bio !== undefined) bits.push("bio");
+      if (input.location !== undefined) bits.push("location");
+      if (input.socialInstagram !== undefined || input.socialX !== undefined) bits.push("socials");
+      if (input.creatorRole !== undefined) bits.push("role");
+      if (input.proSociety !== undefined || input.ipiCae !== undefined) bits.push("PRO / IPI");
+      if (input.avatarUrl !== undefined) bits.push("avatar");
       if (input.daw !== undefined) bits.push(`DAW (${input.daw || "unset"})`);
       if (input.email !== undefined) bits.push("email");
       if (input.notifications) bits.push("notification prefs");
@@ -549,8 +559,25 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           email: input.email?.trim().toLowerCase() || user.email,
           daw: input.daw === undefined ? user.daw || "Avid Pro Tools" : input.daw || "Avid Pro Tools",
           email_notifications: prefsToEmailFlag(nextNotifications),
+          ...(input.firstName !== undefined ? { first_name: input.firstName.trim() || null } : {}),
+          ...(input.lastName !== undefined ? { last_name: input.lastName.trim() || null } : {}),
+          ...(input.artistName !== undefined ? { artist_name: input.artistName.trim() || null } : {}),
+          ...(input.bio !== undefined ? { bio: input.bio.trim() || null } : {}),
+          ...(input.location !== undefined ? { location: input.location.trim() || null } : {}),
+          ...(input.avatarUrl !== undefined ? { avatar_url: input.avatarUrl } : {}),
+          ...(input.socialInstagram !== undefined
+            ? { social_instagram: cleanSocialUrl(input.socialInstagram) || null }
+            : {}),
+          ...(input.socialX !== undefined ? { social_x: cleanSocialUrl(input.socialX) || null } : {}),
+          ...(input.creatorRole !== undefined ? { creator_role: input.creatorRole || null } : {}),
+          ...(input.proSociety !== undefined ? { pro_society: input.proSociety || null } : {}),
+          ...(input.ipiCae !== undefined ? { ipi_cae: input.ipiCae.trim() || null } : {}),
         });
-        setUser({ ...profile, notifications: nextNotifications, artistName: input.artistName?.trim() || profile.artistName });
+        setUser({
+          ...profile,
+          notifications: nextNotifications,
+          artistName: input.artistName?.trim() || profile.artistName,
+        });
         try {
           await insertActivity(client, user.id, {
             kind: "account",
@@ -583,6 +610,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           ...prev,
           displayName,
           artistName,
+          firstName: input.firstName !== undefined ? input.firstName.trim() : prev.firstName,
+          lastName: input.lastName !== undefined ? input.lastName.trim() : prev.lastName,
+          bio: input.bio !== undefined ? input.bio.trim() : prev.bio,
+          location: input.location !== undefined ? input.location.trim() : prev.location,
+          avatarUrl: input.avatarUrl !== undefined ? input.avatarUrl : prev.avatarUrl,
+          socialInstagram:
+            input.socialInstagram !== undefined
+              ? cleanSocialUrl(input.socialInstagram)
+              : prev.socialInstagram,
+          socialX: input.socialX !== undefined ? cleanSocialUrl(input.socialX) : prev.socialX,
+          creatorRole: input.creatorRole !== undefined ? input.creatorRole : prev.creatorRole,
+          proSociety: input.proSociety !== undefined ? input.proSociety : prev.proSociety,
+          ipiCae: input.ipiCae !== undefined ? input.ipiCae.trim() : prev.ipiCae,
           email,
           daw,
           notifications,

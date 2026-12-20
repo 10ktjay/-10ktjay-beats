@@ -82,11 +82,11 @@ export function extractR2Key(raw: string | null | undefined): string | null {
   try {
     const url = new URL(value);
     const path = url.pathname.replace(/^\//, "");
-    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|misc)\//.test(path)) {
+    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc)\//.test(path)) {
       return path;
     }
   } catch {
-    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|misc)\//.test(value)) {
+    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc)\//.test(value)) {
       return value;
     }
   }
@@ -139,6 +139,7 @@ export type R2Folder =
   | "covers"
   | "videos"
   | "ab-demos"
+  | "avatars"
   | "misc";
 
 /** Best-effort delete of an R2 object. Never throws — logs and returns false on failure. */

@@ -20,7 +20,54 @@ import {
   mapProfileToUser,
   mapReactionRow,
 } from "@/lib/supabase/mappers";
-import { mapActivityCategory, notificationsEnabled, type ProfilePatch } from "@/lib/supabase/types";
+import {
+  mapActivityCategory,
+  notificationsEnabled,
+  PROFILE_SELECT_CORE,
+  PROFILE_SELECT_FULL,
+  type ProfilePatch,
+  type ProfileRow,
+} from "@/lib/supabase/types";
+
+function isMissingColumnError(message: string) {
+  const lower = message.toLowerCase();
+  return (
+    (lower.includes("does not exist") ||
+      lower.includes("could not find") ||
+      lower.includes("schema cache")) &&
+    (lower.includes("column") ||
+      lower.includes("first_name") ||
+      lower.includes("avatar_url") ||
+      lower.includes("artist_name") ||
+      lower.includes("ipi_cae") ||
+      lower.includes("pro_society") ||
+      lower.includes("social_"))
+  );
+}
+
+async function selectProfile(client: SupabaseClient, userId: string) {
+  const full = await client
+    .from("profiles")
+    .select(PROFILE_SELECT_FULL)
+    .eq("id", userId)
+    .maybeSingle();
+  if (!full.error) return full.data as ProfileRow | null;
+  if (!isMissingColumnError(full.error.message)) throw full.error;
+
+  const core = await client
+    .from("profiles")
+    .select(PROFILE_SELECT_CORE)
+    .eq("id", userId)
+    .maybeSingle();
+  if (core.error) throw core.error;
+  return core.data as ProfileRow | null;
+}
+
+async function selectProfileAfterWrite(client: SupabaseClient, userId: string) {
+  const row = await selectProfile(client, userId);
+  if (!row) throw new Error("Profile not found after save.");
+  return row;
+}
 
 export async function fetchBeats(client: SupabaseClient): Promise<Beat[]> {
   const { data, error } = await client
@@ -34,14 +81,7 @@ export async function fetchBeats(client: SupabaseClient): Promise<Beat[]> {
 }
 
 export async function fetchProfile(client: SupabaseClient, userId: string): Promise<AuthUser | null> {
-  const { data, error } = await client
-    .from("profiles")
-    .select(
-      "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id",
-    )
-    .eq("id", userId)
-    .maybeSingle();
-  if (error) throw error;
+  const data = await selectProfile(client, userId);
   return data ? mapProfileToUser(data) : null;
 }
 
@@ -50,24 +90,45 @@ export async function upsertProfile(
   userId: string,
   patch: ProfilePatch & { email?: string },
 ) {
-  const { data, error } = await client
-    .from("profiles")
-    .upsert(
-      {
-        id: userId,
-        ...patch,
-        updated_at: new Date().toISOString(),
-      },
-      { onConflict: "id" },
-    )
-    .select(
-      "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id",
-    )
-    .single();
+  const { error } = await client.from("profiles").upsert(
+    {
+      id: userId,
+      ...patch,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" },
+  );
   if (error) {
+    // Retry without extended columns when migration has not been applied yet.
+    if (isMissingColumnError(error.message)) {
+      const {
+        first_name: _f,
+        last_name: _l,
+        artist_name: _a,
+        bio: _b,
+        location: _loc,
+        avatar_url: _av,
+        social_instagram: _ig,
+        social_x: _x,
+        creator_role: _cr,
+        pro_society: _pro,
+        ipi_cae: _ipi,
+        ...core
+      } = patch;
+      const retry = await client.from("profiles").upsert(
+        {
+          id: userId,
+          ...core,
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: "id" },
+      );
+      if (retry.error) throw new Error(retry.error.message || "Could not save profile.");
+      return mapProfileToUser(await selectProfileAfterWrite(client, userId));
+    }
     throw new Error(error.message || "Could not save profile.");
   }
-  return mapProfileToUser(data);
+  return mapProfileToUser(await selectProfileAfterWrite(client, userId));
 }
 
 export async function updateProfileRow(
@@ -75,16 +136,41 @@ export async function updateProfileRow(
   userId: string,
   patch: ProfilePatch,
 ) {
-  const { data, error } = await client
+  const { error } = await client
     .from("profiles")
     .update({ ...patch, updated_at: new Date().toISOString() })
-    .eq("id", userId)
-    .select(
-      "id,display_name,email,daw,membership_tier,email_notifications,created_at,updated_at,permissions,is_banned,banned_reason,role,stripe_customer_id,stripe_subscription_id",
-    )
-    .single();
-  if (error) throw error;
-  return mapProfileToUser(data);
+    .eq("id", userId);
+  if (error) {
+    if (isMissingColumnError(error.message)) {
+      const {
+        first_name: _f,
+        last_name: _l,
+        artist_name: _a,
+        bio: _b,
+        location: _loc,
+        avatar_url: _av,
+        social_instagram: _ig,
+        social_x: _x,
+        creator_role: _cr,
+        pro_society: _pro,
+        ipi_cae: _ipi,
+        ...core
+      } = patch;
+      if (Object.keys(core).length === 0) {
+        throw new Error(
+          "Profile extras need a database update. Run migration 20261220_profile_account_fields.sql in Supabase.",
+        );
+      }
+      const retry = await client
+        .from("profiles")
+        .update({ ...core, updated_at: new Date().toISOString() })
+        .eq("id", userId);
+      if (retry.error) throw retry.error;
+      return mapProfileToUser(await selectProfileAfterWrite(client, userId));
+    }
+    throw error;
+  }
+  return mapProfileToUser(await selectProfileAfterWrite(client, userId));
 }
 
 export async function fetchOrders(client: SupabaseClient, userId: string): Promise<OrderRecord[]> {

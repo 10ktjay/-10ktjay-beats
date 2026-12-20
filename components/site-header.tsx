@@ -164,18 +164,25 @@ export function SiteHeader() {
                 {user ? (
                   <>
                     <Link
-                      href="/account"
+                      href="/studio?tab=library"
                       onClick={closeNav}
                       className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
                     >
-                      Account
+                      Favorites
                     </Link>
                     <Link
                       href="/studio?tab=orders"
                       onClick={closeNav}
                       className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
                     >
-                      Orders
+                      Purchased / Orders
+                    </Link>
+                    <Link
+                      href="/account?view=settings"
+                      onClick={closeNav}
+                      className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
+                    >
+                      Account Settings
                     </Link>
                     {hasAnyAdminAccess({ email: user.email, permissions: user.permissions }) ? (
                       <Link
@@ -331,31 +338,42 @@ export function SiteHeader() {
                   aria-label={`${user.displayName} account menu`}
                   onClick={() => setAccountOpen((open) => !open)}
                 >
-                  {user.initial}
+                  {user.avatarUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={user.avatarUrl}
+                      alt=""
+                      className="h-7 w-7 rounded-full object-cover"
+                    />
+                  ) : (
+                    user.initial
+                  )}
                 </button>
                 {accountOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#08080d]/95 py-1 shadow-xl backdrop-blur-2xl"
+                    className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D0D0D]/95 py-1 shadow-xl backdrop-blur-2xl"
                   >
                     <div className="border-b border-white/[0.08] px-4 py-2.5">
-                      <p className="truncate text-sm font-semibold text-[#F8FAFC]">{user.displayName}</p>
+                      <div className="flex items-center gap-2">
+                        <p className="truncate text-sm font-semibold text-[#F8FAFC]">{user.displayName}</p>
+                        <span className="shrink-0 rounded-full bg-[#E11D2E] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white uppercase">
+                          {user.tier === "vip" ? "VIP" : user.tier === "insider" ? "Insider" : "Free"}
+                        </span>
+                      </div>
                       <p className="truncate text-xs text-[#94A3B8]">{user.email}</p>
                     </div>
-                    <MenuLink href="/account" onClick={() => setAccountOpen(false)}>
-                      Profile
+                    <MenuLink href="/studio?tab=library" onClick={() => setAccountOpen(false)}>
+                      Favorites
                     </MenuLink>
                     <MenuLink href="/studio?tab=orders" onClick={() => setAccountOpen(false)}>
-                      Orders / Split Sheets
+                      Purchased
                     </MenuLink>
-                    <MenuLink href="/studio?tab=library" onClick={() => setAccountOpen(false)}>
-                      Downloads
+                    <MenuLink href="/studio?tab=orders" onClick={() => setAccountOpen(false)}>
+                      My Orders
                     </MenuLink>
-                    <MenuLink href="/members" onClick={() => setAccountOpen(false)}>
-                      Membership
-                    </MenuLink>
-                    <MenuLink href="/account" onClick={() => setAccountOpen(false)}>
-                      Settings
+                    <MenuLink href="/account?view=settings" onClick={() => setAccountOpen(false)}>
+                      Account Settings
                     </MenuLink>
                     {hasAnyAdminAccess({ email: user.email, permissions: user.permissions }) ? (
                       <MenuLink href="/admin" onClick={() => setAccountOpen(false)}>

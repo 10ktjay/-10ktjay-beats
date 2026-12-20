@@ -44,13 +44,26 @@ export function mapBeatRow(row: BeatRow): Beat {
 
 export function mapProfileToUser(row: ProfileRow): AuthUser {
   const displayName = row.display_name?.trim() || row.email?.split("@")[0] || "Producer";
+  const artistName = row.artist_name?.trim() || displayName;
   const daw = normalizeDaw(row.daw);
   const tier = normalizeTier(row.membership_tier);
   const year = row.created_at ? new Date(row.created_at).getFullYear() : 2026;
+  const creatorRole = normalizeCreatorRole(row.creator_role);
+  const proSociety = normalizeProSociety(row.pro_society);
   return {
     id: row.id,
     displayName,
-    artistName: displayName,
+    artistName,
+    firstName: row.first_name?.trim() || "",
+    lastName: row.last_name?.trim() || "",
+    bio: row.bio?.trim() || "",
+    location: row.location?.trim() || "",
+    avatarUrl: row.avatar_url?.trim() || null,
+    socialInstagram: row.social_instagram?.trim() || "",
+    socialX: row.social_x?.trim() || "",
+    creatorRole,
+    proSociety,
+    ipiCae: row.ipi_cae?.trim() || "",
     daw,
     email: (row.email ?? "").toLowerCase(),
     tier,
@@ -62,6 +75,21 @@ export function mapProfileToUser(row: ProfileRow): AuthUser {
     bannedReason: row.banned_reason ?? null,
     role: row.role ?? "user",
   };
+}
+
+function normalizeCreatorRole(value: string | null | undefined): AuthUser["creatorRole"] {
+  const role = (value ?? "").trim().toLowerCase();
+  if (role === "artist" || role === "producer" || role === "both") return role;
+  return "";
+}
+
+function normalizeProSociety(value: string | null | undefined): AuthUser["proSociety"] {
+  const society = (value ?? "").trim().toUpperCase();
+  if (!society) return "";
+  if (["BMI", "ASCAP", "SESAC", "GMR", "SOCAN", "PRS", "OTHER"].includes(society)) {
+    return (society === "OTHER" ? "Other" : society) as AuthUser["proSociety"];
+  }
+  return "Other";
 }
 
 export function mapOrderRow(row: OrderRow): OrderRecord {

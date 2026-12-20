@@ -676,3 +676,20 @@ create policy "Anyone can read public reactions"
     consent_public = true
     and coalesce(is_hidden, false) = false
   );
+
+-- ---------------------------------------------------------------------------
+-- Account profile UX fields (WEB-6) — 20261220_profile_account_fields
+-- ---------------------------------------------------------------------------
+
+alter table public.profiles
+  add column if not exists first_name text,
+  add column if not exists last_name text,
+  add column if not exists artist_name text,
+  add column if not exists bio text,
+  add column if not exists location text,
+  add column if not exists avatar_url text,
+  add column if not exists social_instagram text,
+  add column if not exists social_x text,
+  add column if not exists creator_role text,
+  add column if not exists pro_society text,
+  add column if not exists ipi_cae text;
