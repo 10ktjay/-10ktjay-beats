@@ -29,6 +29,7 @@ import {
   fetchOrders,
   fetchReactions,
 } from "@/lib/supabase/studio";
+import { AccountBackButton } from "@/components/account-back-button";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
 import { DeleteAccountZone } from "@/components/delete-account-zone";
@@ -80,24 +81,37 @@ export function AccountView() {
   });
 
   if (passwordRecovery) {
-    return <ResetPasswordForm />;
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+        <AccountBackButton className="mb-4 sm:mb-5" />
+        <ResetPasswordForm />
+      </div>
+    );
   }
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-muted">
-        Checking your session…
+      <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+        <AccountBackButton className="mb-4 sm:mb-5" />
+        <div className="py-12 text-center text-sm text-muted">Checking your session…</div>
       </div>
     );
   }
 
   return (
-    <SignInGate
-      title="Sign in to access your profile & settings"
-      description="Edit display name, artist/DAW, email, notifications, and membership once you are authenticated."
-    >
-      {user ? <AccountShell key={`${user.email}-${user.tier}`} welcome={welcome} /> : null}
-    </SignInGate>
+    <>
+      {!user ? (
+        <div className="mx-auto max-w-3xl px-4 pt-4 sm:pt-5">
+          <AccountBackButton />
+        </div>
+      ) : null}
+      <SignInGate
+        title="Sign in to access your profile & settings"
+        description="Edit display name, artist/DAW, email, notifications, and membership once you are authenticated."
+      >
+        {user ? <AccountShell key={`${user.email}-${user.tier}`} welcome={welcome} /> : null}
+      </SignInGate>
+    </>
   );
 }
 
@@ -314,7 +328,8 @@ function AccountShell({ welcome }: { welcome: boolean }) {
   const roleLabel = CREATOR_ROLES.find((item) => item.id === user.creatorRole)?.label;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-4 py-6 sm:py-8">
+      <AccountBackButton className="mb-4 sm:mb-5" />
       <BrandLogo
         variant="compact"
         href="/"
