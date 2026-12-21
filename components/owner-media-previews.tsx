@@ -61,6 +61,12 @@ export function OwnerMediaPreviews({
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [thumbFile, setThumbFile] = useState<File | null>(null);
   const [featured, setFeatured] = useState(true);
+  const [caseFormat, setCaseFormat] = useState("");
+  const [caseDeliverables, setCaseDeliverables] = useState("");
+  const [caseTurnaround, setCaseTurnaround] = useState("");
+  const [caseResult, setCaseResult] = useState("");
+  const [ogTitle, setOgTitle] = useState("");
+  const [ogDescription, setOgDescription] = useState("");
   const [videoPending, setVideoPending] = useState(false);
   const [videoProgress, setVideoProgress] = useState("");
   const videoAbortRef = useRef<AbortController | null>(null);
@@ -230,6 +236,13 @@ export function OwnerMediaPreviews({
           videoKey,
           thumbnailUrl,
           thumbnailKey,
+          caseFormat,
+          caseDeliverables,
+          caseTurnaround,
+          caseResult,
+          ogTitle: ogTitle.trim() || vTitle.trim(),
+          ogDescription,
+          ogImageUrl: thumbnailUrl,
         }),
         signal: controller.signal,
       });
@@ -243,6 +256,12 @@ export function OwnerMediaPreviews({
       setVideoUrl("");
       setVideoFile(null);
       setThumbFile(null);
+      setCaseFormat("");
+      setCaseDeliverables("");
+      setCaseTurnaround("");
+      setCaseResult("");
+      setOgTitle("");
+      setOgDescription("");
       setVideoProgress("");
       await load();
     } catch (err) {
@@ -258,6 +277,12 @@ export function OwnerMediaPreviews({
   const [editCategory, setEditCategory] = useState<VideoPreviewCategory>("clip");
   const [editAspect, setEditAspect] = useState<VideoAspect>("9:16");
   const [editFeatured, setEditFeatured] = useState(true);
+  const [editCaseFormat, setEditCaseFormat] = useState("");
+  const [editCaseDeliverables, setEditCaseDeliverables] = useState("");
+  const [editCaseTurnaround, setEditCaseTurnaround] = useState("");
+  const [editCaseResult, setEditCaseResult] = useState("");
+  const [editOgTitle, setEditOgTitle] = useState("");
+  const [editOgDescription, setEditOgDescription] = useState("");
   const [editSaving, setEditSaving] = useState(false);
 
   function openEditPreview(item: VideoPreview) {
@@ -266,6 +291,12 @@ export function OwnerMediaPreviews({
     setEditCategory(item.category);
     setEditAspect(item.aspect_ratio);
     setEditFeatured(item.is_featured);
+    setEditCaseFormat(item.case_format ?? "");
+    setEditCaseDeliverables(item.case_deliverables ?? "");
+    setEditCaseTurnaround(item.case_turnaround ?? "");
+    setEditCaseResult(item.case_result ?? "");
+    setEditOgTitle(item.og_title ?? "");
+    setEditOgDescription(item.og_description ?? "");
   }
 
   async function savePreviewEdit() {
@@ -281,6 +312,13 @@ export function OwnerMediaPreviews({
           category: editCategory,
           aspect: editAspect,
           is_featured: editFeatured,
+          case_format: editCaseFormat,
+          case_deliverables: editCaseDeliverables,
+          case_turnaround: editCaseTurnaround,
+          case_result: editCaseResult,
+          og_title: editOgTitle,
+          og_description: editOgDescription,
+          og_image_url: editingPreview.og_image_url || editingPreview.thumbnail_url,
         }),
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
@@ -579,7 +617,7 @@ export function OwnerMediaPreviews({
               placeholder="https://"
             />
           </Field>
-          <Field label="Thumbnail (optional)" htmlFor="vp-thumb">
+          <Field label="Thumbnail (optional — fallback if embed fails)" htmlFor="vp-thumb">
             <input
               id="vp-thumb"
               type="file"
@@ -588,6 +626,26 @@ export function OwnerMediaPreviews({
               onChange={(e) => setThumbFile(e.target.files?.[0] ?? null)}
             />
           </Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="Case study · Format" htmlFor="vp-format">
+              <input id="vp-format" className={inputClass} value={caseFormat} onChange={(e) => setCaseFormat(e.target.value)} placeholder="9:16 Reel" />
+            </Field>
+            <Field label="Deliverables" htmlFor="vp-deliverables">
+              <input id="vp-deliverables" className={inputClass} value={caseDeliverables} onChange={(e) => setCaseDeliverables(e.target.value)} placeholder="1 cut + captions" />
+            </Field>
+            <Field label="Turnaround" htmlFor="vp-turnaround">
+              <input id="vp-turnaround" className={inputClass} value={caseTurnaround} onChange={(e) => setCaseTurnaround(e.target.value)} placeholder="48h" />
+            </Field>
+            <Field label="Result" htmlFor="vp-result">
+              <input id="vp-result" className={inputClass} value={caseResult} onChange={(e) => setCaseResult(e.target.value)} placeholder="Booked mix + clips" />
+            </Field>
+            <Field label="OG title" htmlFor="vp-og-title">
+              <input id="vp-og-title" className={inputClass} value={ogTitle} onChange={(e) => setOgTitle(e.target.value)} placeholder="Defaults to title" />
+            </Field>
+            <Field label="OG description" htmlFor="vp-og-desc">
+              <input id="vp-og-desc" className={inputClass} value={ogDescription} onChange={(e) => setOgDescription(e.target.value)} />
+            </Field>
+          </div>
           <label className="flex items-center gap-2 text-sm text-secondary">
             <input
               type="checkbox"
@@ -718,6 +776,26 @@ export function OwnerMediaPreviews({
                   <option value="9:16">9:16</option>
                   <option value="16:9">16:9</option>
                 </select>
+              </Field>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Format" htmlFor="edit-vp-format">
+                <input id="edit-vp-format" className={inputClass} value={editCaseFormat} onChange={(e) => setEditCaseFormat(e.target.value)} />
+              </Field>
+              <Field label="Deliverables" htmlFor="edit-vp-deliv">
+                <input id="edit-vp-deliv" className={inputClass} value={editCaseDeliverables} onChange={(e) => setEditCaseDeliverables(e.target.value)} />
+              </Field>
+              <Field label="Turnaround" htmlFor="edit-vp-turn">
+                <input id="edit-vp-turn" className={inputClass} value={editCaseTurnaround} onChange={(e) => setEditCaseTurnaround(e.target.value)} />
+              </Field>
+              <Field label="Result" htmlFor="edit-vp-result">
+                <input id="edit-vp-result" className={inputClass} value={editCaseResult} onChange={(e) => setEditCaseResult(e.target.value)} />
+              </Field>
+              <Field label="OG title" htmlFor="edit-vp-og-title">
+                <input id="edit-vp-og-title" className={inputClass} value={editOgTitle} onChange={(e) => setEditOgTitle(e.target.value)} />
+              </Field>
+              <Field label="OG description" htmlFor="edit-vp-og-desc">
+                <input id="edit-vp-og-desc" className={inputClass} value={editOgDescription} onChange={(e) => setEditOgDescription(e.target.value)} />
               </Field>
             </div>
             <label className="flex items-center gap-2 text-sm text-secondary">

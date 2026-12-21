@@ -8,6 +8,7 @@ import { NewsletterModal } from "@/components/newsletter-modal";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { StudioProvider } from "@/components/studio-provider";
+import { TipJarProvider } from "@/components/tip-jar";
 import { BRAND_NAME, STUDIO_EMAIL } from "@/lib/brand";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import "./globals.css";
@@ -110,22 +111,24 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </div>
         <AuthProvider>
           <StudioProvider>
-            <div className="relative z-10 flex min-h-full min-w-0 max-w-[100%] flex-col">
-              <a
-                href="#content"
-                className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-white"
-              >
-                Skip to content
-              </a>
-              <SiteHeader />
-              <main id="content" className="flex-1">
-                {children}
-              </main>
-              <ContactSection />
-              <SiteFooter />
-            </div>
-            <AuthModal />
-            <NewsletterModal />
+            <TipJarProvider>
+              <div className="relative z-10 flex min-h-full min-w-0 max-w-[100%] flex-col">
+                <a
+                  href="#content"
+                  className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-white"
+                >
+                  Skip to content
+                </a>
+                <SiteHeader />
+                <main id="content" className="flex-1">
+                  {children}
+                </main>
+                <ContactSection />
+                <SiteFooter />
+              </div>
+              <AuthModal />
+              <NewsletterModal />
+            </TipJarProvider>
           </StudioProvider>
         </AuthProvider>
       </body>

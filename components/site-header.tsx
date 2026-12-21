@@ -10,6 +10,7 @@ import { cx } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
+import { TipJarButton } from "@/components/tip-jar";
 
 const iconBtn =
   "grid h-9 w-9 shrink-0 place-items-center rounded-full text-[#F8FAFC] transition hover:bg-white/[0.08] active:scale-95";
@@ -161,6 +162,11 @@ export function SiteHeader() {
                     </Link>
                   );
                 })}
+                <TipJarButton
+                  source="nav"
+                  className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-[#E11D2E] transition hover:bg-white/[0.05]"
+                  onOpen={closeNav}
+                />
                 {user ? (
                   <>
                     <Link
@@ -289,6 +295,10 @@ export function SiteHeader() {
           </nav>
 
           <div className="ml-auto flex shrink-0 items-center gap-0.5 md:gap-1">
+            <TipJarButton
+              source="nav"
+              className="hidden h-8 items-center rounded-full border border-[#E11D2E]/45 px-3 text-[11px] font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/10 sm:inline-flex"
+            />
             {searchOpen ? (
               <input
                 autoFocus

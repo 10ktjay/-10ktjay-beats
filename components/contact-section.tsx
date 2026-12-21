@@ -4,6 +4,7 @@ import Image from "next/image";
 import { useState, type FormEvent } from "react";
 import { SOCIALS, STUDIO_EMAIL } from "@/lib/catalog";
 import { isEmail } from "@/lib/format";
+import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
 const SUBJECTS = [
@@ -75,6 +76,12 @@ export function ContactSection() {
           <a href={`mailto:${STUDIO_EMAIL}`} className="mt-4 inline-block text-sm font-semibold text-gold hover:underline">
             {STUDIO_EMAIL}
           </a>
+          <div className="mt-4">
+            <TipJarButton
+              source="contact"
+              className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
+            />
+          </div>
           <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
             {SOCIALS.map((social) => (
               <li key={social.label}>

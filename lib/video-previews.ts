@@ -14,7 +14,34 @@ export type VideoPreview = {
   is_featured: boolean;
   sort_order?: number;
   created_at: string;
+  case_format?: string | null;
+  case_deliverables?: string | null;
+  case_turnaround?: string | null;
+  case_result?: string | null;
+  og_title?: string | null;
+  og_description?: string | null;
+  og_image_url?: string | null;
 };
+
+export type CaseStudyTags = {
+  format?: string | null;
+  deliverables?: string | null;
+  turnaround?: string | null;
+  result?: string | null;
+};
+
+export function caseStudyFromPreview(preview: VideoPreview): CaseStudyTags {
+  return {
+    format: preview.case_format?.trim() || null,
+    deliverables: preview.case_deliverables?.trim() || null,
+    turnaround: preview.case_turnaround?.trim() || null,
+    result: preview.case_result?.trim() || null,
+  };
+}
+
+export function hasCaseStudyTags(tags: CaseStudyTags) {
+  return Boolean(tags.format || tags.deliverables || tags.turnaround || tags.result);
+}
 
 export function categoryLabel(category: VideoPreviewCategory) {
   if (category === "clip") return "Short-Form Clip";

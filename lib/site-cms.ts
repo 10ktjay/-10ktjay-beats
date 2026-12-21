@@ -1,5 +1,6 @@
 import { ALL_BOOK_PACKAGES, LICENSES } from "@/lib/catalog";
 import { PRODUCER_CREDIT, PRODUCER_NAME, STUDIO_EMAIL } from "@/lib/brand";
+import { DEFAULT_TIP_JAR, mergeTipJar, type TipJarSettings } from "@/lib/tip-jar";
 import type { MixPackage } from "@/lib/types";
 
 export type SaleCategoryId = "packages" | "beats" | "packs" | "vault" | "photos";
@@ -33,6 +34,7 @@ export type SiteSettings = {
   reply_email: string;
   terms_consent_copy: string;
   master_sale: MasterSaleSettings;
+  tip_jar: TipJarSettings;
 };
 
 export const SALE_CATEGORIES: Array<{ id: SaleCategoryId; label: string }> = [
@@ -144,6 +146,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   reply_email: STUDIO_EMAIL,
   terms_consent_copy: `I confirm I own or have cleared rights to any music, footage, logos, and likenesses submitted, and will credit “${PRODUCER_CREDIT}” where required.`,
   master_sale: defaultMasterSale(),
+  tip_jar: { ...DEFAULT_TIP_JAR, presets: [...DEFAULT_TIP_JAR.presets] },
 };
 
 export const DEFAULT_SITE_SECTIONS: SiteSection[] = [
@@ -230,6 +233,7 @@ export function mergeSettings(raw: unknown): SiteSettings {
   const base: SiteSettings = {
     ...DEFAULT_SITE_SETTINGS,
     master_sale: defaultMasterSale(),
+    tip_jar: { ...DEFAULT_TIP_JAR, presets: [...DEFAULT_TIP_JAR.presets] },
   };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   const record = raw as Record<string, unknown>;
@@ -237,6 +241,12 @@ export function mergeSettings(raw: unknown): SiteSettings {
     if (key === "master_sale") {
       if (record.master_sale !== undefined) {
         base.master_sale = mergeMasterSale(record.master_sale);
+      }
+      continue;
+    }
+    if (key === "tip_jar") {
+      if (record.tip_jar !== undefined) {
+        base.tip_jar = mergeTipJar(record.tip_jar);
       }
       continue;
     }

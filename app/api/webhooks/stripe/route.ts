@@ -305,6 +305,91 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     return;
   }
 
+  if (kind === "tip") {
+    const donationId = session.metadata?.donationId || "";
+    const amountCents = Number(session.metadata?.amountCents || session.amount_total || 0);
+    const donorName = session.metadata?.donorName || "Anonymous";
+    const message = session.metadata?.message || null;
+    const shoutout = session.metadata?.shoutout === "1";
+    const source = session.metadata?.source || "modal";
+    const paymentIntent =
+      typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : session.payment_intent?.id || null;
+
+    if (admin) {
+      if (donationId) {
+        await admin
+          .from("donations")
+          .update({
+            status: "paid",
+            amount_cents: Number.isFinite(amountCents) && amountCents > 0 ? amountCents : undefined,
+            donor_name: donorName,
+            message: message || null,
+            shoutout_public: shoutout,
+            stripe_session_id: session.id,
+            stripe_payment_intent: paymentIntent,
+            email: buyerEmail || null,
+            user_id: userId || null,
+            source,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", donationId);
+      } else {
+        await admin.from("donations").upsert(
+          {
+            amount_cents: Number.isFinite(amountCents) && amountCents > 0 ? amountCents : 100,
+            donor_name: donorName,
+            message: message || null,
+            shoutout_public: shoutout,
+            status: "paid",
+            stripe_session_id: session.id,
+            stripe_payment_intent: paymentIntent,
+            email: buyerEmail || null,
+            user_id: userId || null,
+            source,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "stripe_session_id" },
+        );
+      }
+    }
+
+    await sendOwnerCopy({
+      replyTo: buyerEmail || undefined,
+      subject: `Tip received · ${paid}`,
+      text: formatOwnerBlock([
+        "Tip jar payment",
+        "",
+        `Amount: ${paid}`,
+        `From: ${donorName}`,
+        `Email: ${buyerEmail || "—"}`,
+        `User ID: ${userId || "—"}`,
+        `Shoutout public: ${shoutout ? "Yes" : "No"}`,
+        `Message: ${message || "—"}`,
+        `Source: ${source}`,
+        `Stripe session: ${session.id}`,
+        `Donation id: ${donationId || "—"}`,
+        `Receipt: ${receiptUrl || "—"}`,
+      ]),
+    }).catch((err) => console.error("[owner-copy:tip]", err));
+
+    if (buyerEmail) {
+      await sendEmail({
+        to: buyerEmail,
+        subject: `Thanks for the tip · ${BRAND_NAME}`,
+        text: formatOwnerBlock([
+          `Appreciate the support — tip of ${paid} received.`,
+          "",
+          receiptUrl ? `Receipt: ${receiptUrl}` : null,
+          "",
+          `— ${BRAND_NAME}`,
+        ]),
+      }).catch((err) => console.error("[buyer-email:tip]", err));
+    }
+    return;
+  }
+
   if (kind === "membership") {
     const tier = session.metadata?.tier === "vip" ? "vip" : "insider";
     const period = session.mode === "subscription" ? "monthly subscription" : "checkout";

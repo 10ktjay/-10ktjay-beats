@@ -22,6 +22,7 @@ import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
 import { StudioShowcase } from "@/components/studio-showcase";
 import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
+import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
 
 type TabId = "mix" | "video";
@@ -294,6 +295,10 @@ function BookStudioInner() {
           >
             Jump to form →
           </a>
+          <TipJarButton
+            source="book"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-5 py-2.5 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
+          />
         </div>
       </section>
 

@@ -10,10 +10,10 @@ import {
 type Ctx = { params: Promise<{ id: string }> };
 
 const SELECT =
-  "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key";
+  "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url";
 
 /**
- * PATCH: { title?, category?, aspect?, aspect_ratio?, is_featured?, sort_order?, move?: "up"|"down" }
+ * PATCH: { title?, category?, aspect?, aspect_ratio?, is_featured?, sort_order?, case_*, og_*, move?: "up"|"down" }
  */
 export async function PATCH(request: Request, context: Ctx) {
   const auth = await requireAdminSession("media_previews");
@@ -33,6 +33,13 @@ export async function PATCH(request: Request, context: Ctx) {
     aspect_ratio?: string;
     is_featured?: boolean;
     sort_order?: number;
+    case_format?: string | null;
+    case_deliverables?: string | null;
+    case_turnaround?: string | null;
+    case_result?: string | null;
+    og_title?: string | null;
+    og_description?: string | null;
+    og_image_url?: string | null;
     move?: "up" | "down";
   } | null;
 
@@ -70,6 +77,26 @@ export async function PATCH(request: Request, context: Ctx) {
     patch.aspect_ratio = aspectRaw;
   } else if (categoryRaw && isVideoPreviewCategory(categoryRaw)) {
     patch.aspect_ratio = defaultAspectForCategory(categoryRaw);
+  }
+
+  const optionalText = (value: unknown) => {
+    if (value === null) return null;
+    if (typeof value !== "string") return undefined;
+    return value.trim() || null;
+  };
+  for (const key of [
+    "case_format",
+    "case_deliverables",
+    "case_turnaround",
+    "case_result",
+    "og_title",
+    "og_description",
+    "og_image_url",
+  ] as const) {
+    if (key in body) {
+      const next = optionalText(body[key]);
+      if (next !== undefined) patch[key] = next;
+    }
   }
 
   if (Object.keys(patch).length === 0) {

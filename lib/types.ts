@@ -7,6 +7,8 @@ export type BeatSection = {
   end: number;
 };
 
+export type PreviewMode = "full" | "layers";
+
 export type Beat = {
   id: string;
   title: string;
@@ -17,6 +19,9 @@ export type Beat = {
   key: string;
   tags: string[];
   audio: string;
+  /** Isolated layers / stems preview when Preview Mode is enabled. */
+  layersAudio?: string | null;
+  previewModeEnabled?: boolean;
   gradient: string;
   /** Optional R2/CDN cover image URL (preferred over procedural gradient art). */
   coverUrl?: string | null;
@@ -36,11 +41,20 @@ export type StorefrontPack = {
   title: string;
   coverUrl: string | null;
   previewUrl: string | null;
+  /** Isolated layers preview URL when Preview Mode is enabled. */
+  layersPreviewUrl?: string | null;
+  previewModeEnabled?: boolean;
   fileUrl: string | null;
   createdAt: string;
   sortOrder: number;
   price?: number | null;
   salePrice?: number | null;
+  bpm?: number | null;
+  key?: string | null;
+  genre?: string | null;
+  /** Lead-magnet freebie: $0 + enabled → name/email unlock. */
+  isFreebie?: boolean;
+  kind?: "pack" | "vault";
 };
 
 export type StorefrontPhoto = {

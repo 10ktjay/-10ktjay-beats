@@ -7,13 +7,16 @@ import { formatPublishDate } from "@/lib/rights";
 import { resolveBeatTierPrice } from "@/lib/pricing";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
-import type { Beat } from "@/lib/types";
+import { formatTrackLabel } from "@/lib/track-label";
+import type { Beat, PreviewMode } from "@/lib/types";
 import { CoverArt } from "@/components/cover-art";
 import { LicenseComparison } from "@/components/license-comparison";
+import { PreviewModeToggle } from "@/components/preview-mode-toggle";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
+import { TipJarButton } from "@/components/tip-jar";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 
@@ -38,6 +41,7 @@ export function BeatsCatalog() {
   const [catalog, setCatalog] = useState<Beat[]>([]);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(siteSettings);
+  const [previewModes, setPreviewModes] = useState<Record<string, PreviewMode>>({});
   const liveSettings = { ...DEFAULT_SITE_SETTINGS, ...siteSettings, ...settings };
   const basic = { ...LICENSES[0], price: liveSettings.license_basic };
   const premium = { ...LICENSES[1], price: liveSettings.license_premium };
@@ -102,6 +106,13 @@ export function BeatsCatalog() {
 
   const featured = catalog.slice(0, 3);
 
+  function playBeat(beat: Beat) {
+    const mode = previewModes[beat.id] ?? "full";
+    const audio =
+      mode === "layers" && beat.layersAudio ? beat.layersAudio : beat.audio;
+    playTrack({ ...beat, audio });
+  }
+
   return (
     <div>
       <div className="relative z-30 border-b border-white/[0.08] bg-[#07070b]/45 backdrop-blur-xl">
@@ -115,6 +126,10 @@ export function BeatsCatalog() {
           >
             Book Me
           </Link>
+          <TipJarButton
+            source="beats"
+            className="shrink-0 rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-3 py-1 text-xs font-medium text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
+          />
         </div>
       </div>
 
@@ -210,13 +225,31 @@ export function BeatsCatalog() {
                         className="h-14 w-14 shrink-0 rounded-xl"
                       />
                       <div className="min-w-0 flex-1">
-                        <p className="truncate font-semibold text-foreground">{beat.title}</p>
-                        <p className="mt-0.5 text-xs text-muted">
-                          {beat.bpm} BPM · {beat.key} · {beat.genre}
+                        <p className="truncate font-semibold text-foreground">
+                          {formatTrackLabel(beat)}
                         </p>
                         <p className="mt-1 text-[11px] text-muted">
                           First published {formatPublishDate(beat.publishedAt)}
                         </p>
+                        {beat.previewModeEnabled ? (
+                          <div className="mt-2">
+                            <PreviewModeToggle
+                              mode={previewModes[beat.id] ?? "full"}
+                              onChange={(mode) => {
+                                setPreviewModes((map) => ({ ...map, [beat.id]: mode }));
+                                if (active) {
+                                  playTrack({
+                                    ...beat,
+                                    audio:
+                                      mode === "layers" && beat.layersAudio
+                                        ? beat.layersAudio
+                                        : beat.audio,
+                                  });
+                                }
+                              }}
+                            />
+                          </div>
+                        ) : null}
                         {justAdded ? (
                           <p className="mt-1 text-[11px] font-semibold text-gold">Added to cart ✓</p>
                         ) : inCart ? (
@@ -225,7 +258,7 @@ export function BeatsCatalog() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => playTrack(beat)}
+                        onClick={() => playBeat(beat)}
                         aria-label={active && playing ? `Pause ${beat.title}` : `Play ${beat.title}`}
                         className={cx(playButton, "h-9 w-9 shrink-0")}
                       >
@@ -297,7 +330,7 @@ export function BeatsCatalog() {
                             />
                             <button
                               type="button"
-                              onClick={() => playTrack(beat)}
+                              onClick={() => playBeat(beat)}
                               aria-label={active && playing ? `Pause ${beat.title}` : `Play ${beat.title}`}
                               className={cx(playButton, "h-8 w-8")}
                             >
@@ -306,10 +339,29 @@ export function BeatsCatalog() {
                           </div>
                         </td>
                         <td className="min-w-0 px-3 py-2">
-                          <p className="font-semibold text-foreground">{beat.title}</p>
+                          <p className="font-semibold text-foreground">{formatTrackLabel(beat)}</p>
                           <p className="text-xs text-muted">
                             {beat.genre} · {beat.tags.slice(0, 2).join(" · ")}
                           </p>
+                          {beat.previewModeEnabled ? (
+                            <div className="mt-2">
+                              <PreviewModeToggle
+                                mode={previewModes[beat.id] ?? "full"}
+                                onChange={(mode) => {
+                                  setPreviewModes((map) => ({ ...map, [beat.id]: mode }));
+                                  if (active) {
+                                    playTrack({
+                                      ...beat,
+                                      audio:
+                                        mode === "layers" && beat.layersAudio
+                                          ? beat.layersAudio
+                                          : beat.audio,
+                                    });
+                                  }
+                                }}
+                              />
+                            </div>
+                          ) : null}
                           {justAdded ? (
                             <p className="mt-1 text-[11px] font-semibold text-gold">Added to cart ✓</p>
                           ) : inCart ? (

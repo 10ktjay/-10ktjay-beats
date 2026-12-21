@@ -6,13 +6,17 @@ import { useEffect, useState } from "react";
 import { BRAND_NAME, CLIP_PACKAGES, LICENSES, PACKAGES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import { resolveCatalogItemPrice } from "@/lib/pricing";
-import type { Beat, StorefrontPack, StorefrontPhoto } from "@/lib/types";
+import { formatTrackLabel } from "@/lib/track-label";
+import type { Beat, PreviewMode, StorefrontPack, StorefrontPhoto } from "@/lib/types";
+import { FreebieModal } from "@/components/freebie-modal";
 import { HeroScroll } from "@/components/hero-scroll";
 import { PackageComparison } from "@/components/package-comparison";
+import { PreviewModeToggle } from "@/components/preview-mode-toggle";
 import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
-import { playButton } from "@/components/ui";
+import { TipJarButton } from "@/components/tip-jar";
+import { playButton, primaryButton } from "@/components/ui";
 import {
   DEFAULT_FAQS,
   DEFAULT_SITE_SECTIONS,
@@ -39,6 +43,8 @@ export function HomeStore() {
   const [faqs, setFaqs] = useState<FaqItem[]>(FALLBACK_FAQS);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sections, setSections] = useState<SiteSection[]>(DEFAULT_SITE_SECTIONS);
+  const [previewModes, setPreviewModes] = useState<Record<string, PreviewMode>>({});
+  const [freebie, setFreebie] = useState<StorefrontPack | null>(null);
   const basic = { ...LICENSES[0], price: settings.license_basic };
   const premium = { ...LICENSES[1], price: settings.license_premium };
   const exclusive = { ...LICENSES[2], price: settings.license_exclusive };
@@ -212,64 +218,115 @@ export function HomeStore() {
             </div>
           </Reveal>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {packs.map((pack) => (
-              <li
-                key={pack.id}
-                className="overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl"
-              >
-                <div className="aspect-square bg-black/40">
-                  {pack.coverUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={pack.coverUrl} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="grid h-full place-items-center text-xs font-semibold tracking-wide text-muted uppercase">
-                      Pack
+            {packs.map((pack) => {
+              const mode = previewModes[pack.id] ?? "full";
+              const previewAudio =
+                mode === "layers" && pack.layersPreviewUrl
+                  ? pack.layersPreviewUrl
+                  : pack.previewUrl;
+              const label = formatTrackLabel({
+                title: pack.title,
+                bpm: pack.bpm,
+                key: pack.key,
+                genre: pack.genre || (pack.kind === "vault" ? "Vault" : "Pack"),
+              });
+              return (
+                <li
+                  key={pack.id}
+                  className="overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl"
+                >
+                  <div className="aspect-square bg-black/40">
+                    {pack.coverUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={pack.coverUrl} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="grid h-full place-items-center text-xs font-semibold tracking-wide text-muted uppercase">
+                        {pack.kind === "vault" ? "Vault" : "Pack"}
+                      </div>
+                    )}
+                  </div>
+                  <div className="space-y-2 border-t border-white/10 px-3 py-3">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-semibold text-foreground">{label}</p>
+                        <p className="text-[11px] text-muted">
+                          {pack.kind === "vault" ? "Vault drop" : "Sample pack"}
+                          {pack.isFreebie ? " · Freebie" : ""}
+                        </p>
+                        {pack.price != null && Number(pack.price) > 0 ? (
+                          <p className="mt-1 text-xs">
+                            <SalePrice
+                              priced={resolveCatalogItemPrice(pack, pack.kind === "vault" ? "vault" : "packs", settings)}
+                              amountClassName="text-xs font-semibold text-gold"
+                            />
+                          </p>
+                        ) : pack.isFreebie ? (
+                          <p className="mt-1 text-xs font-semibold text-gold">Free with email</p>
+                        ) : null}
+                      </div>
+                      {previewAudio ? (
+                        <button
+                          type="button"
+                          className={cx(playButton, "h-8 w-8 shrink-0")}
+                          aria-label={`Preview ${pack.title}`}
+                          onClick={() =>
+                            playTrack({
+                              id: `pack-${pack.id}`,
+                              title: pack.title,
+                              style: pack.genre || "Pack",
+                              genre: pack.genre || "Pack",
+                              mood: "Sample",
+                              bpm: pack.bpm || 0,
+                              key: pack.key || "—",
+                              tags: [pack.kind === "vault" ? "vault" : "pack"],
+                              audio: previewAudio,
+                              layersAudio: pack.layersPreviewUrl,
+                              previewModeEnabled: pack.previewModeEnabled,
+                              gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
+                              coverUrl: pack.coverUrl,
+                              publishedAt: pack.createdAt.slice(0, 10),
+                            })
+                          }
+                        >
+                          ▶
+                        </button>
+                      ) : null}
                     </div>
-                  )}
-                </div>
-                <div className="flex items-center justify-between gap-2 border-t border-white/10 px-3 py-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-foreground">{pack.title}</p>
-                    <p className="text-[11px] text-muted">Sample pack</p>
-                    {pack.price != null && Number(pack.price) > 0 ? (
-                      <p className="mt-1 text-xs">
-                        <SalePrice
-                          priced={resolveCatalogItemPrice(pack, "packs", settings)}
-                          amountClassName="text-xs font-semibold text-gold"
-                        />
-                      </p>
+                    {pack.previewModeEnabled ? (
+                      <PreviewModeToggle
+                        mode={mode}
+                        onChange={(next) => setPreviewModes((map) => ({ ...map, [pack.id]: next }))}
+                      />
+                    ) : null}
+                    {pack.isFreebie ? (
+                      <button
+                        type="button"
+                        className={cx(primaryButton, "h-8 w-full px-3 text-xs")}
+                        onClick={() => setFreebie(pack)}
+                      >
+                        Get free download
+                      </button>
                     ) : null}
                   </div>
-                  {pack.previewUrl ? (
-                    <button
-                      type="button"
-                      className={cx(playButton, "h-8 w-8 shrink-0")}
-                      aria-label={`Preview ${pack.title}`}
-                      onClick={() =>
-                        playTrack({
-                          id: `pack-${pack.id}`,
-                          title: pack.title,
-                          style: "Pack",
-                          genre: "Pack",
-                          mood: "Sample",
-                          bpm: 0,
-                          key: "—",
-                          tags: ["pack"],
-                          audio: pack.previewUrl!,
-                          gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
-                          coverUrl: pack.coverUrl,
-                          publishedAt: pack.createdAt.slice(0, 10),
-                        })
-                      }
-                    >
-                      ▶
-                    </button>
-                  ) : null}
-                </div>
-              </li>
-            ))}
+                </li>
+              );
+            })}
           </ul>
+          <div className="mt-4">
+            <TipJarButton
+              source="book"
+              className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
+            />
+          </div>
         </section>
+      ) : null}
+
+      {freebie ? (
+        <FreebieModal
+          uploadId={freebie.id}
+          title={freebie.title}
+          onClose={() => setFreebie(null)}
+        />
       ) : null}
 
       {photos.length > 0 ? (

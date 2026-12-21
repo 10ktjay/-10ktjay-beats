@@ -23,7 +23,9 @@ export async function GET() {
 
   const { data, error } = await admin
     .from("video_previews")
-    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key")
+    .select(
+      "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url",
+    )
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(100);
@@ -61,6 +63,13 @@ export async function POST(request: Request) {
     videoKey?: string;
     thumbnailUrl?: string;
     thumbnailKey?: string;
+    caseFormat?: string;
+    caseDeliverables?: string;
+    caseTurnaround?: string;
+    caseResult?: string;
+    ogTitle?: string;
+    ogDescription?: string;
+    ogImageUrl?: string;
   } | null;
 
   const title = String(body?.title ?? "").trim();
@@ -93,6 +102,11 @@ export async function POST(request: Request) {
   let thumbnailUrl = String(body?.thumbnailUrl ?? "").trim() || null;
   if (thumbKey) thumbnailUrl = thumbnailUrl || publicUrlForKey(thumbKey);
 
+  const trimOrNull = (value: unknown) => {
+    const text = typeof value === "string" ? value.trim() : "";
+    return text || null;
+  };
+
   const { data, error } = await admin
     .from("video_previews")
     .insert({
@@ -104,8 +118,17 @@ export async function POST(request: Request) {
       r2_key: videoKey || null,
       is_featured: featured,
       sort_order: Math.floor(Date.now() / 1000),
+      case_format: trimOrNull(body?.caseFormat),
+      case_deliverables: trimOrNull(body?.caseDeliverables),
+      case_turnaround: trimOrNull(body?.caseTurnaround),
+      case_result: trimOrNull(body?.caseResult),
+      og_title: trimOrNull(body?.ogTitle),
+      og_description: trimOrNull(body?.ogDescription),
+      og_image_url: trimOrNull(body?.ogImageUrl) || thumbnailUrl,
     })
-    .select("id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at")
+    .select(
+      "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url",
+    )
     .single();
 
   if (error) {

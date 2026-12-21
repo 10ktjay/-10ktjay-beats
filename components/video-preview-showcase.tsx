@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+  caseStudyFromPreview,
   categoryLabel,
   classifyVideoUrl,
+  hasCaseStudyTags,
   packageIdForCategory,
   type VideoPreview,
   type VideoPreviewCategory,
@@ -11,30 +13,13 @@ import {
 import { cx } from "@/lib/format";
 import { primaryButton } from "@/components/ui";
 
-type FilterId = "all" | "clips" | "widescreen";
-
-const FILTERS: { id: FilterId; label: string; short: string }[] = [
-  { id: "all", label: "All", short: "All" },
-  { id: "clips", label: "Short-Form Clips (9:16)", short: "Clips 9:16" },
-  { id: "widescreen", label: "Visualizers & Edits (16:9)", short: "Edits 16:9" },
-];
-
-const CYCLE_MS = 9000;
-
 export function VideoPreviewShowcase({
   onBookStyle,
 }: {
   onBookStyle: (packageId: string) => void;
 }) {
   const [previews, setPreviews] = useState<VideoPreview[]>([]);
-  const [filter, setFilter] = useState<FilterId>("all");
-  const [index, setIndex] = useState(0);
-  const [playing, setPlaying] = useState(true);
-  const [muted, setMuted] = useState(true);
   const [loaded, setLoaded] = useState(false);
-  const [pausedByUser, setPausedByUser] = useState(false);
-  const videoRef = useRef<HTMLVideoElement | null>(null);
-  const hoverRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -56,47 +41,14 @@ export function VideoPreviewShowcase({
     };
   }, []);
 
-  const filtered = useMemo(() => {
-    return previews.filter((item) => {
-      if (filter === "clips") return item.aspect_ratio === "9:16" || item.category === "clip";
-      if (filter === "widescreen") return item.aspect_ratio === "16:9" || item.category !== "clip";
-      return true;
-    });
-  }, [filter, previews]);
-
-  useEffect(() => {
-    setIndex(0);
-  }, [filter]);
-
-  const active = filtered[index] ?? filtered[0] ?? null;
-  const count = filtered.length;
-
-  const go = useCallback(
-    (delta: number) => {
-      if (count < 1) return;
-      setIndex((current) => (current + delta + count) % count);
-      setPausedByUser(true);
-      setPlaying(false);
-    },
-    [count],
+  const shortForm = useMemo(
+    () => previews.filter((item) => item.aspect_ratio === "9:16" || item.category === "clip"),
+    [previews],
   );
-
-  useEffect(() => {
-    if (!playing || pausedByUser || count < 2) return;
-    const timer = window.setInterval(() => {
-      if (hoverRef.current) return;
-      setIndex((current) => (current + 1) % count);
-    }, CYCLE_MS);
-    return () => window.clearInterval(timer);
-  }, [playing, pausedByUser, count, index]);
-
-  useEffect(() => {
-    const node = videoRef.current;
-    if (!node) return;
-    node.muted = muted;
-    if (playing) void node.play().catch(() => undefined);
-    else node.pause();
-  }, [active?.id, muted, playing]);
+  const longForm = useMemo(
+    () => previews.filter((item) => item.aspect_ratio === "16:9" && item.category !== "clip"),
+    [previews],
+  );
 
   if (loaded && previews.length === 0) {
     return (
@@ -104,215 +56,190 @@ export function VideoPreviewShowcase({
         <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">Video &amp; Clips Preview</p>
         <h3 className="mt-1 font-display text-xl font-semibold text-foreground">Showcase coming soon</h3>
         <p className="mt-2 text-sm text-secondary">
-          Sample short-form clips, visualizers, and color-grade edits will land here once the owner publishes previews.
+          Short-form 9:16 and long-form 16:9 case studies will land here once the owner publishes previews.
         </p>
       </section>
     );
   }
 
-  const classified = active ? classifyVideoUrl(active.video_url) : null;
-  const isPortrait = active?.aspect_ratio === "9:16";
+  return (
+    <section className="mt-6 space-y-10">
+      <PreviewRow
+        eyebrow="Short-Form · 9:16"
+        title="Clips & vertical cuts"
+        items={shortForm}
+        portrait
+        onBookStyle={onBookStyle}
+      />
+      <PreviewRow
+        eyebrow="Long-Form · 16:9"
+        title="Visualizers & edits"
+        items={longForm}
+        portrait={false}
+        onBookStyle={onBookStyle}
+      />
+    </section>
+  );
+}
+
+function PreviewRow({
+  eyebrow,
+  title,
+  items,
+  portrait,
+  onBookStyle,
+}: {
+  eyebrow: string;
+  title: string;
+  items: VideoPreview[];
+  portrait: boolean;
+  onBookStyle: (packageId: string) => void;
+}) {
+  if (items.length === 0) {
+    return (
+      <div>
+        <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">{eyebrow}</p>
+        <h3 className="mt-1 font-display text-xl font-semibold text-foreground">{title}</h3>
+        <p className="mt-2 text-sm text-secondary">No {portrait ? "9:16" : "16:9"} previews published yet.</p>
+      </div>
+    );
+  }
 
   return (
-    <section className="mt-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">Video &amp; Clips Preview</p>
-          <h3 className="mt-1 font-display text-xl font-semibold text-foreground">Recent work samples</h3>
-        </div>
-        <div className="flex max-w-full flex-wrap gap-2">
-          {FILTERS.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => {
-                setFilter(item.id);
-                setPausedByUser(true);
-                setPlaying(false);
-              }}
-              className={cx(
-                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                filter === item.id
-                  ? "border-[#E11D2E] bg-[#E11D2E]/20 text-[#FF5C7C] shadow-[0_0_16px_rgba(225,29,46,0.28)]"
-                  : "border-white/15 bg-[#0D0D0D]/88 text-secondary backdrop-blur-xl hover:border-[#E11D2E]/40 hover:text-foreground",
-              )}
-            >
-              <span className="sm:hidden">{item.short}</span>
-              <span className="hidden sm:inline">{item.label}</span>
-            </button>
-          ))}
-        </div>
+    <div>
+      <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">{eyebrow}</p>
+      <h3 className="mt-1 font-display text-xl font-semibold text-foreground">{title}</h3>
+      <ul
+        className={cx(
+          "mt-4 gap-4",
+          portrait
+            ? "flex snap-x snap-mandatory overflow-x-auto pb-2"
+            : "grid sm:grid-cols-2",
+        )}
+      >
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className={cx(
+              "min-w-0",
+              portrait ? "w-[min(72vw,16rem)] shrink-0 snap-start" : "",
+            )}
+          >
+            <PreviewCard item={item} portrait={portrait} onBookStyle={onBookStyle} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+function PreviewCard({
+  item,
+  portrait,
+  onBookStyle,
+}: {
+  item: VideoPreview;
+  portrait: boolean;
+  onBookStyle: (packageId: string) => void;
+}) {
+  const classified = classifyVideoUrl(item.video_url);
+  const [failed, setFailed] = useState(false);
+  const tags = caseStudyFromPreview(item);
+  const showTags = hasCaseStudyTags(tags);
+  const thumb = item.thumbnail_url || item.og_image_url || null;
+
+  return (
+    <article className="overflow-hidden rounded-2xl border border-white/12 bg-[#0D0D0D]/92 backdrop-blur-xl">
+      <div className={cx("relative bg-black", portrait ? "aspect-[9/16]" : "aspect-video")}>
+        {!failed && classified.kind === "youtube" && classified.embedUrl ? (
+          <iframe
+            title={item.og_title || item.title}
+            src={classified.embedUrl}
+            className="h-full w-full"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            onError={() => setFailed(true)}
+          />
+        ) : !failed && classified.kind === "direct" ? (
+          <video
+            src={item.video_url}
+            poster={thumb ?? undefined}
+            controls
+            playsInline
+            className="h-full w-full object-contain"
+            onError={() => setFailed(true)}
+          />
+        ) : thumb ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={thumb} alt={item.og_title || item.title} className="h-full w-full object-cover" />
+        ) : (
+          <div className="grid h-full place-items-center bg-gradient-to-br from-[#E11D2E]/25 via-[#0D0D0D] to-black px-4 text-center">
+            <div>
+              <p className="text-sm font-semibold text-foreground">{item.title}</p>
+              <a
+                href={item.video_url}
+                target="_blank"
+                rel="noreferrer"
+                className="mt-2 inline-flex text-xs font-semibold text-[#E11D2E] hover:underline"
+              >
+                Open video
+              </a>
+            </div>
+          </div>
+        )}
+        {failed && thumb ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={thumb}
+            alt={item.og_title || item.title}
+            className="absolute inset-0 h-full w-full object-cover"
+          />
+        ) : null}
       </div>
-
-      {active ? (
-        <div
-          className="mt-5"
-          onMouseEnter={() => {
-            hoverRef.current = true;
-          }}
-          onMouseLeave={() => {
-            hoverRef.current = false;
-          }}
+      <div className="space-y-2 p-3">
+        <p className="text-[10px] font-semibold tracking-wide text-[#E11D2E] uppercase">
+          {categoryLabel(item.category as VideoPreviewCategory)} · {item.aspect_ratio}
+        </p>
+        <h4 className="font-display text-base font-semibold text-foreground">{item.og_title || item.title}</h4>
+        {item.og_description ? (
+          <p className="text-xs leading-5 text-secondary">{item.og_description}</p>
+        ) : null}
+        {showTags ? (
+          <dl className="grid grid-cols-2 gap-2 text-[11px]">
+            {tags.format ? (
+              <div>
+                <dt className="text-muted uppercase">Format</dt>
+                <dd className="text-secondary">{tags.format}</dd>
+              </div>
+            ) : null}
+            {tags.deliverables ? (
+              <div>
+                <dt className="text-muted uppercase">Deliverables</dt>
+                <dd className="text-secondary">{tags.deliverables}</dd>
+              </div>
+            ) : null}
+            {tags.turnaround ? (
+              <div>
+                <dt className="text-muted uppercase">Turnaround</dt>
+                <dd className="text-secondary">{tags.turnaround}</dd>
+              </div>
+            ) : null}
+            {tags.result ? (
+              <div>
+                <dt className="text-muted uppercase">Result</dt>
+                <dd className="text-secondary">{tags.result}</dd>
+              </div>
+            ) : null}
+          </dl>
+        ) : null}
+        <button
+          type="button"
+          className={primaryButton + " h-8 w-full px-3 text-xs"}
+          onClick={() => onBookStyle(packageIdForCategory(item.category))}
         >
-          {/* Flat-screen TV frame */}
-          <div className="mx-auto w-full max-w-4xl min-w-0">
-            <div className="relative rounded-[1.15rem] border border-white/12 bg-[#0D0D0D] p-2 shadow-[0_0_0_1px_rgba(225,29,46,0.18),0_0_40px_rgba(225,29,46,0.16),0_24px_64px_rgba(0,0,0,0.65)] sm:rounded-[1.35rem] sm:p-3">
-              <div className="absolute inset-x-6 top-1 h-px bg-gradient-to-r from-transparent via-[#E11D2E]/50 to-transparent sm:inset-x-10" />
-              <div className="overflow-hidden rounded-[0.85rem] border border-white/10 bg-black sm:rounded-[0.95rem]">
-                <div className="relative aspect-video w-full min-h-[12rem] bg-[#080808]">
-                  {/* Backdrop for portrait letterboxing */}
-                  {isPortrait ? (
-                    <div className="absolute inset-0 overflow-hidden">
-                      {active.thumbnail_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={active.thumbnail_url}
-                          alt=""
-                          className="h-full w-full scale-110 object-cover opacity-35 blur-2xl"
-                        />
-                      ) : (
-                        <div className="h-full w-full bg-gradient-to-br from-[#E11D2E]/25 via-[#0D0D0D] to-black" />
-                      )}
-                      <div className="absolute inset-0 bg-black/55" />
-                    </div>
-                  ) : null}
-
-                  <div
-                    className={cx(
-                      "absolute inset-0 flex items-center justify-center",
-                      isPortrait ? "px-[28%] sm:px-[32%]" : "",
-                    )}
-                  >
-                    {classified?.kind === "youtube" && classified.embedUrl ? (
-                      <iframe
-                        key={active.id}
-                        title={active.title}
-                        src={`${classified.embedUrl}${classified.embedUrl.includes("?") ? "&" : "?"}autoplay=1&mute=${muted ? 1 : 0}`}
-                        className={cx("h-full w-full", isPortrait ? "aspect-[9/16] max-h-full rounded-sm" : "")}
-                        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                        allowFullScreen
-                      />
-                    ) : classified?.kind === "direct" ? (
-                      <video
-                        key={active.id}
-                        ref={videoRef}
-                        src={active.video_url}
-                        poster={active.thumbnail_url ?? undefined}
-                        muted={muted}
-                        playsInline
-                        autoPlay={playing}
-                        loop
-                        className={cx(
-                          "bg-black",
-                          isPortrait
-                            ? "h-full max-h-full w-auto max-w-full object-contain"
-                            : "h-full w-full object-contain",
-                        )}
-                      />
-                    ) : (
-                      <div className="space-y-3 p-6 text-center">
-                        <p className="text-sm text-secondary">External preview</p>
-                        <a
-                          href={active.video_url}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="inline-flex text-sm font-semibold text-[#E11D2E] hover:underline"
-                        >
-                          Open video link
-                        </a>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="pointer-events-none absolute top-3 left-3 rounded-full border border-white/15 bg-black/65 px-2.5 py-1 text-[10px] font-bold tracking-wide text-[#FF5C7C] uppercase backdrop-blur-md">
-                    {categoryLabel(active.category as VideoPreviewCategory)} · {active.aspect_ratio}
-                  </div>
-                </div>
-              </div>
-
-              {/* Thin bezel / status bar */}
-              <div className="mt-2 flex items-center justify-between gap-3 px-1">
-                <p className="truncate text-sm font-semibold text-foreground">{active.title}</p>
-                <span className="shrink-0 text-[10px] tracking-[0.2em] text-muted uppercase">10K TV</span>
-              </div>
-            </div>
-
-            {/* Stand */}
-            <div className="mx-auto mt-1 flex w-28 flex-col items-center sm:w-36">
-              <div className="h-3 w-10 rounded-b-md bg-gradient-to-b from-[#2a2a2a] to-[#121212] sm:h-4 sm:w-12" />
-              <div className="h-1.5 w-full rounded-full bg-gradient-to-r from-transparent via-[#E11D2E]/45 to-transparent blur-[1px]" />
-              <div className="mt-0.5 h-1 w-[85%] rounded-full bg-[#1a1a1a]" />
-            </div>
-          </div>
-
-          {/* Controls */}
-          <div className="mx-auto mt-4 flex max-w-4xl flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
-                onClick={() => go(-1)}
-              >
-                Prev
-              </button>
-              <button
-                type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
-                onClick={() => {
-                  setPausedByUser(false);
-                  setPlaying((value) => !value);
-                }}
-              >
-                {playing && !pausedByUser ? "Pause" : "Auto-cycle"}
-              </button>
-              <button
-                type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
-                onClick={() => setMuted((value) => !value)}
-              >
-                {muted ? "Unmute" : "Mute"}
-              </button>
-              <button
-                type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary hover:text-foreground"
-                onClick={() => go(1)}
-              >
-                Next
-              </button>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="flex items-center gap-1.5">
-                {filtered.map((item, dotIndex) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    aria-label={`Show ${item.title}`}
-                    onClick={() => {
-                      setIndex(dotIndex);
-                      setPausedByUser(true);
-                      setPlaying(false);
-                    }}
-                    className={cx(
-                      "h-2 w-2 rounded-full transition",
-                      dotIndex === index ? "bg-[#E11D2E] shadow-[0_0_10px_rgba(225,29,46,0.7)]" : "bg-white/25 hover:bg-white/50",
-                    )}
-                  />
-                ))}
-              </div>
-              <button
-                type="button"
-                className={primaryButton + " h-9 px-4 text-xs"}
-                onClick={() => onBookStyle(packageIdForCategory(active.category))}
-              >
-                Book This Style
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : (
-        <p className="mt-4 text-sm text-secondary">No previews match this filter yet.</p>
-      )}
-    </section>
+          Book This Style
+        </button>
+      </div>
+    </article>
   );
 }

@@ -1,16 +1,43 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { VAULT_FILES } from "@/lib/catalog";
 import { ROYALTIES_GUIDE } from "@/lib/rights";
 import { cx } from "@/lib/format";
+import { formatTrackLabel } from "@/lib/track-label";
+import type { PreviewMode, StorefrontPack } from "@/lib/types";
 import { formatDuration, releaseTypeLabel, type VaultRelease } from "@/lib/vault";
+import { FreebieModal } from "@/components/freebie-modal";
+import { PreviewModeToggle } from "@/components/preview-mode-toggle";
+import { TipJarButton } from "@/components/tip-jar";
+import { useStudio } from "@/components/studio-provider";
+import { playButton, primaryButton } from "@/components/ui";
 
 export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
+  const { playTrack } = useStudio();
   const [unlocked, setUnlocked] = useState(false);
   const [openGuide, setOpenGuide] = useState<string | null>(ROYALTIES_GUIDE[0]?.id ?? null);
   const [openRelease, setOpenRelease] = useState<string | null>(releases[0]?.id ?? null);
+  const [packs, setPacks] = useState<StorefrontPack[]>([]);
+  const [previewModes, setPreviewModes] = useState<Record<string, PreviewMode>>({});
+  const [freebie, setFreebie] = useState<StorefrontPack | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/catalog", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data: { packs?: StorefrontPack[] }) => {
+        if (!active) return;
+        setPacks((data.packs ?? []).filter((pack) => pack.kind === "vault" || pack.isFreebie));
+      })
+      .catch(() => {
+        if (!active) setPacks([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
@@ -22,6 +49,92 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
         Beat tapes, DJ mixes, and member downloads. Published releases respect your membership tier. Flip the preview
         to sample locked Insider / VIP files — that toggle does not start a subscription.
       </p>
+      <div className="mt-4">
+        <TipJarButton
+          source="vault"
+          className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
+        />
+      </div>
+
+      {packs.length > 0 ? (
+        <section className="mt-8 border border-line bg-panel">
+          <div className="border-b border-line px-4 py-4">
+            <p className="text-xs font-semibold tracking-wide text-gold uppercase">Vault &amp; freebies</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Preview &amp; unlock</h2>
+          </div>
+          <ul className="divide-y divide-line">
+            {packs.map((pack) => {
+              const mode = previewModes[pack.id] ?? "full";
+              const audio =
+                mode === "layers" && pack.layersPreviewUrl ? pack.layersPreviewUrl : pack.previewUrl;
+              return (
+                <li key={pack.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-foreground">
+                      {formatTrackLabel({
+                        title: pack.title,
+                        bpm: pack.bpm,
+                        key: pack.key,
+                        genre: pack.genre || "Vault",
+                      })}
+                    </p>
+                    {pack.previewModeEnabled ? (
+                      <div className="mt-2">
+                        <PreviewModeToggle
+                          mode={mode}
+                          onChange={(next) => setPreviewModes((map) => ({ ...map, [pack.id]: next }))}
+                        />
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {audio ? (
+                      <button
+                        type="button"
+                        className={cx(playButton, "h-8 w-8")}
+                        aria-label={`Preview ${pack.title}`}
+                        onClick={() =>
+                          playTrack({
+                            id: `vault-${pack.id}`,
+                            title: pack.title,
+                            style: pack.genre || "Vault",
+                            genre: pack.genre || "Vault",
+                            mood: "Vault",
+                            bpm: pack.bpm || 0,
+                            key: pack.key || "—",
+                            tags: ["vault"],
+                            audio,
+                            layersAudio: pack.layersPreviewUrl,
+                            previewModeEnabled: pack.previewModeEnabled,
+                            gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
+                            coverUrl: pack.coverUrl,
+                            publishedAt: pack.createdAt.slice(0, 10),
+                          })
+                        }
+                      >
+                        ▶
+                      </button>
+                    ) : null}
+                    {pack.isFreebie ? (
+                      <button
+                        type="button"
+                        className={cx(primaryButton, "h-8 px-3 text-xs")}
+                        onClick={() => setFreebie(pack)}
+                      >
+                        Get free
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
+      {freebie ? (
+        <FreebieModal uploadId={freebie.id} title={freebie.title} onClose={() => setFreebie(null)} />
+      ) : null}
 
       <section className="mt-8 border border-line bg-panel">
         <div className="border-b border-line px-4 py-4">

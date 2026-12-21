@@ -52,7 +52,7 @@ export async function GET() {
 
 /**
  * JSON after direct R2 uploads:
- * { kind, title, status, metadata, fileKey?, previewKey?, coverKey?, fileUrl?, previewUrl?, coverUrl? }
+ * { kind, title, status, metadata, fileKey?, previewKey?, layersPreviewKey?, coverKey?, fileUrl?, previewUrl?, layersPreviewUrl?, coverUrl? }
  */
 export async function POST(request: Request) {
   const auth = await requireAdminSession("beats_edit");
@@ -69,9 +69,11 @@ export async function POST(request: Request) {
     metadata?: Record<string, unknown>;
     fileKey?: string;
     previewKey?: string;
+    layersPreviewKey?: string;
     coverKey?: string;
     fileUrl?: string;
     previewUrl?: string;
+    layersPreviewUrl?: string;
     coverUrl?: string;
   } | null;
 
@@ -85,6 +87,7 @@ export async function POST(request: Request) {
 
   const fileKey = String(body?.fileKey ?? "").trim();
   const previewKey = String(body?.previewKey ?? "").trim();
+  const layersPreviewKey = String(body?.layersPreviewKey ?? "").trim();
   const coverKey = String(body?.coverKey ?? "").trim();
 
   let previewUrl = String(body?.previewUrl ?? "").trim() || null;
@@ -98,6 +101,12 @@ export async function POST(request: Request) {
   if (previewKey) {
     previewUrl = String(body?.previewUrl ?? "").trim() || publicUrlForKey(previewKey);
     metadata.preview_r2_key = previewKey;
+  }
+  if (layersPreviewKey) {
+    metadata.layers_preview_r2_key = layersPreviewKey;
+    metadata.layers_preview_url =
+      String(body?.layersPreviewUrl ?? "").trim() || publicUrlForKey(layersPreviewKey);
+    metadata.preview_mode_enabled = true;
   }
   if (coverKey) {
     coverUrl = String(body?.coverUrl ?? "").trim() || publicUrlForKey(coverKey);

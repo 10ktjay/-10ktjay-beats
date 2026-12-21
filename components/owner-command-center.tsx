@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
+import { OwnerDonations } from "@/components/owner-donations";
 import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
 import {
   isSaleCategoryId,
@@ -154,7 +155,7 @@ const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
   media: ["ab", "video", "library"],
   homepage: ["copy", "sections"],
   faq: ["add", "manage"],
-  ops: ["promos", "bookings", "orders"],
+  ops: ["promos", "bookings", "orders", "donations"],
   legal: ["legal", "email"],
   newsletter: ["compose", "subscribers"],
   team: ["members"],
@@ -1460,6 +1461,7 @@ export function OwnerCommandCenter() {
                 { id: "promos", label: "Promos", badge: String(promos.length) },
                 { id: "bookings", label: "Bookings", badge: String(bookings.length) },
                 { id: "orders", label: "Orders", badge: String(orders.length) },
+                { id: "donations", label: "Donations", shortLabel: "Tips" },
               ]}
               value={sub}
               onChange={selectSub}
@@ -1734,6 +1736,9 @@ export function OwnerCommandCenter() {
                 </Link>{" "}
                 when Stripe + Resend are live.
               </p>
+            </OccSubPanel>
+            <OccSubPanel when="donations" active={sub}>
+              <OwnerDonations settings={settings} onSettingsChange={setSettings} />
             </OccSubPanel>
           </div>
         ) : null}

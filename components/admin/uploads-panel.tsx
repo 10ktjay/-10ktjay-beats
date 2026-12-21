@@ -49,6 +49,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [file, setFile] = useState<File | null>(null);
   const [cover, setCover] = useState<File | null>(null);
   const [preview, setPreview] = useState<File | null>(null);
+  const [layersPreview, setLayersPreview] = useState<File | null>(null);
+  const [previewModeEnabled, setPreviewModeEnabled] = useState(false);
+  const [isFreebie, setIsFreebie] = useState(false);
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -68,6 +71,8 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [editPriceExclusive, setEditPriceExclusive] = useState("499");
   const [editItemPrice, setEditItemPrice] = useState("");
   const [editSalePrice, setEditSalePrice] = useState("");
+  const [editPreviewModeEnabled, setEditPreviewModeEnabled] = useState(false);
+  const [editIsFreebie, setEditIsFreebie] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -120,6 +125,16 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       if (itemPrice.trim()) metadata.price = Number(itemPrice) || 0;
       if (salePrice.trim()) metadata.sale_price = Number(salePrice) || 0;
     }
+    if (kind === "pack" || kind === "vault") {
+      if (bpm.trim()) metadata.bpm = Number(bpm) || 0;
+      if (key.trim()) metadata.key = key;
+      if (genre.trim()) metadata.genre = genre;
+      metadata.is_freebie = isFreebie;
+      metadata.preview_mode_enabled = previewModeEnabled;
+    }
+    if (kind === "beat") {
+      metadata.preview_mode_enabled = previewModeEnabled;
+    }
 
     abortRef.current?.abort();
     const controller = new AbortController();
@@ -132,6 +147,8 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       let fileUrl: string | undefined;
       let previewKey: string | undefined;
       let previewUrl: string | undefined;
+      let layersPreviewKey: string | undefined;
+      let layersPreviewUrl: string | undefined;
       let coverKey: string | undefined;
       let coverUrl: string | undefined;
 
@@ -164,6 +181,17 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         previewKey = uploaded.key;
         previewUrl = uploaded.url;
       }
+      if (layersPreview) {
+        const uploaded = await uploadFileDirectToR2(layersPreview, primaryFolder(kind), {
+          signal: controller.signal,
+          onProgress: track("Layers"),
+        });
+        layersPreviewKey = uploaded.key;
+        layersPreviewUrl = uploaded.url;
+        metadata.layers_preview_r2_key = uploaded.key;
+        metadata.layers_preview_url = uploaded.url;
+        metadata.preview_mode_enabled = true;
+      }
       if (cover) {
         const uploaded = await uploadFileDirectToR2(cover, "covers", {
           signal: controller.signal,
@@ -186,6 +214,8 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
           fileUrl,
           previewKey,
           previewUrl,
+          layersPreviewKey,
+          layersPreviewUrl,
           coverKey,
           coverUrl,
         }),
@@ -205,6 +235,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       setFile(null);
       setCover(null);
       setPreview(null);
+      setLayersPreview(null);
+      setPreviewModeEnabled(false);
+      setIsFreebie(false);
       setProgressPct(100);
       setProgressLabel("");
       await load();
@@ -238,6 +271,8 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     setEditPriceExclusive(String(meta.price_exclusive ?? "499"));
     setEditItemPrice(String(meta.price ?? meta.price_basic ?? ""));
     setEditSalePrice(meta.sale_price != null && meta.sale_price !== "" ? String(meta.sale_price) : "");
+    setEditPreviewModeEnabled(meta.preview_mode_enabled === true || meta.preview_mode === true);
+    setEditIsFreebie(meta.is_freebie === true || meta.freebie === true);
   }
 
   async function saveEdit() {
@@ -257,11 +292,19 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         metadata.price_exclusive = Number(editPriceExclusive) || 499;
         if (editSalePrice.trim()) metadata.sale_price = Number(editSalePrice) || 0;
         else delete metadata.sale_price;
+        metadata.preview_mode_enabled = editPreviewModeEnabled;
       } else {
         if (editItemPrice.trim()) metadata.price = Number(editItemPrice) || 0;
         else delete metadata.price;
         if (editSalePrice.trim()) metadata.sale_price = Number(editSalePrice) || 0;
         else delete metadata.sale_price;
+        if (editKind === "pack" || editKind === "vault") {
+          metadata.bpm = Number(editBpm) || 0;
+          metadata.key = editKey;
+          metadata.genre = editGenre;
+          metadata.is_freebie = editIsFreebie;
+          metadata.preview_mode_enabled = editPreviewModeEnabled;
+        }
       }
       const response = await fetch(`/api/admin/uploads/${editing.id}`, {
         method: "PATCH",
@@ -482,15 +525,64 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
           </Field>
 
           {kind === "pack" || kind === "vault" ? (
-            <Field label="Preview audio (optional)" htmlFor="preview">
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Field label="BPM" htmlFor="pack-bpm">
+                <input id="pack-bpm" className={inputClass} value={bpm} onChange={(e) => setBpm(e.target.value)} />
+              </Field>
+              <Field label="Key" htmlFor="pack-key">
+                <input id="pack-key" className={inputClass} value={key} onChange={(e) => setKey(e.target.value)} />
+              </Field>
+              <Field label="Genre" htmlFor="pack-genre">
+                <input id="pack-genre" className={inputClass} value={genre} onChange={(e) => setGenre(e.target.value)} />
+              </Field>
+            </div>
+          ) : null}
+
+          {kind === "beat" || kind === "pack" || kind === "vault" ? (
+            <>
+              <Field
+                label={kind === "beat" ? "Full Mix preview (optional if primary is preview)" : "Full Mix preview audio"}
+                htmlFor="preview"
+              >
+                <input
+                  id="preview"
+                  type="file"
+                  accept="audio/*"
+                  onChange={(e) => setPreview(e.target.files?.[0] ?? null)}
+                  className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+                />
+              </Field>
+              <Field label="Isolated Layers preview (optional)" htmlFor="layers-preview">
+                <input
+                  id="layers-preview"
+                  type="file"
+                  accept="audio/*"
+                  onChange={(e) => setLayersPreview(e.target.files?.[0] ?? null)}
+                  className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+                />
+              </Field>
+              <label className="flex items-center gap-2 text-sm text-secondary">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-gold"
+                  checked={previewModeEnabled || Boolean(layersPreview)}
+                  onChange={(e) => setPreviewModeEnabled(e.target.checked)}
+                />
+                Enable Preview Mode toggle (Full Mix / Isolated Layers)
+              </label>
+            </>
+          ) : null}
+
+          {kind === "pack" || kind === "vault" ? (
+            <label className="flex items-center gap-2 text-sm text-secondary">
               <input
-                id="preview"
-                type="file"
-                accept="audio/*"
-                onChange={(e) => setPreview(e.target.files?.[0] ?? null)}
-                className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+                type="checkbox"
+                className="h-4 w-4 accent-gold"
+                checked={isFreebie}
+                onChange={(e) => setIsFreebie(e.target.checked)}
               />
-            </Field>
+              Freebie lead magnet ($0 + name/email unlock)
+            </label>
           ) : null}
 
           <Field label="Cover art (optional)" htmlFor="cover">
@@ -682,6 +774,19 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
             </div>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
+              {editKind === "pack" || editKind === "vault" ? (
+                <>
+                  <Field label="BPM" htmlFor="edit-pack-bpm">
+                    <input id="edit-pack-bpm" className={inputClass} value={editBpm} onChange={(e) => setEditBpm(e.target.value)} />
+                  </Field>
+                  <Field label="Key" htmlFor="edit-pack-key">
+                    <input id="edit-pack-key" className={inputClass} value={editKey} onChange={(e) => setEditKey(e.target.value)} />
+                  </Field>
+                  <Field label="Genre" htmlFor="edit-pack-genre">
+                    <input id="edit-pack-genre" className={inputClass} value={editGenre} onChange={(e) => setEditGenre(e.target.value)} />
+                  </Field>
+                </>
+              ) : null}
               <Field label="Price" htmlFor="edit-item-price">
                 <input
                   id="edit-item-price"
@@ -704,6 +809,28 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
               </Field>
             </div>
           )}
+          {editKind === "beat" || editKind === "pack" || editKind === "vault" ? (
+            <label className="flex items-center gap-2 text-sm text-secondary">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-gold"
+                checked={editPreviewModeEnabled}
+                onChange={(e) => setEditPreviewModeEnabled(e.target.checked)}
+              />
+              Preview Mode enabled (Full Mix / Isolated Layers)
+            </label>
+          ) : null}
+          {editKind === "pack" || editKind === "vault" ? (
+            <label className="flex items-center gap-2 text-sm text-secondary">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-gold"
+                checked={editIsFreebie}
+                onChange={(e) => setEditIsFreebie(e.target.checked)}
+              />
+              Freebie lead magnet
+            </label>
+          ) : null}
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" className={primaryButton} disabled={editSaving} onClick={() => void saveEdit()}>
               {editSaving ? "Saving…" : "Save"}

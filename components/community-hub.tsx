@@ -26,6 +26,7 @@ import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 import { LocationAutocomplete, type LocationValue } from "@/components/location-autocomplete";
 import { LinkLivePreview } from "@/components/link-live-preview";
 import { MediaStage } from "@/components/media-stage";
+import { TipJarButton } from "@/components/tip-jar";
 import { SoftErrorBoundary } from "@/components/soft-error-boundary";
 
 const CYCLE_SECONDS = 45;
@@ -248,6 +249,12 @@ function CommunityHubInner() {
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         One map for reactions, answered questions, and moderated anonymous stories — with audio, video, photos, and links.
       </p>
+      <div className="mt-4">
+        <TipJarButton
+          source="react"
+          className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
+        />
+      </div>
 
       {feedError ? (
         <div className="mt-4">

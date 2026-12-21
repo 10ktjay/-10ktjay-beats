@@ -10,6 +10,7 @@ import { CoverArt } from "@/components/cover-art";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
+import { TipJarButton } from "@/components/tip-jar";
 import { Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 export function CartDrawer() {
@@ -203,6 +204,12 @@ export function CartDrawer() {
           <Link href="/book" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
             Need a mix or clips? Book Me
           </Link>
+          <TipJarButton
+            source="cart"
+            className={cx(ghostButton, "w-full border-[#E11D2E]/35 text-[#E11D2E]")}
+            label="Optional tip"
+            onOpen={() => setCartOpen(false)}
+          />
         </div>
 
         <div className="space-y-3 border-t border-line px-4 py-4">

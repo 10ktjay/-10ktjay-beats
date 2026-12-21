@@ -48,7 +48,11 @@ function optionalMetaPrice(meta: Record<string, unknown>, key: string): number |
   return Number.isFinite(n) && n > 0 ? n : null;
 }
 
-function beatFromUpload(row: UploadRow, audio: string): Beat | null {
+function beatFromUpload(
+  row: UploadRow,
+  audio: string,
+  layersAudio: string | null,
+): Beat | null {
   if (!audio) return null;
   const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
   const genre = metaString(meta, "genre", "Trap");
@@ -56,6 +60,10 @@ function beatFromUpload(row: UploadRow, audio: string): Beat | null {
   const cover =
     (row.cover_url && /^https?:\/\//i.test(row.cover_url) ? row.cover_url : null) ||
     (typeof meta.cover_url === "string" ? meta.cover_url : null);
+  const previewModeEnabled =
+    meta.preview_mode_enabled === true ||
+    meta.preview_mode === true ||
+    Boolean(layersAudio);
   return {
     id: `upload-${row.id}`,
     title: row.title.trim() || "Untitled Beat",
@@ -66,6 +74,8 @@ function beatFromUpload(row: UploadRow, audio: string): Beat | null {
     key: metaString(meta, "key", "Am"),
     tags: [genre, mood].filter(Boolean),
     audio,
+    layersAudio,
+    previewModeEnabled: previewModeEnabled && Boolean(layersAudio),
     coverUrl: cover,
     gradient:
       cover && cover.startsWith("linear-gradient")
@@ -99,7 +109,7 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
 
   const uploads = (uploadRows ?? []) as UploadRow[];
   const beatUploads = uploads.filter((row) => row.kind === "beat");
-  const packUploads = uploads.filter((row) => row.kind === "pack");
+  const packUploads = uploads.filter((row) => row.kind === "pack" || row.kind === "vault");
   const photoUploads = uploads.filter((row) => row.kind === "photo");
 
   const beatsFromUploads: Beat[] = [];
@@ -107,8 +117,17 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
     const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
     // Public catalog: preview only — never fall back to master/pack r2_key.
     const previewKey = typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null;
+    const layersKey =
+      (typeof meta.layers_preview_r2_key === "string" && meta.layers_preview_r2_key) ||
+      (typeof meta.isolated_preview_r2_key === "string" && meta.isolated_preview_r2_key) ||
+      null;
+    const layersUrl =
+      (typeof meta.layers_preview_url === "string" && meta.layers_preview_url) ||
+      (typeof meta.isolated_preview_url === "string" && meta.isolated_preview_url) ||
+      null;
     const audio = await resolveAudio(row.preview_url, previewKey);
-    const beat = beatFromUpload(row, audio);
+    const layersAudio = (await resolveAudio(layersUrl, layersKey)) || null;
+    const beat = beatFromUpload(row, audio, layersAudio);
     if (beat) beatsFromUploads.push(beat);
   }
 
@@ -171,17 +190,39 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
   for (const row of packUploads) {
     const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
     const previewKey = typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null;
+    const layersKey =
+      (typeof meta.layers_preview_r2_key === "string" && meta.layers_preview_r2_key) ||
+      (typeof meta.isolated_preview_r2_key === "string" && meta.isolated_preview_r2_key) ||
+      null;
+    const layersUrlRaw =
+      (typeof meta.layers_preview_url === "string" && meta.layers_preview_url) ||
+      (typeof meta.isolated_preview_url === "string" && meta.isolated_preview_url) ||
+      null;
+    const layersPreviewUrl = (await resolveAudio(layersUrlRaw, layersKey)) || null;
+    const previewModeEnabled =
+      (meta.preview_mode_enabled === true || meta.preview_mode === true || Boolean(layersPreviewUrl)) &&
+      Boolean(layersPreviewUrl);
+    const price = optionalMetaPrice(meta, "price") ?? optionalMetaPrice(meta, "price_basic");
+    const isFreebie =
+      (meta.is_freebie === true || meta.freebie === true) && (price == null || price <= 0);
     packs.push({
       id: row.id,
       title: row.title,
       coverUrl: row.cover_url,
       previewUrl: (await resolveAudio(row.preview_url, previewKey)) || null,
-      // Masters never ship on the public catalog — fulfill via post-payment signed URLs only.
+      layersPreviewUrl,
+      previewModeEnabled,
+      // Masters never ship on the public catalog — fulfill via post-payment / freebie unlock only.
       fileUrl: null,
       createdAt: row.created_at,
       sortOrder: typeof row.sort_order === "number" ? row.sort_order : 0,
-      price: optionalMetaPrice(meta, "price") ?? optionalMetaPrice(meta, "price_basic"),
+      price,
       salePrice: optionalMetaPrice(meta, "sale_price"),
+      bpm: Number.isFinite(metaNumber(meta, "bpm", NaN)) ? metaNumber(meta, "bpm", NaN) : null,
+      key: metaString(meta, "key", "") || null,
+      genre: metaString(meta, "genre", "") || null,
+      isFreebie,
+      kind: row.kind === "vault" ? "vault" : "pack",
     });
   }
 
