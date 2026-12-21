@@ -91,7 +91,7 @@ export function PromoCodeField({ subtotal }: { subtotal: number }) {
       </div>
       {error ? <p className="text-xs text-studio">{error}</p> : null}
       <p className="text-[11px] leading-5 text-muted">
-        Codes created in Stripe also work on the Checkout page. Stub preview: SAVE20.
+        Newsletter codes expire 24 hours after signup and can only be used once.
       </p>
     </form>
   );

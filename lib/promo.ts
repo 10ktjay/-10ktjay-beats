@@ -28,18 +28,3 @@ export function formatPromoLabel(promo: AppliedPromo) {
   }
   return promo.label || promo.code;
 }
-
-/** Local stub when Stripe is not configured — for previewing cart math. */
-export function stubPromoLookup(code: string): AppliedPromo | null {
-  const normalized = normalizePromoCode(code);
-  if (normalized === "SAVE20" || normalized === "LEASE20" || normalized === "20OFF") {
-    return {
-      code: normalized,
-      promotionCodeId: `stub_${normalized}`,
-      percentOff: 20,
-      amountOff: null,
-      label: "20% off",
-    };
-  }
-  return null;
-}

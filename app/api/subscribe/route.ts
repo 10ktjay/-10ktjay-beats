@@ -1,4 +1,5 @@
 import { isEmail } from "@/lib/format";
+import { issueNewsletterPromo } from "@/lib/newsletter-promo";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 
@@ -6,6 +7,18 @@ const OFFER_LABELS: Record<string, string> = {
   "lease-20-percent": "20% off first beat lease",
   "new-drops-first": "New drops first",
 };
+
+function formatExpiryLocal(iso: string) {
+  try {
+    return new Date(iso).toLocaleString("en-US", {
+      dateStyle: "medium",
+      timeStyle: "short",
+      timeZone: "America/New_York",
+    });
+  } catch {
+    return iso;
+  }
+}
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
@@ -16,22 +29,54 @@ export async function POST(request: Request) {
   const offerKey = typeof body?.offer === "string" ? body.offer.trim() : "new-drops-first";
   const offerLabel = OFFER_LABELS[offerKey] ?? offerKey;
   const inbox = getBookingInbox();
-  const isDiscountOffer = offerKey === "lease-20-percent";
 
   if (!isEmail(email)) {
     return Response.json({ ok: false, error: "Enter a valid email." }, { status: 400 });
   }
 
+  const issued = await issueNewsletterPromo(email);
+  if (!issued.ok) {
+    return Response.json({ ok: false, error: issued.error }, { status: 502 });
+  }
+
+  const expiresLabel = formatExpiryLocal(issued.expiresAt);
+
+  if (issued.alreadyIssued) {
+    await sendOwnerCopy({
+      replyTo: email,
+      subject: `List signup (code already active) · ${email}`,
+      text: formatOwnerBlock([
+        "Newsletter signup — existing 24h code still valid",
+        "",
+        `Email: ${email}`,
+        `Offer: ${offerLabel}`,
+        `Code: ${issued.code}`,
+        `Expires: ${expiresLabel} ET`,
+        `Owner inbox mirror: ${inbox}`,
+      ]),
+    }).catch(() => undefined);
+
+    return Response.json({
+      ok: true,
+      message: `You’re already on the list — use code ${issued.code} before it expires (${expiresLabel} ET).`,
+      code: issued.code,
+      alreadyIssued: true,
+    });
+  }
+
   const studioMail = await sendOwnerCopy({
     replyTo: email,
-    subject: isDiscountOffer ? `20% lease code request · ${email}` : `List signup · ${offerLabel}`,
+    subject: `Newsletter promo issued · ${issued.code}`,
     text: formatOwnerBlock([
-      "New email list signup",
+      "New newsletter signup — 24h single-use promo issued",
       "",
       `Email: ${email}`,
       `Offer: ${offerLabel}`,
+      `Code: ${issued.code}`,
+      `Discount: 20% off`,
+      `Expires: ${expiresLabel} ET`,
+      `Stripe promo id: ${issued.stripePromoId || "(stub / not created)"}`,
       `Owner inbox mirror: ${inbox}`,
-      isDiscountOffer ? "Action: Send this subscriber a 20% discount code for their first beat lease." : null,
     ]),
   });
 
@@ -39,40 +84,37 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: `Could not subscribe: ${studioMail.error}` }, { status: 502 });
   }
 
-  if (isDiscountOffer) {
-    const confirm = await sendEmail({
-      to: email,
-      subject: "Your 20% off first lease code is on the way",
-      text: [
-        "Thanks for stopping by 10K UNDERGROUNDMIX.",
-        "",
-        "You asked for 20% off your first beat lease. The studio will email your discount code shortly.",
-        "",
-        "— 10K UNDERGROUNDMIX",
-      ].join("\n"),
-    });
+  const confirm = await sendEmail({
+    to: email,
+    subject: `Your 20% code: ${issued.code} (expires in 24h)`,
+    text: [
+      "Thanks for joining the 10K UNDERGROUNDMIX list.",
+      "",
+      `Your one-time promo code: ${issued.code}`,
+      "Discount: 20% off",
+      `Expires: ${expiresLabel} ET (24 hours from signup)`,
+      "",
+      "Apply it in the cart before checkout. Single use — once an order completes, the code is spent.",
+      "",
+      "— 10K UNDERGROUNDMIX",
+    ].join("\n"),
+  });
 
-    if (!confirm.ok) {
-      return Response.json({
-        ok: true,
-        message: studioMail.stubbed
-          ? "You are on the list. (Email stubbed — add RESEND_API_KEY to notify the studio.)"
-          : "You are on the list. The studio was notified and will send your 20% code.",
-      });
-    }
-
+  if (!confirm.ok) {
     return Response.json({
       ok: true,
-      message: confirm.stubbed
-        ? "You are on the list. (Email stubbed — add RESEND_API_KEY to send the 20% code.)"
-        : "Check your inbox — confirmation sent. The studio will follow with your 20% lease code.",
+      message: studioMail.stubbed
+        ? `You’re on the list. Code ${issued.code} is ready (email stubbed — add RESEND_API_KEY). Expires ${expiresLabel} ET.`
+        : `You’re on the list. Your code is ${issued.code} (expires ${expiresLabel} ET). We couldn’t email it — save this code.`,
+      code: issued.code,
     });
   }
 
   return Response.json({
     ok: true,
-    message: studioMail.stubbed
-      ? "You are on the list. (Email stubbed — add RESEND_API_KEY to notify the studio.)"
-      : "You are on the list. The studio was notified.",
+    message: confirm.stubbed
+      ? `You’re on the list. Code ${issued.code} (expires ${expiresLabel} ET). Email stubbed — add RESEND_API_KEY.`
+      : `Check your inbox — code ${issued.code} is good for 24 hours (${expiresLabel} ET).`,
+    code: issued.code,
   });
 }

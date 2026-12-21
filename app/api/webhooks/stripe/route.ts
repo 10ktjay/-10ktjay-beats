@@ -9,6 +9,7 @@ import {
 import { sendEmail } from "@/lib/resend";
 import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
+import { markNewsletterPromoUsed } from "@/lib/newsletter-promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
@@ -209,6 +210,13 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     const promoCode = session.metadata?.promoCode || "";
     const artistName = legalName || buyerEmail.split("@")[0] || "Licensee";
     const siteUrl = getConfiguredSiteUrl();
+
+    // Mark newsletter one-time codes used only after successful payment.
+    if (promoCode) {
+      await markNewsletterPromoUsed(promoCode).catch((err) =>
+        console.error("[newsletter-promo] mark used", err instanceof Error ? err.message : err),
+      );
+    }
 
     if (admin && userId) {
       await insertOrder(admin, {

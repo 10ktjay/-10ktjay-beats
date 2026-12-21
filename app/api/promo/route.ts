@@ -1,4 +1,5 @@
-import { normalizePromoCode, stubPromoLookup, type AppliedPromo } from "@/lib/promo";
+import { lookupValidNewsletterPromo } from "@/lib/newsletter-promo";
+import { normalizePromoCode, type AppliedPromo } from "@/lib/promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 
 export async function POST(request: Request) {
@@ -9,15 +10,21 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Enter a promo code." }, { status: 400 });
   }
 
+  // Newsletter codes: server DB is source of truth (unused + not expired).
+  const newsletter = await lookupValidNewsletterPromo(code);
+  if (newsletter) {
+    return Response.json({
+      ok: true,
+      stubbed: !isStripeConfigured() || newsletter.promotionCodeId.startsWith("newsletter_"),
+      promo: newsletter,
+    });
+  }
+
   if (!isStripeConfigured()) {
-    const stub = stubPromoLookup(code);
-    if (!stub) {
-      return Response.json(
-        { ok: false, error: "That code is not valid. Try SAVE20 while Stripe is stubbed." },
-        { status: 404 },
-      );
-    }
-    return Response.json({ ok: true, stubbed: true, promo: stub });
+    return Response.json(
+      { ok: false, error: "That promo code is invalid or expired." },
+      { status: 404 },
+    );
   }
 
   const stripe = getStripe();
@@ -34,6 +41,10 @@ export async function POST(request: Request) {
     });
     const match = listed.data[0];
     if (!match || !match.active) {
+      return Response.json({ ok: false, error: "That promo code is invalid or expired." }, { status: 404 });
+    }
+
+    if (match.expires_at && match.expires_at * 1000 <= Date.now()) {
       return Response.json({ ok: false, error: "That promo code is invalid or expired." }, { status: 404 });
     }
 

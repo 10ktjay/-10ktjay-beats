@@ -1,5 +1,6 @@
 import { licenseById } from "@/lib/catalog";
-import { normalizePromoCode, stubPromoLookup } from "@/lib/promo";
+import { lookupValidNewsletterPromo } from "@/lib/newsletter-promo";
+import { normalizePromoCode } from "@/lib/promo";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
 import {
   dollarsToCents,
@@ -178,11 +179,21 @@ export async function POST(request: Request) {
       (typeof body?.email === "string" && body.email.trim()) || user?.email || undefined;
 
     if (!isStripeConfigured()) {
-      const stub = promoCode ? stubPromoLookup(promoCode) : null;
+      let stubLabel: string | null = null;
+      if (promoCode) {
+        const newsletter = await lookupValidNewsletterPromo(promoCode);
+        if (!newsletter) {
+          return Response.json(
+            { ok: false, error: "That promo code is invalid or expired." },
+            { status: 400 },
+          );
+        }
+        stubLabel = newsletter.label;
+      }
       console.info("[stripe:stub] checkout payment", {
         items: pricedItems.map((item) => `${item.title}:${item.license}:${item.price}`),
         mastering,
-        promo: stub?.code ?? null,
+        promo: promoCode || null,
         userId: user?.id ?? null,
         email: customerEmail ?? null,
       });
@@ -190,8 +201,8 @@ export async function POST(request: Request) {
         ok: true,
         stubbed: true,
         url: successUrl,
-        message: stub
-          ? `Stripe stubbed — ${stub.label} noted for ${stub.code}. Redirecting to Your studio orders.`
+        message: stubLabel
+          ? `Stripe stubbed — ${stubLabel} noted for ${promoCode}. Redirecting to Your studio orders.`
           : "Stripe secret key missing — stubbed local checkout.",
       });
     }
@@ -239,12 +250,40 @@ export async function POST(request: Request) {
       });
     }
 
-    let resolvedPromotionId = promotionCodeId.startsWith("stub_") ? "" : promotionCodeId;
+    let resolvedPromotionId =
+      promotionCodeId.startsWith("stub_") || promotionCodeId.startsWith("newsletter_")
+        ? ""
+        : promotionCodeId;
+
+    if (promoCode) {
+      const newsletter = await lookupValidNewsletterPromo(promoCode);
+      // Prefer DB validation for 10K- newsletter codes (unused + not expired).
+      if (promoCode.startsWith("10K-") || newsletter) {
+        if (!newsletter) {
+          return Response.json(
+            { ok: false, error: "That promo code is invalid, used, or expired." },
+            { status: 400 },
+          );
+        }
+        if (newsletter.promotionCodeId.startsWith("promo_")) {
+          resolvedPromotionId = newsletter.promotionCodeId;
+        } else if (newsletter.promotionCodeId && !newsletter.promotionCodeId.startsWith("newsletter_")) {
+          resolvedPromotionId = newsletter.promotionCodeId;
+        }
+      }
+    }
+
     if (!resolvedPromotionId && promoCode) {
       try {
         const listed = await stripe.promotionCodes.list({ code: promoCode, active: true, limit: 1 });
         const match = listed.data[0];
         if (!match) {
+          return Response.json(
+            { ok: false, error: "That promo code is invalid or expired." },
+            { status: 400 },
+          );
+        }
+        if (match.expires_at && match.expires_at * 1000 <= Date.now()) {
           return Response.json(
             { ok: false, error: "That promo code is invalid or expired." },
             { status: 400 },
