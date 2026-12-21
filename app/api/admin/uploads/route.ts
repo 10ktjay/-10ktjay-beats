@@ -1,4 +1,6 @@
 import { requireAdminSession, requireAnyPermission } from "@/lib/auth/require-admin";
+import { writeAuditLog } from "@/lib/audit-log";
+import { applyPreviewClipValidation } from "@/lib/preview-clip-validate";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { publicUrlForKey } from "@/lib/r2";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
@@ -80,7 +82,7 @@ export async function POST(request: Request) {
   const kind = String(body?.kind ?? "").trim() as UploadKind;
   const title = String(body?.title ?? "").trim();
   const status = String(body?.status ?? "draft").trim() === "published" ? "published" : "draft";
-  const metadata = body?.metadata && typeof body.metadata === "object" ? { ...body.metadata } : {};
+  let metadata = body?.metadata && typeof body.metadata === "object" ? { ...body.metadata } : {};
 
   if (!KINDS.includes(kind)) return Response.json({ ok: false, error: "Invalid kind." }, { status: 400 });
   if (title.length < 2) return Response.json({ ok: false, error: "Title required." }, { status: 400 });
@@ -111,6 +113,9 @@ export async function POST(request: Request) {
     coverUrl = String(body?.coverUrl ?? "").trim() || publicUrlForKey(coverKey) || `r2://${coverKey}`;
     metadata.cover_r2_key = coverKey;
   }
+
+  const clipValidated = applyPreviewClipValidation(metadata, kind);
+  metadata = clipValidated.metadata;
 
   if (kind !== "photo" && !fileKey && !previewUrl) {
     return Response.json(
@@ -180,6 +185,18 @@ export async function POST(request: Request) {
         { status: 200 },
       );
     }
+  }
+
+  if (clipValidated.applied) {
+    await writeAuditLog({
+      actor: { id: auth.profile.id, email: auth.profile.email, role: auth.profile.role },
+      action: "preview_window.update",
+      targetType: "uploads",
+      targetId: data.id,
+      before: null,
+      after: clipValidated.clip,
+      request,
+    });
   }
 
   revalidateStorefront();

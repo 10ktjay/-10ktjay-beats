@@ -1,5 +1,7 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
+import { writeAuditLog } from "@/lib/audit-log";
+import { applyPreviewClipValidation, previewClipChanged } from "@/lib/preview-clip-validate";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 import { syncBeatFromUpload } from "@/lib/sync-beat-from-upload";
 
@@ -45,10 +47,23 @@ export async function PATCH(request: Request, context: Ctx) {
     return Response.json({ ok: true, upload: data, moved: result.moved });
   }
 
+  const { data: existing, error: existingError } = await admin
+    .from("uploads")
+    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
+    .eq("id", id)
+    .maybeSingle();
+  if (existingError) return Response.json({ ok: false, error: existingError.message }, { status: 500 });
+  if (!existing) return Response.json({ ok: false, error: "Upload not found." }, { status: 404 });
+
   const patch: Record<string, unknown> = {};
   if (typeof body.title === "string" && body.title.trim().length >= 2) patch.title = body.title.trim();
   if (body.status === "draft" || body.status === "published") patch.status = body.status;
   if (typeof body.kind === "string" && (KINDS as readonly string[]).includes(body.kind)) patch.kind = body.kind;
+  const beforeMeta =
+    existing.metadata && typeof existing.metadata === "object"
+      ? (existing.metadata as Record<string, unknown>)
+      : {};
+  let afterMeta: Record<string, unknown> | null = null;
   if (body.metadata && typeof body.metadata === "object") {
     const meta = { ...body.metadata };
     delete meta.file_r2_key;
@@ -56,7 +71,10 @@ export async function PATCH(request: Request, context: Ctx) {
     delete meta.fileUrl;
     delete meta.master_url;
     delete meta.download_url;
-    patch.metadata = meta;
+    const kindForClip = String(patch.kind ?? existing.kind ?? "");
+    const validated = applyPreviewClipValidation(meta, kindForClip);
+    patch.metadata = validated.metadata;
+    afterMeta = validated.metadata;
   }
   if (typeof body.sort_order === "number" && Number.isFinite(body.sort_order)) {
     patch.sort_order = Math.trunc(body.sort_order);
@@ -88,6 +106,26 @@ export async function PATCH(request: Request, context: Ctx) {
         : {}) as Record<string, unknown>,
     });
     if (!synced.ok) warning = `Upload saved, but beats sync failed: ${synced.error}`;
+  }
+
+  if (afterMeta && previewClipChanged(beforeMeta, afterMeta)) {
+    await writeAuditLog({
+      actor: { id: auth.profile.id, email: auth.profile.email, role: auth.profile.role },
+      action: "preview_window.update",
+      targetType: "uploads",
+      targetId: id,
+      before: {
+        preview_mode: beforeMeta.preview_mode ?? "first45",
+        preview_start_sec: beforeMeta.preview_start_sec ?? 0,
+        duration_sec: beforeMeta.duration_sec ?? null,
+      },
+      after: {
+        preview_mode: afterMeta.preview_mode,
+        preview_start_sec: afterMeta.preview_start_sec,
+        duration_sec: afterMeta.duration_sec ?? null,
+      },
+      request,
+    });
   }
 
   revalidateStorefront();

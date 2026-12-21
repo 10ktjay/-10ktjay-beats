@@ -13,6 +13,11 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { AUDIO_EVENT, claimAudio, type AudioSource } from "@/lib/audio-bus";
+import {
+  clampSeekToPreviewWindow,
+  resolvePreviewWindow,
+  type PreviewWindow,
+} from "@/lib/previewClip";
 import { resolveBeatTierPrice } from "@/lib/pricing";
 import type { AppliedPromo } from "@/lib/promo";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
@@ -21,6 +26,18 @@ import { AudioDock } from "@/components/audio-dock";
 import { CartDrawer } from "@/components/cart-drawer";
 import { ExitIntent } from "@/components/exit-intent";
 import { LicenseModal } from "@/components/license-modal";
+
+/** Unpaid storefront previews always use the owner 45s window. */
+function previewWindowFor(beat: Beat | null | undefined, audioDuration = 0): PreviewWindow {
+  return resolvePreviewWindow(
+    {
+      previewMode: beat?.previewWindowMode,
+      previewStartSec: beat?.previewStartSec,
+      durationSec: beat?.durationSec,
+    },
+    audioDuration,
+  );
+}
 
 type StemPreset = "flat" | "club" | "vocal";
 
@@ -182,8 +199,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     const next = pendingSeekRef.current;
     pendingSeekRef.current = null;
     const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
-    const max = duration > 0 ? Math.max(0, duration - 1) : Math.max(0, next);
-    audio.currentTime = Math.min(Math.max(0, next), max);
+    const window = previewWindowFor(trackRef.current, duration);
+    audio.currentTime = clampSeekToPreviewWindow(next, window);
   }, []);
 
   useEffect(() => {
@@ -224,6 +241,9 @@ export function StudioProvider({ children }: { children: ReactNode }) {
           time: audio.currentTime || 0,
           playing: playingRef.current,
         };
+      } else if (!sameTrack && pendingSeekRef.current == null && preserveRef.current == null) {
+        // New unpaid preview: land on the owner-selected clip start.
+        pendingSeekRef.current = previewWindowFor(track).start;
       }
       audio.dataset.track = track.id;
       audio.crossOrigin = "anonymous";
@@ -252,6 +272,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         void audio.play().catch(() => setPlaying(false));
         return;
       }
+      const window = previewWindowFor(
+        trackRef.current,
+        Number.isFinite(audio.duration) ? audio.duration : 0,
+      );
+      audio.currentTime = window.start;
       setPlaying(false);
     };
     audio.addEventListener("ended", onEnded);
@@ -271,6 +296,28 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [playing, loop]);
+
+  // Pause + reset when unpaid preview reaches the 45s window end.
+  useEffect(() => {
+    if (!playing || !track || loop) return;
+    let frame = 0;
+    const tick = () => {
+      const audio = audioRef.current;
+      if (audio) {
+        const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+        const window = previewWindowFor(trackRef.current, duration);
+        if (audio.currentTime >= window.end - 0.02) {
+          audio.pause();
+          audio.currentTime = window.start;
+          setPlaying(false);
+          return;
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [playing, track, loop]);
 
   useEffect(() => {
     const onClaim = (event: Event) => {
@@ -361,13 +408,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     (time: number) => {
       const audio = audioRef.current;
       if (!audio) return;
-      if (audio.readyState >= 1 && Number.isFinite(audio.duration)) {
-        const max = audio.duration > 0 ? Math.max(0, audio.duration - 1) : Math.max(0, time);
-        audio.currentTime = Math.min(Math.max(0, time), max);
+      const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+      const window = previewWindowFor(trackRef.current, duration);
+      const clamped = clampSeekToPreviewWindow(time, window);
+      if (audio.readyState >= 1 && duration > 0) {
+        audio.currentTime = clamped;
         pendingSeekRef.current = null;
         return;
       }
-      pendingSeekRef.current = Math.max(0, time);
+      pendingSeekRef.current = clamped;
       showSeekToast("Audio metadata not ready yet");
     },
     [showSeekToast],

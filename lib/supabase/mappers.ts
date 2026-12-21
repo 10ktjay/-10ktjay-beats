@@ -9,6 +9,7 @@ import { DAW_OPTIONS, DEFAULT_NOTIFICATIONS } from "@/lib/account-data";
 import type { Beat } from "@/lib/types";
 import { normalizePermissions } from "@/lib/auth/permissions";
 import type { AuthUser } from "@/lib/auth-types";
+import { parsePreviewMode } from "@/lib/previewClip";
 import { rewriteStoredMediaUrl } from "@/lib/r2";
 import {
   activityKindFromCategory,
@@ -50,6 +51,11 @@ export function mapBeatRow(row: BeatRow): Beat {
     pricePremium: Number.isFinite(pricePremium) && (pricePremium as number) > 0 ? pricePremium : null,
     priceExclusive:
       Number.isFinite(priceExclusive) && (priceExclusive as number) > 0 ? priceExclusive : null,
+    previewStartSec:
+      row.preview_start_sec != null && Number.isFinite(Number(row.preview_start_sec))
+        ? Math.max(0, Math.trunc(Number(row.preview_start_sec)))
+        : 0,
+    previewWindowMode: parsePreviewMode(row.preview_mode),
   };
 }
 

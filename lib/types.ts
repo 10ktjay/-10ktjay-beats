@@ -25,6 +25,12 @@ export type Beat = {
   clubAudio?: string | null;
   vocalAudio?: string | null;
   previewModeEnabled?: boolean;
+  /** 45s unpaid preview window start (seconds). */
+  previewStartSec?: number | null;
+  /** 45s preview window mode — see lib/previewClip PreviewMode. */
+  previewWindowMode?: "first45" | "manual" | "auto" | null;
+  /** Full track duration in seconds when known (upload metadata / audio). */
+  durationSec?: number | null;
   /** Section markers (seconds). Fallbacks: 0 / ~18% / ~38% of duration. */
   introSec?: number | null;
   hookSec?: number | null;
@@ -51,6 +57,9 @@ export type StorefrontPack = {
   /** Isolated layers preview URL when Preview Mode is enabled. */
   layersPreviewUrl?: string | null;
   previewModeEnabled?: boolean;
+  previewStartSec?: number | null;
+  previewWindowMode?: "first45" | "manual" | "auto" | null;
+  durationSec?: number | null;
   fileUrl: string | null;
   createdAt: string;
   sortOrder: number;
