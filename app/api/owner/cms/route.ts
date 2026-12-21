@@ -47,7 +47,10 @@ export async function GET() {
 
     const { data: beats } = await admin
       .from("beats")
-      .select("id,title,genre,bpm,key,price_basic,price_premium,price_exclusive,is_published,created_at")
+      .select(
+        "id,title,genre,bpm,key,price_basic,price_premium,price_exclusive,is_published,sort_order,is_featured,created_at",
+      )
+      .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false })
       .limit(60);
 

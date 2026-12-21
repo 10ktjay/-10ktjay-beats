@@ -42,6 +42,9 @@ export type BeatRow = {
   price_exclusive: number | null;
   cover_url: string | null;
   preview_url: string | null;
+  is_published?: boolean | null;
+  sort_order?: number | null;
+  is_featured?: boolean | null;
 };
 
 export type OrderRow = {
