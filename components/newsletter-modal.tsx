@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { createPortal } from "react-dom";
 import { isEmail } from "@/lib/format";
 import { Banner, primaryButton } from "@/components/ui";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
@@ -91,14 +92,14 @@ export function NewsletterModal() {
 
   if (!open || !enabled) return null;
 
-  return (
-    <div className="fixed inset-0 z-[75] flex items-end justify-center p-4 sm:items-center">
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-md" aria-label="Dismiss" onClick={dismiss} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="newsletter-title"
-        className="relative z-10 w-full max-w-md overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
+        className="relative z-10 mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
       >
         <button
           type="button"
@@ -144,6 +145,7 @@ export function NewsletterModal() {
           No thanks
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
