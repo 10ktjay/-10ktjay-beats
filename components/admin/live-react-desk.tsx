@@ -20,6 +20,9 @@ type ReactionRow = {
   track_title: string | null;
   genre: string | null;
   location: string | null;
+  location_text?: string | null;
+  lat?: number | null;
+  lng?: number | null;
   bio: string | null;
   track_url: string | null;
   social_handle: string | null;
@@ -29,26 +32,17 @@ type ReactionRow = {
   feedback_focus: string | null;
 };
 
-function parseLocation(location: string | null): { city: string; region: string; lat: number; lng: number } {
-  const text = location?.trim() || "Unknown";
+function toMapArtist(row: ReactionRow): MapArtist | null {
+  if (row.lat == null || row.lng == null) return null;
+  const text = (row.location_text || row.location)?.trim() || "Unknown";
   const [city, ...rest] = text.split(",").map((part) => part.trim());
-  return {
-    city: city || "Unknown",
-    region: rest.join(", ") || "—",
-    lat: 39.5,
-    lng: -96,
-  };
-}
-
-function toMapArtist(row: ReactionRow): MapArtist {
-  const loc = parseLocation(row.location);
   return {
     id: row.id,
     name: row.artist_name || "Artist",
-    city: loc.city,
-    region: loc.region,
-    lat: loc.lat,
-    lng: loc.lng,
+    city: city || "Unknown",
+    region: rest.join(", ") || "—",
+    lat: row.lat,
+    lng: row.lng,
     bio: row.bio || "",
     track: row.track_title || "Untitled",
     platform: "Instagram",
@@ -91,7 +85,11 @@ export function LiveReactDesk() {
   }, [filter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const active = rows.find((row) => row.id === activeId) ?? null;
-  const mapArtists = useMemo(() => (active ? [toMapArtist(active)] : []), [active]);
+  const mapArtists = useMemo(() => {
+    if (!active) return [];
+    const pin = toMapArtist(active);
+    return pin ? [pin] : [];
+  }, [active]);
 
   async function markCompleted() {
     if (!active) return;
@@ -246,12 +244,20 @@ export function LiveReactDesk() {
                 </div>
 
                 <div className="relative min-h-[320px] bg-canvas">
-                  <LiveMap
-                    artists={mapArtists}
-                    selectedId={active.id}
-                    onSelect={() => undefined}
-                    focusZoom={6}
-                  />
+                  {mapArtists.length ? (
+                    <LiveMap
+                      artists={mapArtists}
+                      selectedId={active.id}
+                      onSelect={() => undefined}
+                      focusZoom={6}
+                    />
+                  ) : (
+                    <div className="grid h-full min-h-[320px] place-items-center px-6 text-center text-sm text-muted">
+                      {(active.location_text || active.location)
+                        ? "No pin yet — location needs lat/lng (run Live Desk geocode backfill)."
+                        : "No location on this reaction."}
+                    </div>
+                  )}
                 </div>
               </div>
             ) : (

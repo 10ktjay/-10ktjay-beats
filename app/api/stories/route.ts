@@ -1,5 +1,5 @@
 import { buildAttestation } from "@/lib/attestation";
-import { geocodeLocation } from "@/lib/geocode";
+import { resolveLocationCoords } from "@/lib/geocode";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { friendlyDbError, parseCoordsFromBody, parseUploadedMedia } from "@/lib/media-upload";
 import { queueReceiptMessage, storyQueuePosition } from "@/lib/hub-queue";
@@ -107,12 +107,11 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Confirm rights for uploaded media or links." }, { status: 400 });
   }
 
-  const coords =
-    lat != null && lng != null
-      ? { lat, lng }
-      : locationText
-        ? await geocodeLocation(locationText)
-        : null;
+  const coords = await resolveLocationCoords({
+    locationText,
+    lat,
+    lng,
+  });
   const subject =
     ("userId" in banned && banned.userId) || ("email" in banned && banned.email) || "anonymous";
   const attestation = buildAttestation({

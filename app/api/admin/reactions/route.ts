@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   let query = admin
     .from("reactions")
     .select(
-      "id,artist_name,track_title,genre,location,bio,track_url,social_handle,status,created_at,completed_at,consent_public,feedback_focus",
+      "id,artist_name,track_title,genre,location,location_text,lat,lng,bio,track_url,social_handle,status,created_at,completed_at,consent_public,feedback_focus",
     )
     .order("created_at", { ascending: true })
     .limit(100);

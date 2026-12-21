@@ -1,7 +1,7 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
-import { geocodeLocation } from "@/lib/geocode";
+import { resolveLocationCoords } from "@/lib/geocode";
 import { isEmail } from "@/lib/format";
 import { friendlyDbError, parseCoordsFromBody, parseUploadedMedia } from "@/lib/media-upload";
 import { validateExternalLink } from "@/lib/link-preview";
@@ -125,12 +125,11 @@ export async function POST(request: Request) {
     r2Url ||
     (r2Key ? `r2://${r2Key}` : "");
   const assetLabel = trackName || trackUrl || storedTrackUrl || trackTitle;
-  const coords =
-    formCoords.lat != null && formCoords.lng != null
-      ? { lat: formCoords.lat, lng: formCoords.lng }
-      : location
-        ? await geocodeLocation(location)
-        : null;
+  const coords = await resolveLocationCoords({
+    locationText: location,
+    lat: formCoords.lat,
+    lng: formCoords.lng,
+  });
 
   const supabaseUser = await createClientOrNull();
   let userId: string | null = null;

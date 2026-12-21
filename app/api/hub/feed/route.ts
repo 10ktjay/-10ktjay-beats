@@ -42,6 +42,10 @@ export async function GET(request: Request) {
   const warnings: string[] = [];
   const errors: string[] = [];
 
+  // Public /react map/feed status rules:
+  // - reactions: consenting + not hidden (Queued/pending/completed all OK; Hidden is is_hidden only)
+  // - qa: answered|completed + not hidden (Pending stays private until answered)
+  // - stories: approved|completed + not hidden (Pending needs Approve & Show on Map)
   if (filter === "all" || filter === "reactions") {
     // Visibility = not hidden. Do NOT filter by status (queued AND completed both public).
     const result = await withOptionalHiddenColumn({

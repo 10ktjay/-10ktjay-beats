@@ -147,15 +147,46 @@ export function SubmissionsDesk({
   const active = items.find((item) => `${item.kind}:${item.id}` === activeKey) ?? null;
   const mapArtists = useMemo(() => {
     if (!active) return [];
-    const pin = hubPinToMapArtist({
-      ...active,
-      lat: active.lat ?? 39.5,
-      lng: active.lng ?? -96,
-    });
+    const pin = hubPinToMapArtist(active);
     return pin ? [pin] : [];
   }, [active]);
+  const needsMapApproval =
+    Boolean(active) &&
+    ((active!.kind === "story" && active!.status !== "approved" && !isCompletedPin(active!)) ||
+      (active!.kind === "reaction" && Boolean(active!.isHidden)) ||
+      (active!.kind === "qa" &&
+        active!.status !== "answered" &&
+        !isCompletedPin(active!) &&
+        active!.status !== "approved"));
 
-  async function runAction(action: "complete" | "approve" | "hide" | "reject" | "answer") {
+  // Backfill missing lat/lng once per Live Desk session so Atlanta-style rows get pins.
+  useEffect(() => {
+    if (!streamSafe || !allowed) return;
+    let cancelled = false;
+    void fetch("/api/admin/hub/geocode", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ limit: 40 }),
+    })
+      .then(async (response) => {
+        const data = (await response.json().catch(() => null)) as {
+          ok?: boolean;
+          count?: number;
+          error?: string;
+        } | null;
+        if (cancelled || !response.ok || !data?.ok) return;
+        if ((data.count ?? 0) > 0) {
+          setNotice(`Geocoded ${data.count} submission${data.count === 1 ? "" : "s"} missing map pins.`);
+          await load();
+        }
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [streamSafe, allowed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  async function runAction(action: "complete" | "approve" | "hide" | "reject" | "answer" | "regeocode") {
     if (!active) return;
     const target = active;
     const targetKey = `${target.kind}:${target.id}`;
@@ -180,7 +211,15 @@ export function SubmissionsDesk({
                 answer: action === "answer" ? answer : undefined,
               }),
             });
-      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        lat?: number | null;
+        lng?: number | null;
+        status?: string | null;
+        completedAt?: string | null;
+        isHidden?: boolean;
+      } | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? `Action failed (${response.status}).`);
         return;
@@ -206,10 +245,24 @@ export function SubmissionsDesk({
         setAnswer("");
         setNotice("Marked completed.");
         await load({ keepKey: targetKey, keepPin: patched });
-      } else if (action === "answer" || action === "approve") {
+      } else if (action === "answer" || action === "approve" || action === "regeocode") {
+        const patched: HubPin = {
+          ...target,
+          lat: typeof data.lat === "number" ? data.lat : target.lat,
+          lng: typeof data.lng === "number" ? data.lng : target.lng,
+          status: data.status ?? (action === "approve" ? "approved" : target.status),
+          completedAt: data.completedAt ?? target.completedAt,
+          isHidden: typeof data.isHidden === "boolean" ? data.isHidden : action === "approve" ? false : target.isHidden,
+        };
         setAnswer("");
-        setNotice(action === "answer" ? "Answer published." : "Story approved.");
-        await load({ keepKey: targetKey, keepPin: target });
+        setNotice(
+          action === "answer"
+            ? "Answer published — visible on /react when not hidden."
+            : action === "approve"
+              ? "Approved & shown on map (when coords resolve)."
+              : "Coordinates updated from location text.",
+        );
+        await load({ keepKey: targetKey, keepPin: patched });
       } else {
         await load({ keepKey: targetKey, keepPin: target });
       }
@@ -336,6 +389,10 @@ export function SubmissionsDesk({
               <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">
                 {streamSafe ? "Live Submissions Desk" : "Submissions & Live Desk"}
               </h1>
+              <p className="mt-1 max-w-2xl text-xs text-secondary">
+                Pending = not completed yet. Hidden = off the public /react map (separate from status). Public map:
+                reactions (consenting, not hidden), Q&amp;A (answered), stories (approved).
+              </p>
             </div>
             <div className="flex flex-wrap gap-2">
               {FILTERS.map((item) => (
@@ -506,20 +563,41 @@ export function SubmissionsDesk({
                 </div>
               ) : null}
 
-              {active.kind === "story" ? (
+              {active.kind === "story" || (active.kind === "reaction" && active.isHidden) ? (
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    className="rounded-full border border-line px-3 py-2 text-xs font-semibold text-secondary hover:border-gold hover:text-foreground"
-                    disabled={pending}
+                    className="rounded-full border border-gold bg-gold/15 px-3 py-2 text-xs font-semibold text-gold hover:bg-gold/25"
+                    disabled={pending || (active.kind === "story" && active.status === "approved" && !active.isHidden)}
                     onClick={() => void runAction("approve")}
                   >
-                    Approve
+                    Approve & Show on Map
+                  </button>
+                </div>
+              ) : null}
+
+              {active.locationText && (active.lat == null || active.lng == null) ? (
+                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
+                  <p className="text-xs leading-5 text-[#FDE68A]">
+                    Location text is set ({active.locationText}) but lat/lng are missing — no map pin until geocoded.
+                  </p>
+                  <button
+                    type="button"
+                    className="mt-2 rounded-full border border-amber-400/50 px-3 py-1.5 text-xs font-semibold text-amber-100 hover:bg-amber-500/20"
+                    disabled={pending}
+                    onClick={() => void runAction("regeocode")}
+                  >
+                    Geocode location → pin
                   </button>
                 </div>
               ) : null}
 
               <div className="mt-auto space-y-3 pt-6">
+                {needsMapApproval && active.kind === "qa" ? (
+                  <p className="text-xs text-muted">
+                    Q&amp;A stays off the public map until you publish an answer (Pending ≠ Hidden).
+                  </p>
+                ) : null}
                 <button
                   type="button"
                   className={cx(primaryButton, "w-full py-4 text-base")}
@@ -584,12 +662,20 @@ export function SubmissionsDesk({
             </div>
 
             <div className="relative min-h-[320px] bg-canvas">
-              <LiveMap
-                artists={mapArtists}
-                selectedId={mapArtists[0]?.id ?? null}
-                onSelect={() => undefined}
-                focusZoom={6}
-              />
+              {mapArtists.length ? (
+                <LiveMap
+                  artists={mapArtists}
+                  selectedId={mapArtists[0]?.id ?? null}
+                  onSelect={() => undefined}
+                  focusZoom={6}
+                />
+              ) : (
+                <div className="grid h-full min-h-[320px] place-items-center px-6 text-center text-sm text-muted">
+                  {active.locationText
+                    ? "No pin yet — geocode the location text to place it on the map."
+                    : "No location on this submission — add city/state on submit for a pin."}
+                </div>
+              )}
             </div>
           </div>
         ) : (

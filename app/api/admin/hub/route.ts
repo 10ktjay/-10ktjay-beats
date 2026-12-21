@@ -1,5 +1,6 @@
 import { requireAdminSession, requireMasterOwnerSession } from "@/lib/auth/require-admin";
 import { hasPermission, isOwnerAccount } from "@/lib/auth/permissions";
+import { resolveLocationCoords } from "@/lib/geocode";
 import { createAdminClient, createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import {
   mergeReactionMedia,
@@ -243,7 +244,7 @@ export async function PATCH(request: Request) {
   const body = (await request.json().catch(() => null)) as {
     id?: string;
     kind?: HubKind;
-    action?: "complete" | "approve" | "hide" | "reject" | "answer";
+    action?: "complete" | "approve" | "hide" | "reject" | "answer" | "regeocode";
     answer?: string;
   } | null;
 
@@ -269,6 +270,45 @@ export async function PATCH(request: Request) {
 
   const now = new Date().toISOString();
 
+  if (action === "regeocode") {
+    const table =
+      kind === "reaction" ? "reactions" : kind === "qa" ? "qa_questions" : "anonymous_stories";
+    const existing = await readLocationRow(admin, table, id);
+    if (!existing) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
+    const coords = await resolveLocationCoords({
+      locationText: existing.locationText,
+      lat: null,
+      lng: null,
+    });
+    if (!coords) {
+      return Response.json(
+        {
+          ok: false,
+          error: existing.locationText
+            ? `Could not geocode "${existing.locationText}".`
+            : "No location text to geocode.",
+        },
+        { status: 422 },
+      );
+    }
+    const { data, error } = await admin
+      .from(table)
+      .update({ lat: coords.lat, lng: coords.lng })
+      .eq("id", id)
+      .select("id,lat,lng,status,completed_at,is_hidden")
+      .maybeSingle();
+    if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
+    return Response.json({
+      ok: true,
+      lat: data.lat ?? coords.lat,
+      lng: data.lng ?? coords.lng,
+      status: data.status ?? null,
+      completedAt: data.completed_at ?? null,
+      isHidden: Boolean(data.is_hidden),
+    });
+  }
+
   if (kind === "reaction") {
     if (action === "complete") {
       const { data, error } = await admin
@@ -280,10 +320,34 @@ export async function PATCH(request: Request) {
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
       if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
     }
+    if (action === "approve") {
+      // Reactions are public when consenting + not hidden (any queue status).
+      const coords = await resolveCoordsForId(admin, "reactions", id);
+      const { data, error } = await admin
+        .from("reactions")
+        .update({
+          is_hidden: false,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+        })
+        .eq("id", id)
+        .select("id,status,completed_at,lat,lng,is_hidden")
+        .maybeSingle();
+      if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+      if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
+      return Response.json({
+        ok: true,
+        status: data.status,
+        completedAt: data.completed_at,
+        lat: data.lat,
+        lng: data.lng,
+        isHidden: Boolean(data.is_hidden),
+      });
+    }
   }
 
   if (kind === "qa") {
     if (action === "answer") {
+      const coords = await resolveCoordsForId(admin, "qa_questions", id);
       const { error } = await admin
         .from("qa_questions")
         .update({
@@ -291,6 +355,8 @@ export async function PATCH(request: Request) {
           status: "answered",
           answered_at: now,
           completed_at: now,
+          is_hidden: false,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         })
         .eq("id", id);
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
@@ -313,11 +379,28 @@ export async function PATCH(request: Request) {
 
   if (kind === "story") {
     if (action === "approve") {
-      const { error } = await admin
+      // Public /react only shows approved|completed + not hidden. Clear hide + geocode for the pin.
+      const coords = await resolveCoordsForId(admin, "anonymous_stories", id);
+      const { data, error } = await admin
         .from("anonymous_stories")
-        .update({ status: "approved", completed_at: now })
-        .eq("id", id);
+        .update({
+          status: "approved",
+          is_hidden: false,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+        })
+        .eq("id", id)
+        .select("id,status,completed_at,lat,lng,is_hidden")
+        .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+      if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
+      return Response.json({
+        ok: true,
+        status: data.status,
+        completedAt: data.completed_at,
+        lat: data.lat,
+        lng: data.lng,
+        isHidden: Boolean(data.is_hidden),
+      });
     }
     if (action === "reject" || action === "hide") {
       const { error } = await admin.from("anonymous_stories").update({ status: "rejected" }).eq("id", id);
@@ -336,4 +419,45 @@ export async function PATCH(request: Request) {
   }
 
   return Response.json({ ok: true, status: action === "complete" ? "completed" : undefined });
+}
+
+async function readLocationRow(
+  admin: NonNullable<ReturnType<typeof createServiceRoleClient>>,
+  table: "reactions" | "qa_questions" | "anonymous_stories",
+  id: string,
+): Promise<{ locationText: string; lat: number | null; lng: number | null } | null> {
+  if (table === "reactions") {
+    const { data } = await admin
+      .from("reactions")
+      .select("location,location_text,lat,lng")
+      .eq("id", id)
+      .maybeSingle();
+    if (!data) return null;
+    return {
+      locationText: String((data.location_text || data.location || "") as string).trim(),
+      lat: data.lat ?? null,
+      lng: data.lng ?? null,
+    };
+  }
+  const { data } = await admin.from(table).select("location_text,lat,lng").eq("id", id).maybeSingle();
+  if (!data) return null;
+  return {
+    locationText: String((data.location_text || "") as string).trim(),
+    lat: data.lat ?? null,
+    lng: data.lng ?? null,
+  };
+}
+
+async function resolveCoordsForId(
+  admin: NonNullable<ReturnType<typeof createServiceRoleClient>>,
+  table: "reactions" | "qa_questions" | "anonymous_stories",
+  id: string,
+): Promise<{ lat: number; lng: number } | null> {
+  const row = await readLocationRow(admin, table, id);
+  if (!row) return null;
+  return resolveLocationCoords({
+    locationText: row.locationText,
+    lat: row.lat,
+    lng: row.lng,
+  });
 }
