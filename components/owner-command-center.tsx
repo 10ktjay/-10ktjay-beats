@@ -65,15 +65,40 @@ type OrderRow = {
 };
 
 const TABS: Array<{ id: TabId; label: string; shortLabel?: string }> = [
+  { id: "newsletter", label: "Newsletter Broadcast", shortLabel: "Newsletter" },
   { id: "pricing", label: "Pricing & Packages", shortLabel: "Pricing" },
   { id: "beats", label: "Beats & Vault", shortLabel: "Beats" },
   { id: "media", label: "Media Previews", shortLabel: "Media" },
   { id: "homepage", label: "Homepage & Sections", shortLabel: "Homepage" },
   { id: "faq", label: "FAQ Manager", shortLabel: "FAQ" },
   { id: "ops", label: "Promos & Orders", shortLabel: "Orders" },
-  { id: "newsletter", label: "Newsletter Broadcast", shortLabel: "Newsletter" },
   { id: "legal", label: "Legal & Email", shortLabel: "Legal" },
 ];
+
+const TAB_IDS = new Set<TabId>(TABS.map((item) => item.id));
+
+function isTabId(value: string | null | undefined): value is TabId {
+  return Boolean(value && TAB_IDS.has(value as TabId));
+}
+
+/** Prefer ?tab= / #tab= / #newsletter-style hash; otherwise Newsletter Broadcast. */
+function tabFromLocation(): TabId {
+  if (typeof window === "undefined") return "newsletter";
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const fromQuery = params.get("tab") || params.get("occ");
+    if (isTabId(fromQuery)) return fromQuery;
+
+    const rawHash = window.location.hash.replace(/^#/, "").trim();
+    if (!rawHash) return "newsletter";
+    const hashParams = new URLSearchParams(rawHash.includes("=") ? rawHash : `tab=${rawHash}`);
+    const fromHash = hashParams.get("tab") || hashParams.get("occ") || rawHash;
+    if (isTabId(fromHash)) return fromHash;
+  } catch {
+    /* ignore */
+  }
+  return "newsletter";
+}
 
 function swapOrder<T extends { sort_order: number }>(items: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction;
@@ -87,7 +112,7 @@ function swapOrder<T extends { sort_order: number }>(items: T[], index: number, 
 }
 
 export function OwnerCommandCenter() {
-  const [tab, setTab] = useState<TabId>("pricing");
+  const [tab, setTab] = useState<TabId>("newsletter");
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ tone: "ok" | "error"; message: string } | null>(null);
   const [packages, setPackages] = useState<ServicePackageRow[]>([]);
@@ -157,6 +182,28 @@ export function OwnerCommandCenter() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    const apply = () => setTab(tabFromLocation());
+    apply();
+    window.addEventListener("hashchange", apply);
+    window.addEventListener("popstate", apply);
+    return () => {
+      window.removeEventListener("hashchange", apply);
+      window.removeEventListener("popstate", apply);
+    };
+  }, []);
+
+  function selectTab(next: TabId) {
+    setTab(next);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", next);
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
+    } catch {
+      /* ignore */
+    }
+  }
 
   const sortedPackages = useMemo(
     () => [...packages].sort((a, b) => a.sort_order - b.sort_order),
@@ -522,7 +569,7 @@ export function OwnerCommandCenter() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setTab(item.id)}
+              onClick={() => selectTab(item.id)}
               title={item.label}
               className={
                 tab === item.id
