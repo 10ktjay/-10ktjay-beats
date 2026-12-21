@@ -38,12 +38,11 @@ export function parseUploadedMedia(
 
     const key = String(row.r2_key ?? row.key ?? "").trim();
     let url = String(row.url ?? "").trim();
-    if (key) url = url || publicUrlForKey(key) || "";
+    if (key) url = url || publicUrlForKey(key) || (key ? `r2://${key}` : "");
     if (!url) {
       return {
         media: [],
-        error:
-          "Uploaded media needs a public URL. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL, or pass url with r2_key.",
+        error: "Uploaded media needs a url or r2_key.",
       };
     }
     media.push({

@@ -87,7 +87,7 @@ export async function POST(request: Request) {
   const aspect = isVideoAspect(aspectRaw) ? aspectRaw : defaultAspectForCategory(categoryRaw);
 
   let videoUrl = String(body?.videoUrl ?? "").trim();
-  if (videoKey) videoUrl = videoUrl || publicUrlForKey(videoKey) || "";
+  if (videoKey) videoUrl = videoUrl || publicUrlForKey(videoKey) || `r2://${videoKey}`;
   if (!videoUrl) {
     return Response.json(
       {
@@ -100,7 +100,7 @@ export async function POST(request: Request) {
   }
 
   let thumbnailUrl = String(body?.thumbnailUrl ?? "").trim() || null;
-  if (thumbKey) thumbnailUrl = thumbnailUrl || publicUrlForKey(thumbKey);
+  if (thumbKey) thumbnailUrl = thumbnailUrl || publicUrlForKey(thumbKey) || `r2://${thumbKey}`;
 
   const trimOrNull = (value: unknown) => {
     const text = typeof value === "string" ? value.trim() : "";

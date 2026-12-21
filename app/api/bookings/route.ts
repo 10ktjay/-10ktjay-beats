@@ -141,12 +141,9 @@ export async function POST(request: Request) {
   let r2Key: string | null = stemKey || null;
   let r2Url: string | null = null;
   if (stemKey) {
-    r2Url = String(body.stemUrl ?? "").trim() || publicUrlForKey(stemKey);
+    r2Url = String(body.stemUrl ?? "").trim() || publicUrlForKey(stemKey) || `r2://${stemKey}`;
     if (!r2Url) {
-      return error(
-        "[save] Stem public URL missing. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL on Vercel.",
-        503,
-      );
+      return error("[save] Stem upload key/URL missing.", 503);
     }
   }
 

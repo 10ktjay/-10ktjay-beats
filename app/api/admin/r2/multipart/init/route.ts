@@ -20,7 +20,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         error:
-          "R2 is not configured. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME (or R2_BUCKET), and NEXT_PUBLIC_R2_PUBLIC_URL (or R2_PUBLIC_URL).",
+          "R2 is not configured. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME (or R2_BUCKET).",
       },
       { status: 503 },
     );

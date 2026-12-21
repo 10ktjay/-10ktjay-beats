@@ -49,8 +49,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         ok: false,
-        error:
-          "[save] Avatar public URL missing. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL on Vercel.",
+        error: "[save] Avatar media URL missing. Upload under avatars/ via /api/r2/presign.",
       },
       { status: 503 },
     );

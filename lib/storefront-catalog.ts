@@ -52,14 +52,12 @@ function beatFromUpload(
   row: UploadRow,
   audio: string,
   layersAudio: string | null,
+  coverUrl: string | null,
 ): Beat | null {
   if (!audio) return null;
   const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
   const genre = metaString(meta, "genre", "Trap");
   const mood = metaString(meta, "mood", "Dark");
-  const cover =
-    (row.cover_url && /^https?:\/\//i.test(row.cover_url) ? row.cover_url : null) ||
-    (typeof meta.cover_url === "string" ? meta.cover_url : null);
   const previewModeEnabled =
     meta.preview_mode_enabled === true ||
     meta.preview_mode === true ||
@@ -76,10 +74,10 @@ function beatFromUpload(
     audio,
     layersAudio,
     previewModeEnabled: previewModeEnabled && Boolean(layersAudio),
-    coverUrl: cover,
+    coverUrl,
     gradient:
-      cover && cover.startsWith("linear-gradient")
-        ? cover
+      coverUrl && coverUrl.startsWith("linear-gradient")
+        ? coverUrl
         : "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
     publishedAt: (row.created_at || new Date().toISOString()).slice(0, 10),
     sortOrder: typeof row.sort_order === "number" ? row.sort_order : 0,
@@ -127,7 +125,13 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       null;
     const audio = await resolveAudio(row.preview_url, previewKey);
     const layersAudio = (await resolveAudio(layersUrl, layersKey)) || null;
-    const beat = beatFromUpload(row, audio, layersAudio);
+    const coverKey = typeof meta.cover_r2_key === "string" ? meta.cover_r2_key : null;
+    const coverUrl =
+      (await resolveAudio(
+        row.cover_url || (typeof meta.cover_url === "string" ? meta.cover_url : null),
+        coverKey,
+      )) || null;
+    const beat = beatFromUpload(row, audio, layersAudio, coverUrl);
     if (beat) beatsFromUploads.push(beat);
   }
 
@@ -164,10 +168,11 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       const mapped = mapBeatRow(row);
       const audio = await resolveAudio(row.preview_url, null);
       if (!audio || audio.startsWith("/audio/")) continue;
+      const coverUrl = (await resolveAudio(row.cover_url, null)) || mapped.coverUrl || null;
       mappedBeats.push({
         ...mapped,
         audio,
-        coverUrl: row.cover_url?.startsWith("http") ? row.cover_url : mapped.coverUrl ?? null,
+        coverUrl,
       });
     }
     beatsFromTable = mappedBeats;
@@ -205,10 +210,12 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
     const price = optionalMetaPrice(meta, "price") ?? optionalMetaPrice(meta, "price_basic");
     const isFreebie =
       (meta.is_freebie === true || meta.freebie === true) && (price == null || price <= 0);
+    const coverKey = typeof meta.cover_r2_key === "string" ? meta.cover_r2_key : null;
+    const coverUrl = (await resolveAudio(row.cover_url, coverKey)) || null;
     packs.push({
       id: row.id,
       title: row.title,
-      coverUrl: row.cover_url,
+      coverUrl,
       previewUrl: (await resolveAudio(row.preview_url, previewKey)) || null,
       layersPreviewUrl,
       previewModeEnabled,
@@ -234,9 +241,7 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       row.r2_key ||
       null;
     const imageUrl =
-      (row.cover_url && /^https?:\/\//i.test(row.cover_url) ? row.cover_url : null) ||
-      publicUrlForKey(coverKey || "") ||
-      (await resolveAudio(row.cover_url, coverKey));
+      publicUrlForKey(coverKey || "") || (await resolveAudio(row.cover_url, coverKey));
     if (!imageUrl) continue;
     photos.push({
       id: row.id,

@@ -165,10 +165,10 @@ async function uploadSinglePut(
     );
   }
 
-  if (!publicUrl) {
-    throw new Error(
-      "[R2 PUT] Upload succeeded but public URL is missing. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL on Vercel Production.",
-    );
+  // Allowlisted prefixes get `/api/media/...`; private masters use an r2:// key ref.
+  const url = publicUrl || (key ? `r2://${key}` : "");
+  if (!url) {
+    throw new Error("[R2 PUT] Upload succeeded but object key/URL is missing.");
   }
 
   options?.onProgress?.({
@@ -178,7 +178,7 @@ async function uploadSinglePut(
     mode: "put",
   });
 
-  return { key, url: publicUrl, contentType: signedType, mode: "put" };
+  return { key, url, contentType: signedType, mode: "put" };
 }
 
 async function uploadMultipart(
@@ -322,10 +322,9 @@ async function uploadMultipart(
     if (typeof complete.publicUrl === "string" && complete.publicUrl.trim()) {
       publicUrl = complete.publicUrl.trim();
     }
-    if (!publicUrl) {
-      throw new Error(
-        "[multipart:complete] Upload finalized but public URL is missing. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL.",
-      );
+    const url = publicUrl || (key ? `r2://${key}` : "");
+    if (!url) {
+      throw new Error("[multipart:complete] Upload finalized but object key/URL is missing.");
     }
 
     options?.onProgress?.({
@@ -336,7 +335,7 @@ async function uploadMultipart(
       partCount,
     });
 
-    return { key, url: publicUrl, contentType: signedType, mode: "multipart" };
+    return { key, url, contentType: signedType, mode: "multipart" };
   } catch (err) {
     await cleanup();
     if (err instanceof DOMException && err.name === "AbortError") {

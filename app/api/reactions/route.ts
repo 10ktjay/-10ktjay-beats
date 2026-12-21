@@ -99,12 +99,10 @@ export async function POST(request: Request) {
   let r2Key: string | null = trackKey || null;
   let r2Url: string | null = null;
   if (trackKey) {
-    r2Url = String(body.trackUrlUploaded ?? "").trim() || publicUrlForKey(trackKey);
+    r2Url =
+      String(body.trackUrlUploaded ?? "").trim() || publicUrlForKey(trackKey) || `r2://${trackKey}`;
     if (!r2Url) {
-      return error(
-        "[save] Track public URL missing. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL on Vercel.",
-        503,
-      );
+      return error("[save] Track upload key/URL missing.", 503);
     }
     const safe = classifySafeUpload({ name: trackName || trackKey, type: trackMime });
     collected.media.unshift({

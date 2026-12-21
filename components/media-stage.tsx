@@ -70,7 +70,7 @@ export function MediaStage({
                 </audio>
               ) : (
                 <p className="px-2 py-3 text-[11px] text-[#FCA5A5]">
-                  Audio URL unavailable — set `NEXT_PUBLIC_R2_PUBLIC_URL` / `R2_PUBLIC_URL`, or confirm R2 credentials for signed playback.
+                  Audio URL unavailable — confirm R2 credentials for signed playback.
                 </p>
               )}
             </div>

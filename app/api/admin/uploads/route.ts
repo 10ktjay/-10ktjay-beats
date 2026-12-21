@@ -95,17 +95,20 @@ export async function POST(request: Request) {
   let r2Key: string | null = fileKey || null;
 
   if (previewKey) {
-    previewUrl = String(body?.previewUrl ?? "").trim() || publicUrlForKey(previewKey);
+    previewUrl =
+      String(body?.previewUrl ?? "").trim() || publicUrlForKey(previewKey) || `r2://${previewKey}`;
     metadata.preview_r2_key = previewKey;
   }
   if (layersPreviewKey) {
     metadata.layers_preview_r2_key = layersPreviewKey;
     metadata.layers_preview_url =
-      String(body?.layersPreviewUrl ?? "").trim() || publicUrlForKey(layersPreviewKey);
+      String(body?.layersPreviewUrl ?? "").trim() ||
+      publicUrlForKey(layersPreviewKey) ||
+      `r2://${layersPreviewKey}`;
     metadata.preview_mode_enabled = true;
   }
   if (coverKey) {
-    coverUrl = String(body?.coverUrl ?? "").trim() || publicUrlForKey(coverKey);
+    coverUrl = String(body?.coverUrl ?? "").trim() || publicUrlForKey(coverKey) || `r2://${coverKey}`;
     metadata.cover_r2_key = coverKey;
   }
 

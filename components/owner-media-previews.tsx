@@ -207,7 +207,7 @@ export function OwnerMediaPreviews({
         };
 
       if (videoFile) {
-        const uploaded = await uploadFileDirectToR2(videoFile, "videos", {
+        const uploaded = await uploadFileDirectToR2(videoFile, "clips", {
           signal: controller.signal,
           onProgress: track("Video"),
         });

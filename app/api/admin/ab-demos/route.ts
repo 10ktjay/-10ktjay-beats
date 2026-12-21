@@ -62,14 +62,14 @@ export async function POST(request: Request) {
     );
   }
 
-  const rawUrl = String(body?.rawUrl ?? "").trim() || publicUrlForKey(rawKey) || "";
-  const masterUrl = String(body?.masterUrl ?? "").trim() || publicUrlForKey(masterKey) || "";
+  const rawUrl = String(body?.rawUrl ?? "").trim() || publicUrlForKey(rawKey) || `r2://${rawKey}`;
+  const masterUrl =
+    String(body?.masterUrl ?? "").trim() || publicUrlForKey(masterKey) || `r2://${masterKey}`;
   if (!rawUrl || !masterUrl) {
     return Response.json(
       {
         ok: false,
-        error:
-          "Public R2 URL missing for uploaded keys. Set NEXT_PUBLIC_R2_PUBLIC_URL or R2_PUBLIC_URL on Vercel Production.",
+        error: "Media URL missing for uploaded keys. Re-upload via /api/admin/r2/presign.",
       },
       { status: 503 },
     );

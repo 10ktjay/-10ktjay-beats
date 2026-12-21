@@ -9,6 +9,7 @@ import { DAW_OPTIONS, DEFAULT_NOTIFICATIONS } from "@/lib/account-data";
 import type { Beat } from "@/lib/types";
 import { normalizePermissions } from "@/lib/auth/permissions";
 import type { AuthUser } from "@/lib/auth-types";
+import { rewriteStoredMediaUrl } from "@/lib/r2";
 import {
   activityKindFromCategory,
   boolToNotifications,
@@ -68,7 +69,7 @@ export function mapProfileToUser(row: ProfileRow): AuthUser {
     lastName: row.last_name?.trim() || "",
     bio: row.bio?.trim() || "",
     location: row.location?.trim() || "",
-    avatarUrl: row.avatar_url?.trim() || null,
+    avatarUrl: rewriteStoredMediaUrl(row.avatar_url) || null,
     socialInstagram: row.social_instagram?.trim() || "",
     socialX: row.social_x?.trim() || "",
     creatorRole,

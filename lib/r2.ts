@@ -10,7 +10,15 @@ import {
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { randomUUID } from "crypto";
+import {
+  isR2HostedUrl,
+  looksLikeR2ObjectKey,
+  mediaProxyPathForKey,
+} from "@/lib/r2-public-media";
 import { resolveContentType } from "@/lib/safe-upload";
+
+/** Short-lived signed GET for legacy previews / non-proxy public media. */
+export const R2_SIGNED_PLAYBACK_TTL_SECONDS = 60 * 60;
 
 /** Files at or above this size use S3/R2 multipart instead of a single PUT. */
 export const R2_MULTIPART_THRESHOLD_BYTES = 100 * 1024 * 1024;
@@ -65,11 +73,6 @@ function buildKey(folder: string, filename: string) {
   return `${folder}/${stamp}/${randomUUID()}-${sanitizeFilename(filename)}`;
 }
 
-function publicUrlFor(key: string, publicBase: string) {
-  if (!publicBase) return null;
-  return `${publicBase.replace(/\/$/, "")}/${key.replace(/^\//, "")}`;
-}
-
 function createR2Client(config: NonNullable<ReturnType<typeof getR2Config>>) {
   return new S3Client({
     region: "auto",
@@ -81,28 +84,42 @@ function createR2Client(config: NonNullable<ReturnType<typeof getR2Config>>) {
   });
 }
 
-/** Extract an R2 object key from `r2://…`, a public CDN URL, or a raw key. */
+/** Extract an R2 object key from `r2://…`, `/api/media/…`, a public CDN URL, or a raw key. */
 export function extractR2Key(raw: string | null | undefined): string | null {
   if (!raw) return null;
   const value = raw.trim();
   if (!value) return null;
-  if (value.startsWith("r2://")) return value.slice("r2://".length).replace(/^\//, "") || null;
+  if (value.startsWith("r2://")) return value.slice("r2://".length).replace(/^\/+/, "") || null;
+
+  if (value.startsWith("/api/media/")) {
+    try {
+      return decodeURIComponent(value.slice("/api/media/".length).replace(/^\/+/, "")) || null;
+    } catch {
+      return value.slice("/api/media/".length).replace(/^\/+/, "") || null;
+    }
+  }
 
   const publicBase = getR2PublicBase();
   if (publicBase && value.startsWith(publicBase.replace(/\/$/, ""))) {
-    return value.slice(publicBase.replace(/\/$/, "").length).replace(/^\//, "") || null;
+    return value.slice(publicBase.replace(/\/$/, "").length).replace(/^\/+/, "") || null;
   }
 
   try {
     const url = new URL(value);
-    const path = url.pathname.replace(/^\//, "");
-    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc|newsletter)\//.test(path)) {
+    if (url.pathname.startsWith("/api/media/")) {
+      try {
+        return decodeURIComponent(url.pathname.slice("/api/media/".length).replace(/^\/+/, "")) || null;
+      } catch {
+        return url.pathname.slice("/api/media/".length).replace(/^\/+/, "") || null;
+      }
+    }
+    const path = url.pathname.replace(/^\/+/, "");
+    // Only treat URL paths as keys for R2 hosts (or configured public base above).
+    if (isR2HostedUrl(value) && path && !path.includes("..")) {
       return path;
     }
   } catch {
-    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc|newsletter)\//.test(value)) {
-      return value;
-    }
+    if (looksLikeR2ObjectKey(value)) return value.replace(/^\/+/, "");
   }
   return null;
 }
@@ -129,15 +146,28 @@ export async function resolvePlayableUrl(
   r2Key?: string | null,
 ): Promise<string | null> {
   const raw = (urlOrKey || "").trim();
-  if (/^https?:\/\//i.test(raw) && !raw.startsWith("r2://")) return raw;
+  if (raw.startsWith("/api/media/")) return raw;
 
-  const key = (r2Key && r2Key.trim()) || extractR2Key(raw);
-  if (!key) return raw && /^https?:\/\//i.test(raw) ? raw : null;
+  const keyArg = (r2Key || "").trim().replace(/^\/+/, "");
+  const fromRaw = extractR2Key(raw);
+  const key = keyArg || fromRaw || null;
 
-  const publicBase = getR2PublicBase();
-  if (publicBase) return publicUrlFor(key, publicBase);
+  const publicBase = getR2PublicBase().replace(/\/$/, "");
+  const isLegacyPublicBase = Boolean(publicBase && raw.startsWith(publicBase));
 
-  return getSignedR2Url(key);
+  // External https (YouTube, etc.) — keep as-is when it is not an R2 public URL.
+  if (/^https?:\/\//i.test(raw) && !isR2HostedUrl(raw) && !isLegacyPublicBase && !keyArg) {
+    return raw;
+  }
+
+  if (!key) return null;
+
+  const proxy = mediaProxyPathForKey(key);
+  if (proxy) return proxy;
+
+  // Legacy previews under beats/packs/vault/videos/ab-demos/reactions: short-lived signed GET.
+  // Paid masters still ship only via purchase/freebie signed download routes.
+  return getSignedR2Url(key, R2_SIGNED_PLAYBACK_TTL_SECONDS);
 }
 
 /**
@@ -152,6 +182,8 @@ export type R2Folder =
   | "vault"
   | "covers"
   | "videos"
+  | "clips"
+  | "previews"
   | "ab-demos"
   | "avatars"
   | "misc"
@@ -215,12 +247,11 @@ export async function createPresignedPutUpload(input: {
       }),
       { expiresIn: input.expiresIn ?? 60 * 10 },
     );
-    const publicBase = config.publicBase || getR2PublicBase();
     return {
       ok: true,
       key,
       uploadUrl,
-      publicUrl: publicUrlFor(key, publicBase),
+      publicUrl: publicUrlForKey(key),
       contentType,
     };
   } catch (err) {
@@ -230,8 +261,81 @@ export async function createPresignedPutUpload(input: {
   }
 }
 
+/**
+ * Browser-facing URL for an object key.
+ * Allowlisted public media → `/api/media/...` (no r2.dev dependency).
+ * Private prefixes (beats/packs/vault/…) → null; use signed download after purchase.
+ */
 export function publicUrlForKey(key: string): string | null {
-  return publicUrlFor(key, getR2PublicBase());
+  const normalized = (key || "").replace(/^\/+/, "");
+  if (!normalized) return null;
+  return mediaProxyPathForKey(normalized);
+}
+
+/**
+ * Sync rewrite of stored cover/avatar/preview URLs that still point at *.r2.dev
+ * (or a configured public base) onto `/api/media/...` when the key is allowlisted.
+ */
+export function rewriteStoredMediaUrl(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (trimmed.startsWith("/api/media/")) return trimmed;
+  const key = extractR2Key(trimmed);
+  const proxy = mediaProxyPathForKey(key);
+  if (proxy) return proxy;
+  return trimmed;
+}
+
+export type R2ObjectStream = {
+  body: ReadableStream<Uint8Array> | NodeJS.ReadableStream;
+  contentType: string | null;
+  contentLength: number | null;
+  etag: string | null;
+  acceptRanges: string | null;
+  contentRange: string | null;
+  lastModified: Date | null;
+  statusCode: number;
+};
+
+/** Stream an object from R2 (optional HTTP Range). Caller must enforce key allowlists. */
+export async function getR2ObjectStream(
+  key: string,
+  rangeHeader?: string | null,
+): Promise<R2ObjectStream | null> {
+  const config = getR2Config();
+  const normalized = key.replace(/^\/+/, "");
+  if (!config || !normalized || normalized.includes("..")) return null;
+
+  try {
+    const client = createR2Client(config);
+    const result = await client.send(
+      new GetObjectCommand({
+        Bucket: config.bucket,
+        Key: normalized,
+        ...(rangeHeader ? { Range: rangeHeader } : {}),
+      }),
+    );
+    if (!result.Body) return null;
+
+    const body = result.Body as ReadableStream<Uint8Array> | NodeJS.ReadableStream;
+    const statusCode = rangeHeader && result.ContentRange ? 206 : 200;
+    return {
+      body,
+      contentType: result.ContentType ?? null,
+      contentLength: typeof result.ContentLength === "number" ? result.ContentLength : null,
+      etag: result.ETag ?? null,
+      acceptRanges: result.AcceptRanges ?? "bytes",
+      contentRange: result.ContentRange ?? null,
+      lastModified: result.LastModified ?? null,
+      statusCode,
+    };
+  } catch (err) {
+    const name = err && typeof err === "object" && "name" in err ? String((err as { name: string }).name) : "";
+    if (name === "NoSuchKey" || name === "NotFound") return null;
+    console.error("[r2:get]", normalized, err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 export type MultipartInitResult =
@@ -288,7 +392,7 @@ export async function initiateMultipartUpload(input: {
       ok: true,
       key,
       uploadId: result.UploadId,
-      publicUrl: publicUrlFor(key, config.publicBase || getR2PublicBase()),
+      publicUrl: publicUrlForKey(key),
       contentType,
       partSize,
       partCount,
@@ -397,7 +501,7 @@ export async function completeMultipartUpload(input: {
     return {
       ok: true,
       key,
-      publicUrl: publicUrlFor(key, config.publicBase || getR2PublicBase()),
+      publicUrl: publicUrlForKey(key),
     };
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not complete multipart upload.";
@@ -468,10 +572,10 @@ export async function uploadToR2(
       }),
     );
 
-    const publicBase = config.publicBase || getR2PublicBase();
-    let url = publicUrlFor(key, publicBase);
+    let url = publicUrlForKey(key);
     if (!url) {
-      url = await getSignedR2Url(key);
+      // Private prefixes: keep a stable key ref; signed URLs are minted at read/purchase time.
+      url = `r2://${key}`;
     }
 
     return {

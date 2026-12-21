@@ -72,7 +72,12 @@ export function classifyVideoUrl(url: string): { kind: EmbedKind; embedUrl: stri
     return { kind: "youtube", embedUrl: `https://www.youtube.com/embed/${yt[1]}?rel=0&modestbranding=1` };
   }
 
-  if (/\.(mp4|webm|ogg)(\?|$)/i.test(trimmed) || trimmed.includes("r2.dev") || trimmed.includes("cloudflarestorage")) {
+  if (
+    /\.(mp4|webm|ogg)(\?|$)/i.test(trimmed) ||
+    trimmed.includes("/api/media/") ||
+    trimmed.includes("r2.dev") ||
+    trimmed.includes("cloudflarestorage")
+  ) {
     return { kind: "direct", embedUrl: trimmed };
   }
 

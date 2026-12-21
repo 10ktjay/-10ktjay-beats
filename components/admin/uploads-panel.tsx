@@ -174,7 +174,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         }
       }
       if (preview) {
-        const uploaded = await uploadFileDirectToR2(preview, primaryFolder(kind), {
+        const uploaded = await uploadFileDirectToR2(preview, "previews", {
           signal: controller.signal,
           onProgress: track("Preview"),
         });
@@ -182,7 +182,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         previewUrl = uploaded.url;
       }
       if (layersPreview) {
-        const uploaded = await uploadFileDirectToR2(layersPreview, primaryFolder(kind), {
+        const uploaded = await uploadFileDirectToR2(layersPreview, "previews", {
           signal: controller.signal,
           onProgress: track("Layers"),
         });

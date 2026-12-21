@@ -13,6 +13,8 @@ export const R2_PRESIGN_FOLDERS = new Set<R2Folder>([
   "vault",
   "covers",
   "videos",
+  "clips",
+  "previews",
   "ab-demos",
   "avatars",
   "misc",
@@ -22,6 +24,8 @@ export const R2_PRESIGN_FOLDERS = new Set<R2Folder>([
 /** Admin folders allow multi‑GB packs/videos via multipart; public caps stay tighter. */
 export const R2_PRESIGN_MAX_BYTES: Record<R2Folder, number> = {
   videos: 2 * 1024 * 1024 * 1024,
+  clips: 2 * 1024 * 1024 * 1024,
+  previews: 80 * 1024 * 1024,
   "ab-demos": 500 * 1024 * 1024,
   beats: 500 * 1024 * 1024,
   packs: 2 * 1024 * 1024 * 1024,
@@ -40,6 +44,8 @@ export const ADMIN_R2_FOLDERS = new Set<R2Folder>([
   "vault",
   "covers",
   "videos",
+  "clips",
+  "previews",
   "ab-demos",
   "newsletter",
 ]);
@@ -76,8 +82,10 @@ export function adminFolderPermission(folder: R2Folder): PermissionKey | null {
     case "packs":
     case "vault":
     case "covers":
+    case "previews":
       return "beats_edit";
     case "videos":
+    case "clips":
     case "ab-demos":
       return "media_previews";
     case "newsletter":
@@ -174,7 +182,7 @@ export async function handleR2PresignRequest(request: Request) {
       {
         ok: false,
         error:
-          "R2 is not configured on the server. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME (or R2_BUCKET), optional R2_ENDPOINT, and NEXT_PUBLIC_R2_PUBLIC_URL (or R2_PUBLIC_URL).",
+          "R2 is not configured on the server. Set R2_ACCOUNT_ID, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY, R2_BUCKET_NAME (or R2_BUCKET), and optional R2_ENDPOINT.",
       },
       { status: 503 },
     );
