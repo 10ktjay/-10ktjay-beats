@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { BookStudio } from "@/components/book-studio";
 import { BRAND_NAME } from "@/lib/brand";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -46,5 +47,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function BookPage() {
-  return <BookStudio />;
+  return (
+    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-16 text-sm text-muted">Loading booking…</div>}>
+      <BookStudio />
+    </Suspense>
+  );
 }

@@ -1,6 +1,6 @@
 import { requireOwnerSession } from "@/lib/auth/require-admin";
 import { enforceRateLimit } from "@/lib/rate-limit";
-import { runOwnerAssistant } from "@/lib/owner/assistant";
+import { mapGeminiFailure, preferredGeminiModel, runOwnerAssistant } from "@/lib/owner/assistant";
 
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "owner-assistant", 20, 10 * 60 * 1000);
@@ -21,6 +21,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, reply: result.reply, proposals: result.proposals });
   } catch (err) {
     console.error("[assistant]", err instanceof Error ? err.message : err);
-    return Response.json({ ok: false, error: "The assistant could not answer." }, { status: 502 });
+    const mapped = mapGeminiFailure(err, preferredGeminiModel());
+    return Response.json({ ok: false, error: mapped.error }, { status: mapped.status });
   }
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Suspense, startTransition, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ALL_BOOK_PACKAGES,
@@ -68,6 +68,14 @@ function BookStudioInner() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [pending, setPending] = useState(false);
+  // Deterministic SSR/prerender clock; Date.now() only after mount (Next cacheComponents).
+  const [nowMs, setNowMs] = useState(0);
+
+  useEffect(() => {
+    startTransition(() => {
+      setNowMs(Date.now());
+    });
+  }, []);
 
   const mixPackages = useMemo(
     () => livePackages.filter((pkg) => pkg.category === "mix"),
@@ -127,10 +135,10 @@ function BookStudioInner() {
     livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
   const isMix = selected.category === "mix";
   const rushFee = rush ? selected.rush : 0;
-  const selectedPriced = resolvePackagePrice(selected, siteSettings);
+  const selectedPriced = resolvePackagePrice(selected, siteSettings, nowMs);
   const total = selectedPriced.amount + rushFee;
   const due = payment === "full" ? total : total / 2;
-  const dateWarning = dateInsideWindow(date, selected.days, rush);
+  const dateWarning = dateInsideWindow(date, selected.days, rush, nowMs);
 
   const catalog = useMemo(() => {
     if (tab === "mix") return mixPackages.length ? mixPackages : PACKAGES;
@@ -398,6 +406,7 @@ function BookStudioInner() {
               selectedId={packageId}
               onSelect={setPackageId}
               settings={siteSettings}
+              nowMs={nowMs}
             />
           </div>
         </>
@@ -414,6 +423,7 @@ function BookStudioInner() {
                   onSelect={setPackageId}
                   featured={popularIds.includes(item.id)}
                   settings={siteSettings}
+                  nowMs={nowMs}
                 />
               ))}
             </div>
@@ -430,6 +440,7 @@ function BookStudioInner() {
                     onSelect={setPackageId}
                     featured={popularIds.includes(item.id)}
                     settings={siteSettings}
+                    nowMs={nowMs}
                   />
                 ))}
             </div>
@@ -447,6 +458,7 @@ function BookStudioInner() {
                   onSelect={setPackageId}
                   featured={popularIds.includes(item.id) || item.id === "remote-drop"}
                   settings={siteSettings}
+                  nowMs={nowMs}
                 />
               ))}
             </div>
@@ -499,7 +511,7 @@ function BookStudioInner() {
               className={inputClass}
             >
               {catalog.map((item) => {
-                const priced = resolvePackagePrice(item, siteSettings);
+                const priced = resolvePackagePrice(item, siteSettings, nowMs);
                 return (
                   <option key={item.id} value={item.id}>
                     {item.name} · {money(priced.amount)} · {packageTurnaroundLabel(item)}
@@ -690,11 +702,13 @@ function PackageTable({
   selectedId,
   onSelect,
   settings,
+  nowMs,
 }: {
   items: MixPackage[];
   selectedId: string;
   onSelect: (id: string) => void;
   settings: SiteSettings;
+  nowMs: number;
 }) {
   return (
     <div className="border border-line bg-panel">
@@ -712,7 +726,7 @@ function PackageTable({
         <tbody>
           {items.map((item) => {
             const active = item.id === selectedId;
-            const priced = resolvePackagePrice(item, settings);
+            const priced = resolvePackagePrice(item, settings, nowMs);
             return (
               <tr
                 key={item.id}
@@ -748,14 +762,16 @@ function PackageCard({
   onSelect,
   featured,
   settings,
+  nowMs,
 }: {
   item: MixPackage;
   active: boolean;
   onSelect: (id: string) => void;
   featured?: boolean;
   settings: SiteSettings;
+  nowMs: number;
 }) {
-  const priced = resolvePackagePrice(item, settings);
+  const priced = resolvePackagePrice(item, settings, nowMs);
   return (
     <button
       type="button"
@@ -799,10 +815,10 @@ function PackageCard({
   );
 }
 
-function dateInsideWindow(date: string, turnaround: number, rush: boolean) {
-  if (!date || rush) return "";
+function dateInsideWindow(date: string, turnaround: number, rush: boolean, nowMs: number) {
+  if (!date || rush || !nowMs) return "";
   const target = new Date(`${date}T00:00:00`);
-  const today = new Date();
+  const today = new Date(nowMs);
   today.setHours(0, 0, 0, 0);
   const days = Math.round((target.getTime() - today.getTime()) / 86400000);
   if (days < turnaround) {
