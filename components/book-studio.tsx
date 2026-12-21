@@ -11,6 +11,7 @@ import {
   PACKAGES,
   STUDIO_EMAIL,
   VIDEO_PACKAGES,
+  clipPackSaveVsSingles,
   packageById,
   packageNeedsStems,
   packageTurnaroundLabel,
@@ -26,7 +27,7 @@ import { SalePrice } from "@/components/sale-price";
 import { StudioShowcase } from "@/components/studio-showcase";
 import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { TipJarButton } from "@/components/tip-jar";
-import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
+import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } from "@/components/ui";
 
 type TabId = "mix" | "video";
 type Payment = "deposit" | "full";
@@ -50,7 +51,7 @@ function BookStudioInner() {
   const tab = parseTab(searchParams.get("tab"));
 
   const [livePackages, setLivePackages] = useState<MixPackage[]>(ALL_BOOK_PACKAGES);
-  const [popularIds, setPopularIds] = useState<string[]>(["remote-drop"]);
+  const [popularIds, setPopularIds] = useState<string[]>(["clip-6", "clip-20", "remote-drop"]);
   const [consentCopy, setConsentCopy] = useState("");
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [packageId, setPackageId] = useState<string>(tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id);
@@ -255,7 +256,7 @@ function BookStudioInner() {
   }
 
   const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 65;
-  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 10;
+  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 14;
   const bundleFrom = (bundlePackages[0] ?? BUNDLE_PACKAGES[0])?.price ?? 700;
 
   return (
@@ -270,7 +271,7 @@ function BookStudioInner() {
           Book Me
         </h1>
         <p className="relative mt-3 max-w-2xl text-sm leading-6 text-[#E5E7EB] sm:text-base">
-          Flat-rate mix &amp; master, video clips, and remote video edits. Pick a package, send stems or footage,
+          Flat-rate mix &amp; master, video clips, and video editing. Pick a package, send stems or footage,
           pay 50% deposit or in full — no on-location shoots.
         </p>
         <div className="relative mt-5 flex flex-wrap gap-2 text-[11px] font-semibold sm:text-xs">
@@ -361,7 +362,7 @@ function BookStudioInner() {
         <div className="mt-8">
           <h2 className="font-display text-lg font-semibold text-foreground">Recent work samples</h2>
           <p className="mt-1 text-sm text-secondary">
-            Remote editing only — Video Clips, Visualizer / Lyric Video, and Video Editing using your footage.
+            Client footage only — Video Clips, Visualizer / Lyric Video, and Video Editing.
           </p>
           <VideoPreviewShowcase
             onBookStyle={(nextPackageId) => {
@@ -434,6 +435,7 @@ function BookStudioInner() {
                   active={item.id === packageId}
                   onSelect={setPackageId}
                   featured={popularIds.includes(item.id)}
+                  savings={clipPackSaveVsSingles(item)}
                   settings={siteSettings}
                   nowMs={nowMs}
                 />
@@ -459,9 +461,25 @@ function BookStudioInner() {
           </div>
 
           <div className="mt-8">
-            <h2 className="font-display text-lg font-semibold text-foreground">Package Deals / Bundles</h2>
-            <p className="mt-1 text-sm text-secondary">Remote release packs — no music video shoots included.</p>
+            <h2 className="font-display text-lg font-semibold text-foreground">Bundle &amp; Save</h2>
+            <p className="mt-1 text-sm text-secondary">
+              Clip packs and release bundles — savings vs $14 singles; no music video shoots included.
+            </p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              {(clipPackages.length ? clipPackages : CLIP_PACKAGES)
+                .filter((item) => item.id === "clip-6" || item.id === "clip-20")
+                .map((item) => (
+                  <PackageCard
+                    key={item.id}
+                    item={item}
+                    active={item.id === packageId}
+                    onSelect={setPackageId}
+                    featured
+                    savings={clipPackSaveVsSingles(item)}
+                    settings={siteSettings}
+                    nowMs={nowMs}
+                  />
+                ))}
               {(bundlePackages.length ? bundlePackages : BUNDLE_PACKAGES).map((item) => (
                 <PackageCard
                   key={item.id}
@@ -469,6 +487,7 @@ function BookStudioInner() {
                   active={item.id === packageId}
                   onSelect={setPackageId}
                   featured={popularIds.includes(item.id) || item.id === "remote-drop"}
+                  wide
                   settings={siteSettings}
                   nowMs={nowMs}
                 />
@@ -653,10 +672,10 @@ function BookStudioInner() {
                 />
               </Field>
               <div className="rounded-xl border border-line bg-canvas p-4 text-sm leading-6 text-secondary">
-                <p className="font-semibold text-foreground">Remote delivery only</p>
+                <p className="font-semibold text-foreground">Client footage only</p>
                 <p className="mt-2">
-                  Share finished audio and client footage via the footage link. There is no shoot location — all video
-                  services are remote edit, visualizer, and video clips.
+                  Share finished audio and client footage via the footage link. There is no shoot location — video
+                  services are video clips, visualizer, and video editing.
                 </p>
               </div>
             </div>
@@ -798,6 +817,8 @@ function PackageCard({
   active,
   onSelect,
   featured,
+  wide,
+  savings,
   settings,
   nowMs,
 }: {
@@ -805,10 +826,13 @@ function PackageCard({
   active: boolean;
   onSelect: (id: string) => void;
   featured?: boolean;
+  wide?: boolean;
+  savings?: number | null;
   settings: SiteSettings;
   nowMs: number;
 }) {
   const priced = resolvePackagePrice(item, settings, nowMs);
+  const saveAmount = savings ?? null;
   return (
     <button
       type="button"
@@ -818,7 +842,7 @@ function PackageCard({
         active || featured
           ? "border-[#E11D2E] shadow-[0_0_24px_rgba(225,29,46,0.22)]"
           : "border-white/[0.1]",
-        featured && "sm:col-span-2",
+        wide && "sm:col-span-2",
       )}
     >
       <div className="flex items-start justify-between gap-3">
@@ -828,6 +852,7 @@ function PackageCard({
               {item.name}
             </p>
             {featured ? <PopularBadge /> : null}
+            {saveAmount != null ? <SavingsBadge amount={saveAmount} /> : null}
           </div>
           <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{item.summary}</p>
         </div>

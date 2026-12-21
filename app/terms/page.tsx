@@ -28,8 +28,8 @@ export default function TermsPage() {
       <LegalBlock title="Bookings and memberships">
         <p>
           Mixing &amp; mastering (including Full Album Mix &amp; Master), Video Clip tiers, Visualizer / Lyric Video,
-          Video Editing, and the Complete Remote Drop Bundle are flat rate, with an optional
-          rush fee. A 50% deposit holds the date. Pay in full is available at booking. Video services are remote-only:
+          Video Editing, and the Complete Video Clip Drop Bundle are flat rate, with an optional
+          rush fee. A 50% deposit holds the date. Pay in full is available at booking. Video services use client footage:
           you supply footage and links — 10K UNDERGROUNDMIX does not provide on-location filming or music video shoots.
           Membership prices and Discord roles are listed on the members page and renew monthly until canceled.
         </p>

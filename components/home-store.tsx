@@ -180,7 +180,7 @@ export function HomeStore() {
                 Mix, master, and clips — flat rates
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
-                Remote delivery with clear turnarounds. Book a package, or jump to the beat rack for leases.
+                Clear turnarounds on mix, master, and video clips. Book a package, or jump to the beat rack for leases.
               </p>
             </div>
             <PackageComparison

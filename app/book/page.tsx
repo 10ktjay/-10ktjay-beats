@@ -6,7 +6,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 const FALLBACK_DESCRIPTION =
-  "Book mixing & mastering or remote video editing, visualizers, and video clips with 10K UNDERGROUNDMIX.";
+  "Book mixing & mastering, video editing, visualizers, and video clips with 10K UNDERGROUNDMIX.";
 
 export async function generateMetadata(): Promise<Metadata> {
   const client = (await createClientOrNull()) ?? createAdminClient();

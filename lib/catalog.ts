@@ -340,13 +340,16 @@ export const PACKAGES: MixPackage[] = [
   },
 ];
 
-/** Video clip tiers (9:16 remote edits). Keep stable ids for bookings / Stripe. */
+/** Single video clip list price — packs quote savings vs this rate. */
+export const VIDEO_CLIP_SINGLE_PRICE = 14;
+
+/** Video clip tiers (9:16 client-footage edits). Keep stable ids for bookings / Stripe. */
 export const CLIP_PACKAGES: MixPackage[] = [
   {
     id: "clip-single",
     category: "video",
     name: "Single Video Clip",
-    price: 10,
+    price: VIDEO_CLIP_SINGLE_PRICE,
     days: 3,
     rush: 15,
     summary: "One vertical video clip with captions and a platform-ready export.",
@@ -355,25 +358,34 @@ export const CLIP_PACKAGES: MixPackage[] = [
   {
     id: "clip-6",
     category: "video",
-    name: "Buy 5, Get 1 Free (6 Clips)",
-    price: 50,
+    name: "6-Clip Pack",
+    price: 60,
     days: 5,
     rush: 15,
-    summary: "Six 9:16 video clips — pay for five, get the sixth free.",
+    summary: "Six 9:16 video clips — save $24 vs buying singles at $14 each.",
     includes: ["6 video clip cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
   },
   {
     id: "clip-20",
     category: "video",
     name: "20-Clip Pack",
-    price: 175,
+    price: 200,
     days: 7,
     rush: 40,
-    summary: "Twenty vertical clips cut from your track and footage for Reels, TikTok, and Shorts.",
+    summary: "Twenty vertical clips for Reels, TikTok, and Shorts — save $80 vs $14 singles.",
     includes: ["20 video clip cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
   },
 ];
-/** Remote-only video services — no on-location filming or music video shoots. */
+
+/** Dollars saved vs buying the same count as Single Video Clip at list price. */
+export function clipPackSaveVsSingles(pkg: Pick<MixPackage, "id" | "price">): number | null {
+  const count = pkg.id === "clip-6" ? 6 : pkg.id === "clip-20" ? 20 : 0;
+  if (!count) return null;
+  const save = Math.round(count * VIDEO_CLIP_SINGLE_PRICE - pkg.price);
+  return save > 0 ? save : null;
+}
+
+/** Video services from client footage — no on-location filming or music video shoots. */
 export const VIDEO_PACKAGES: MixPackage[] = [
   ...CLIP_PACKAGES,
   {
@@ -393,7 +405,7 @@ export const VIDEO_PACKAGES: MixPackage[] = [
     price: 225,
     days: 7,
     rush: 60,
-    summary: "Remote edit using your client footage — no shoot included.",
+    summary: "Edit using your client footage — no shoot included.",
     includes: ["Assembly edit from your footage", "Audio sync to your mix", "Two revisions"],
   },
 ];
@@ -402,13 +414,13 @@ export const BUNDLE_PACKAGES: MixPackage[] = [
   {
     id: "remote-drop",
     category: "bundle",
-    name: "Complete Remote Drop Bundle",
+    name: "Complete Video Clip Drop Bundle",
     price: 700,
     days: 7,
     daysMax: 14,
     rush: 150,
     summary:
-      "Remote-only release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.",
+      "Release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.",
     includes: [
       "1 Beat Lease (Basic)",
       "Mix & Master",

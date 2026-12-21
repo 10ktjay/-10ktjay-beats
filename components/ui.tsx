@@ -64,3 +64,11 @@ export function PopularBadge() {
     </span>
   );
 }
+
+export function SavingsBadge({ amount }: { amount: number }) {
+  return (
+    <span className="inline-flex items-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.08em] text-[#FF8FA3] uppercase">
+      Save ${Math.round(amount)}
+    </span>
+  );
+}
