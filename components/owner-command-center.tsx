@@ -34,7 +34,15 @@ import type {
   SiteSection,
   SiteSettings,
 } from "@/lib/site-cms";
-import { DEFAULT_SITE_SETTINGS, SALE_CATEGORIES, mergeMasterSale, mergeSettings } from "@/lib/site-cms";
+import {
+  DEFAULT_SITE_SETTINGS,
+  FAQ_CATEGORIES,
+  SALE_CATEGORIES,
+  faqCategoryLabel,
+  mergeMasterSale,
+  mergeSettings,
+  type FaqCategoryId,
+} from "@/lib/site-cms";
 
 type PromoFormState = {
   code: string;
@@ -335,7 +343,11 @@ export function OwnerCommandCenter() {
     rush: "35",
     includes: "",
   });
-  const [newFaq, setNewFaq] = useState({ question: "", answer: "" });
+  const [newFaq, setNewFaq] = useState<{ question: string; answer: string; category: FaqCategoryId }>({
+    question: "",
+    answer: "",
+    category: "beats-licensing",
+  });
   const [promoForm, setPromoForm] = useState<PromoFormState>(EMPTY_PROMO_FORM);
   const [editingPromoId, setEditingPromoId] = useState<string | null>(null);
 
@@ -728,10 +740,44 @@ export function OwnerCommandCenter() {
         return;
       }
       setFaqs((rows) => [...rows, data.faq!]);
-      setNewFaq({ question: "", answer: "" });
+      setNewFaq({ question: "", answer: "", category: "beats-licensing" });
       flash("ok", "FAQ added.");
     } catch {
       flash("error", "FAQ create failed.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function loadRecommendedFaqs() {
+    if (faqs.length > 0) {
+      const ok = window.confirm(
+        "This adds the 12 recommended FAQs without deleting or overwriting your current ones. Continue?",
+      );
+      if (!ok) return;
+    }
+    setPending(true);
+    try {
+      const response = await fetch("/api/owner/faqs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seedRecommended: true }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        inserted?: FaqRow[];
+        count?: number;
+        error?: string;
+      } | null;
+      if (!response.ok || !data?.ok) {
+        flash("error", data?.error ?? "Could not load recommended FAQs.");
+        return;
+      }
+      const inserted = data.inserted ?? [];
+      if (inserted.length) setFaqs((rows) => [...rows, ...inserted]);
+      flash("ok", `Added ${data.count ?? inserted.length} recommended FAQ${(data.count ?? inserted.length) === 1 ? "" : "s"}.`);
+    } catch {
+      flash("error", "Could not load recommended FAQs.");
     } finally {
       setPending(false);
     }
@@ -1412,7 +1458,36 @@ export function OwnerCommandCenter() {
               onChange={selectSub}
             />
             <OccSubPanel when="add" active={sub}>
+              <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/25 p-3">
+                <p className="mr-auto text-sm text-[#D1D5DB]">
+                  Seed only runs when the table is empty. Use this to append the 12 recommended FAQs without overwriting
+                  existing rows.
+                </p>
+                <button
+                  type="button"
+                  className={ghostButton}
+                  disabled={pending}
+                  onClick={() => void loadRecommendedFaqs()}
+                >
+                  Load Recommended FAQs
+                </button>
+              </div>
               <form onSubmit={createFaq} className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">
+                <Field label="Category">
+                  <select
+                    className={inputClass}
+                    value={newFaq.category}
+                    onChange={(e) =>
+                      setNewFaq((f) => ({ ...f, category: e.target.value as FaqCategoryId }))
+                    }
+                  >
+                    {FAQ_CATEGORIES.map((cat) => (
+                      <option key={cat.id} value={cat.id}>
+                        {cat.label}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
                 <Field label="Question">
                   <input
                     className={inputClass}
@@ -1436,6 +1511,17 @@ export function OwnerCommandCenter() {
               </form>
             </OccSubPanel>
             <OccSubPanel when="manage" active={sub}>
+              <div className="mb-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className={ghostButton}
+                  disabled={pending}
+                  onClick={() => void loadRecommendedFaqs()}
+                >
+                  Load Recommended FAQs
+                </button>
+                <span className="text-xs text-[#9CA3AF]">Appends — never deletes existing CMS rows.</span>
+              </div>
               <ul className="space-y-3">
                 {sortedFaqs.map((faq, index) => (
                   <li key={faq.id} className="rounded-xl border border-white/10 bg-black/25 p-3">
@@ -1451,14 +1537,32 @@ export function OwnerCommandCenter() {
                         className={ghostButton}
                         onClick={() => void patchFaq(faq.id, { is_active: !faq.is_active })}
                       >
-                        {faq.is_active ? "Active" : "Off"}
+                        {faq.is_active ? "Published" : "Hidden"}
                       </button>
                       <button type="button" className={ghostButton} onClick={() => void deleteFaq(faq.id)}>
                         Delete
                       </button>
                     </div>
+                    <p className="mb-2 text-[11px] uppercase tracking-[0.14em] text-[#9CA3AF]">
+                      {faqCategoryLabel(faq.category)}
+                    </p>
+                    <Field label="Category">
+                      <select
+                        className={inputClass}
+                        value={faq.category}
+                        onChange={(e) =>
+                          void patchFaq(faq.id, { category: e.target.value as FaqCategoryId })
+                        }
+                      >
+                        {FAQ_CATEGORIES.map((cat) => (
+                          <option key={cat.id} value={cat.id}>
+                            {cat.label}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
                     <input
-                      className={inputClass}
+                      className={`${inputClass} mt-2`}
                       defaultValue={faq.question}
                       onBlur={(e) => {
                         if (e.target.value !== faq.question) void patchFaq(faq.id, { question: e.target.value });
@@ -1474,7 +1578,11 @@ export function OwnerCommandCenter() {
                     />
                   </li>
                 ))}
-                {!sortedFaqs.length ? <p className="text-sm text-[#D1D5DB]">No FAQs yet — add one first.</p> : null}
+                {!sortedFaqs.length ? (
+                  <p className="text-sm text-[#D1D5DB]">
+                    No FAQs yet — add one, or click Load Recommended FAQs.
+                  </p>
+                ) : null}
               </ul>
             </OccSubPanel>
           </div>

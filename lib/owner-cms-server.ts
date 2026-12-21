@@ -5,6 +5,7 @@ import {
   DEFAULT_SITE_SETTINGS,
   mapPackageRow,
   mergeSettings,
+  normalizeFaqCategory,
   packagesFromStatic,
   type FaqRow,
   type PromoRow,
@@ -59,14 +60,7 @@ export async function ensureCmsSeeded(admin: SupabaseClient) {
 
   const { count: faqCount } = await admin.from("faqs").select("id", { count: "exact", head: true });
   if (!faqCount) {
-    await admin.from("faqs").insert(
-      DEFAULT_FAQS.map((faq) => ({
-        question: faq.question,
-        answer: faq.answer,
-        is_active: true,
-        sort_order: faq.sort_order,
-      })),
-    );
+    await admin.from("faqs").insert(recommendedFaqInsertRows());
   }
 
   const { count: promoCount } = await admin.from("promo_codes").select("id", { count: "exact", head: true });
@@ -104,6 +98,64 @@ export async function loadSections(admin: SupabaseClient): Promise<SiteSection[]
   }));
 }
 
+export function recommendedFaqInsertRows(startOrder = 0) {
+  return DEFAULT_FAQS.map((faq, index) => ({
+    question: faq.question,
+    answer: faq.answer,
+    category: faq.category,
+    is_active: true,
+    sort_order: startOrder + index,
+  }));
+}
+
+export function mapFaqRow(row: Record<string, unknown>): FaqRow {
+  return {
+    id: String(row.id),
+    question: String(row.question ?? ""),
+    answer: String(row.answer ?? ""),
+    category: normalizeFaqCategory(row.category),
+    is_active: row.is_active !== false,
+    sort_order: Number(row.sort_order ?? 0),
+  };
+}
+
+/** Insert recommended FAQs without deleting existing rows. */
+export async function insertRecommendedFaqs(
+  admin: SupabaseClient,
+  options?: { onlyIfEmpty?: boolean },
+): Promise<{ inserted: FaqRow[]; skipped: boolean; reason?: string }> {
+  const { count } = await admin.from("faqs").select("id", { count: "exact", head: true });
+  const existing = count ?? 0;
+  if (options?.onlyIfEmpty && existing > 0) {
+    return { inserted: [], skipped: true, reason: "FAQs already exist." };
+  }
+
+  const { data: maxRow } = await admin
+    .from("faqs")
+    .select("sort_order")
+    .order("sort_order", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const startOrder = existing > 0 ? Number(maxRow?.sort_order ?? existing - 1) + 1 : 0;
+  const rows = recommendedFaqInsertRows(startOrder);
+  let { data, error } = await admin.from("faqs").insert(rows).select("*");
+  if (error && /category/i.test(error.message)) {
+    // Column not pasted yet — insert without category so seed still works.
+    const legacy = rows.map((row) => ({
+      question: row.question,
+      answer: row.answer,
+      is_active: row.is_active,
+      sort_order: row.sort_order,
+    }));
+    ({ data, error } = await admin.from("faqs").insert(legacy).select("*"));
+  }
+  if (error) throw new Error(error.message);
+  return {
+    inserted: (data ?? []).map((row) => mapFaqRow(row as Record<string, unknown>)),
+    skipped: false,
+  };
+}
+
 export async function loadFaqs(admin: SupabaseClient, activeOnly = false): Promise<FaqRow[]> {
   let query = admin.from("faqs").select("*").order("sort_order", { ascending: true });
   if (activeOnly) query = query.eq("is_active", true);
@@ -113,17 +165,12 @@ export async function loadFaqs(admin: SupabaseClient, activeOnly = false): Promi
       id: `fallback-${index}`,
       question: faq.question,
       answer: faq.answer,
+      category: faq.category,
       is_active: true,
       sort_order: faq.sort_order,
     }));
   }
-  return data.map((row) => ({
-    id: String(row.id),
-    question: String(row.question),
-    answer: String(row.answer),
-    is_active: row.is_active !== false,
-    sort_order: Number(row.sort_order ?? 0),
-  }));
+  return data.map((row) => mapFaqRow(row as Record<string, unknown>));
 }
 
 export async function loadPromos(admin: SupabaseClient): Promise<PromoRow[]> {

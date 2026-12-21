@@ -96,13 +96,45 @@ export type SiteSection = {
   sort_order: number;
 };
 
+export type FaqCategoryId =
+  | "beats-licensing"
+  | "mixing-bookings"
+  | "reactions-community"
+  | "payments-support";
+
 export type FaqRow = {
   id: string;
   question: string;
   answer: string;
+  category: FaqCategoryId;
   is_active: boolean;
   sort_order: number;
 };
+
+export const FAQ_CATEGORIES: Array<{ id: FaqCategoryId; label: string }> = [
+  { id: "beats-licensing", label: "Beats & Licensing" },
+  { id: "mixing-bookings", label: "Mixing/Mastering & Bookings" },
+  { id: "reactions-community", label: "Reactions/Map & Community" },
+  { id: "payments-support", label: "Payments/Promo/Support" },
+];
+
+export function isFaqCategoryId(value: unknown): value is FaqCategoryId {
+  return (
+    value === "beats-licensing" ||
+    value === "mixing-bookings" ||
+    value === "reactions-community" ||
+    value === "payments-support"
+  );
+}
+
+export function faqCategoryLabel(id: FaqCategoryId | string | null | undefined) {
+  const match = FAQ_CATEGORIES.find((row) => row.id === id);
+  return match?.label ?? "General";
+}
+
+export function normalizeFaqCategory(value: unknown): FaqCategoryId {
+  return isFaqCategoryId(value) ? value : "beats-licensing";
+}
 
 export type ServicePackageRow = MixPackage & {
   is_popular: boolean;
@@ -157,35 +189,96 @@ export const DEFAULT_SITE_SECTIONS: SiteSection[] = [
   { id: "newsletter", label: "Newsletter Modal", is_visible: true, sort_order: 4 },
 ];
 
-export const DEFAULT_FAQS: Array<{ question: string; answer: string; sort_order: number }> = [
+/** Recommended FAQs — editable in OCC; seed only when empty or via Load Recommended. */
+export const DEFAULT_FAQS: Array<{
+  question: string;
+  answer: string;
+  category: FaqCategoryId;
+  sort_order: number;
+}> = [
+  // Beats & Licensing (5)
   {
+    category: "beats-licensing",
     question: "What license do I need?",
-    answer: `Basic Lease (MP3, $29.99) for smaller releases; Premium Lease (WAV + Stems, $99.99) when you need untagged WAV and stems; Exclusive Rights ($499.00) is an exclusive instrumental license. Required credit “${PRODUCER_CREDIT}”.`,
+    answer: `Basic Lease (MP3) for smaller releases; Premium Lease (untagged 24-bit WAV + stems) for wider releases and DAW edits; Exclusive Rights for an exclusive instrumental license that pulls the beat from the store. Required credit “${PRODUCER_CREDIT}”. Live prices live on /beats and in OCC Pricing.`,
     sort_order: 0,
   },
   {
-    question: "How do I receive my files?",
+    category: "beats-licensing",
+    question: "Why are previews tagged and only ~45 seconds?",
     answer:
-      "After checkout you get instant access in Your studio (/studio) under Library and Orders — re-download anytime from those tabs.",
+      "Storefront listening is a tagged preview window (about 45 seconds) so you can audition the beat without unlocking full delivery. After purchase you download the untagged lease files from Your studio — not the tagged preview stream.",
     sort_order: 1,
   },
   {
-    question: "Will these work in my DAW?",
-    answer:
-      "Yes. Untagged 24-bit WAV leases and tracked-out stems import cleanly into Avid Pro Tools, FL Studio, Ableton Live, Logic Pro, Studio One, and Cubase.",
+    category: "beats-licensing",
+    question: "Can I upgrade my lease later?",
+    answer: `Yes. If you already hold a Basic or Premium lease on a beat that is still available, email ${STUDIO_EMAIL} with your order number to upgrade toward Premium or Exclusive. You pay the difference against the current tier price (promo/sale rules may apply). Upgrades stop once Exclusive has sold.`,
     sort_order: 2,
   },
   {
-    question: "How long does mixing take?",
+    category: "beats-licensing",
+    question: "What happens when Exclusive sells?",
     answer:
-      "Stereo Mastering is 2 days (+$35 rush), Vocal Mix & Master is 4 days (+$50 rush), Full Stem Mix & Master is 7 days (+$75 rush), and Full Album Mix & Master is 21 days (+$350 rush).",
+      "Once Exclusive Rights clear, that beat is marked sold and removed from lease sale. Non-exclusive leases bought earlier remain valid under their original terms; new Basic/Premium checkouts are blocked. If you need custom paper beyond the standard exclusive license, request it before checkout.",
     sort_order: 3,
   },
   {
-    question: "What is the refund policy?",
+    category: "beats-licensing",
+    question: "Do Premium and Exclusive include stems?",
     answer:
-      "Beat leases are final once files are delivered. Corrupt or wrong-file replacements: email 10ktjaybooking@gmail.com within 24 hours.",
+      "Yes. Premium Lease and Exclusive Rights include tracked-out stems plus untagged 24-bit WAV. Basic Lease is MP3 only. Stems import into Pro Tools, FL Studio, Ableton, Logic, Studio One, Cubase, and similar DAWs.",
     sort_order: 4,
+  },
+  // Mixing/Mastering & Bookings (3)
+  {
+    category: "mixing-bookings",
+    question: "How long does mixing / mastering take?",
+    answer:
+      "Typical turnarounds (editable per package in OCC): Stereo Mastering ~2 days, Vocal Mix & Master ~4 days, Full Stem Mix & Master ~7 days, Full Album Mix & Master ~21 days. Rush add-ons are listed on /book. Video/clip packages usually land in about 3–7 days depending on the tier.",
+    sort_order: 5,
+  },
+  {
+    category: "mixing-bookings",
+    question: "How many revisions are included?",
+    answer:
+      "Package cards on /book list revision rounds (commonly one or two). Extra rounds after the included count are quoted before work continues. Send consolidated notes in one pass when you can — it keeps turnaround tight.",
+    sort_order: 6,
+  },
+  {
+    category: "mixing-bookings",
+    question: "Can I book a custom beat?",
+    answer: `Yes. Use Contact or email ${STUDIO_EMAIL} with references, BPM/key targets, deadline, and budget. Custom instrumentals are quoted separately from store leases; buyer-scoped custom prices can also be set in OCC when you already have a deal.`,
+    sort_order: 7,
+  },
+  // Reactions/Map & Community (2)
+  {
+    category: "reactions-community",
+    question: "Is the Reactions map anonymous?",
+    answer:
+      "You control what goes public. Reactions only appear on /react when you opt into a public pin. Q&A and Stories follow the same visibility rules — hidden or deleted items never show on the map. You can keep submissions private to the studio queue.",
+    sort_order: 8,
+  },
+  {
+    category: "reactions-community",
+    question: "What is the Vault?",
+    answer:
+      "Vault is the members/drops area for tagged tapes, freebies, and archive listens — separate from paid beat leases on /beats. Some vault items are free; others unlock with Insider/VIP or a one-off purchase. Preview rules still apply until you unlock the full file.",
+    sort_order: 9,
+  },
+  // Payments/Promo/Support (2)
+  {
+    category: "payments-support",
+    question: "Where do my files go after checkout?",
+    answer:
+      "After a successful payment, downloads unlock instantly in Your studio (/studio) under Library and Orders. Re-download anytime from those tabs. Promo codes apply at checkout when active; membership discounts appear when you are signed in.",
+    sort_order: 10,
+  },
+  {
+    category: "payments-support",
+    question: "What is the refund policy?",
+    answer: `Beat leases are final once files are delivered. Corrupt or wrong-file replacements: email ${STUDIO_EMAIL} within 24 hours. Exclusive can be refunded only before the beat is marked sold and files are sent. Studio booking deposits follow the cancel windows on /refund-policy.`,
+    sort_order: 11,
   },
 ];
 

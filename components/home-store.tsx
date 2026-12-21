@@ -21,23 +21,28 @@ import {
   DEFAULT_FAQS,
   DEFAULT_SITE_SECTIONS,
   DEFAULT_SITE_SETTINGS,
+  FAQ_CATEGORIES,
+  faqCategoryLabel,
+  normalizeFaqCategory,
+  type FaqCategoryId,
   type SiteSection,
   type SiteSettings,
 } from "@/lib/site-cms";
 
-type FaqItem = { id: string; q: string; a: string };
+type FaqItem = { id: string; q: string; a: string; category: FaqCategoryId };
 
 const FALLBACK_FAQS: FaqItem[] = DEFAULT_FAQS.map((faq, index) => ({
   id: `fallback-${index}`,
   q: faq.question,
   a: faq.answer,
+  category: faq.category,
 }));
 
 /** Full homepage: hero, services overview, packs/gallery, FAQ — catalog lives at /beats. */
 export function HomeStore() {
   const router = useRouter();
   const { playTrack, setCatalogBeats } = useStudio();
-  const [openFaq, setOpenFaq] = useState<number | null>(0);
+  const [openFaq, setOpenFaq] = useState<string | null>(FALLBACK_FAQS[0]?.id ?? null);
   const [packs, setPacks] = useState<StorefrontPack[]>([]);
   const [photos, setPhotos] = useState<StorefrontPhoto[]>([]);
   const [faqs, setFaqs] = useState<FaqItem[]>(FALLBACK_FAQS);
@@ -82,11 +87,11 @@ export function HomeStore() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/site/content")
+    fetch("/api/site/content", { cache: "no-store" })
       .then((response) => response.json())
       .then((data: {
         ok?: boolean;
-        faqs?: Array<{ id: string; question: string; answer: string }>;
+        faqs?: Array<{ id: string; question: string; answer: string; category?: string }>;
         settings?: SiteSettings;
         sections?: SiteSection[];
       }) => {
@@ -94,7 +99,17 @@ export function HomeStore() {
         if (data.settings) setSettings(data.settings);
         if (data.sections?.length) setSections(data.sections);
         if (data.faqs?.length) {
-          setFaqs(data.faqs.map((faq) => ({ id: faq.id, q: faq.question, a: faq.answer })));
+          const next = data.faqs.map((faq) => ({
+            id: faq.id,
+            q: faq.question,
+            a: faq.answer,
+            category: normalizeFaqCategory(faq.category),
+          }));
+          setFaqs(next);
+          setOpenFaq((current) => {
+            if (current && next.some((faq) => faq.id === current)) return current;
+            return next[0]?.id ?? null;
+          });
         }
       })
       .catch(() => {
@@ -359,35 +374,75 @@ export function HomeStore() {
       ) : null}
 
       {sectionVisible("faq") ? (
-        <section className="editorial-section relative">
+        <section className="editorial-section relative" aria-labelledby="home-faq-heading">
           <div className="mx-auto max-w-7xl px-4">
-            <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Questions</h2>
-            <div className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
-              {faqs.map((item, index) => {
-                const open = openFaq === index;
+            <h2
+              id="home-faq-heading"
+              className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
+            >
+              Questions
+            </h2>
+            <div className="mt-6 space-y-6">
+              {FAQ_CATEGORIES.map((cat) => {
+                const items = faqs.filter((faq) => faq.category === cat.id);
+                if (!items.length) return null;
                 return (
-                  <div key={item.id}>
-                    <button
-                      type="button"
-                      className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-white/[0.03]"
-                      aria-expanded={open}
-                      onClick={() => setOpenFaq(open ? null : index)}
+                  <div key={cat.id}>
+                    <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">
+                      {faqCategoryLabel(cat.id)}
+                    </h3>
+                    <div
+                      className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl"
+                      role="list"
                     >
-                      <span className="text-sm font-semibold text-white">{item.q}</span>
-                      <span
-                        className={cx(
-                          "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#C81D48]/40 text-sm font-bold text-[#C81D48] transition",
-                          open && "bg-[#C81D48]/15 shadow-[0_0_16px_rgba(158,16,50,0.25)]",
-                        )}
-                        aria-hidden="true"
-                      >
-                        {open ? "−" : "+"}
-                      </span>
-                    </button>
-                    <div className={cx("faq-panel", open && "is-open")}>
-                      <div>
-                        <p className="px-5 pb-5 text-sm leading-6 text-[#D1D5DB]">{item.a}</p>
-                      </div>
+                      {items.map((item) => {
+                        const open = openFaq === item.id;
+                        const panelId = `faq-panel-${item.id}`;
+                        const buttonId = `faq-button-${item.id}`;
+                        return (
+                          <div key={item.id} role="listitem">
+                            <h4 className="m-0">
+                              <button
+                                id={buttonId}
+                                type="button"
+                                className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C81D48]"
+                                aria-expanded={open}
+                                aria-controls={panelId}
+                                onClick={() => setOpenFaq(open ? null : item.id)}
+                                onKeyDown={(event) => {
+                                  if (event.key === "Escape" && open) {
+                                    event.preventDefault();
+                                    setOpenFaq(null);
+                                  }
+                                }}
+                              >
+                                <span className="text-sm font-semibold text-white">{item.q}</span>
+                                <span
+                                  className={cx(
+                                    "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#C81D48]/40 text-sm font-bold text-[#C81D48] transition",
+                                    open && "bg-[#C81D48]/15 shadow-[0_0_16px_rgba(158,16,50,0.25)]",
+                                  )}
+                                  aria-hidden="true"
+                                >
+                                  {open ? "−" : "+"}
+                                </span>
+                              </button>
+                            </h4>
+                            <div
+                              id={panelId}
+                              role="region"
+                              aria-labelledby={buttonId}
+                              aria-hidden={!open}
+                              className={cx("faq-panel", open && "is-open")}
+                            >
+                              <div>
+                                {/* Plain text only — never inject HTML from CMS */}
+                                <p className="px-5 pb-5 text-sm leading-6 text-[#D1D5DB]">{item.a}</p>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
                     </div>
                   </div>
                 );

@@ -1,0 +1,120 @@
+-- Paste into Supabase → SQL Editor → Run (idempotent).
+-- WEB-76: FAQ category column for OCC FAQ Manager + storefront grouping.
+-- Does NOT wipe or replace existing FAQ rows.
+-- Paste twin: supabase/migrations/20261231_faqs_category.sql
+
+alter table if exists public.faqs
+  add column if not exists category text not null default 'beats-licensing';
+
+alter table if exists public.faqs
+  drop constraint if exists faqs_category_check;
+
+alter table if exists public.faqs
+  add constraint faqs_category_check
+  check (
+    category in (
+      'beats-licensing',
+      'mixing-bookings',
+      'reactions-community',
+      'payments-support'
+    )
+  );
+
+create index if not exists faqs_category_sort_idx
+  on public.faqs (category, is_active, sort_order);
+
+comment on column public.faqs.category is
+  'FAQ group: beats-licensing | mixing-bookings | reactions-community | payments-support';
+
+-- Optional empty-only seed (safe): inserts recommended 12 FAQs only when table has zero rows.
+-- App also seeds on first CMS read and OCC "Load Recommended FAQs" appends without deleting.
+insert into public.faqs (question, answer, category, is_active, sort_order)
+select *
+from (
+  values
+    (
+      'What license do I need?',
+      'Basic Lease (MP3) for smaller releases; Premium Lease (untagged 24-bit WAV + stems) for wider releases and DAW edits; Exclusive Rights for an exclusive instrumental license that pulls the beat from the store. Required credit “Prod. by 10KTJay”. Live prices live on /beats and in OCC Pricing.',
+      'beats-licensing',
+      true,
+      0
+    ),
+    (
+      'Why are previews tagged and only ~45 seconds?',
+      'Storefront listening is a tagged preview window (about 45 seconds) so you can audition the beat without unlocking full delivery. After purchase you download the untagged lease files from Your studio — not the tagged preview stream.',
+      'beats-licensing',
+      true,
+      1
+    ),
+    (
+      'Can I upgrade my lease later?',
+      'Yes. If you already hold a Basic or Premium lease on a beat that is still available, email 10ktjaybooking@gmail.com with your order number to upgrade toward Premium or Exclusive. You pay the difference against the current tier price (promo/sale rules may apply). Upgrades stop once Exclusive has sold.',
+      'beats-licensing',
+      true,
+      2
+    ),
+    (
+      'What happens when Exclusive sells?',
+      'Once Exclusive Rights clear, that beat is marked sold and removed from lease sale. Non-exclusive leases bought earlier remain valid under their original terms; new Basic/Premium checkouts are blocked. If you need custom paper beyond the standard exclusive license, request it before checkout.',
+      'beats-licensing',
+      true,
+      3
+    ),
+    (
+      'Do Premium and Exclusive include stems?',
+      'Yes. Premium Lease and Exclusive Rights include tracked-out stems plus untagged 24-bit WAV. Basic Lease is MP3 only. Stems import into Pro Tools, FL Studio, Ableton, Logic, Studio One, Cubase, and similar DAWs.',
+      'beats-licensing',
+      true,
+      4
+    ),
+    (
+      'How long does mixing / mastering take?',
+      'Typical turnarounds (editable per package in OCC): Stereo Mastering ~2 days, Vocal Mix & Master ~4 days, Full Stem Mix & Master ~7 days, Full Album Mix & Master ~21 days. Rush add-ons are listed on /book. Video/clip packages usually land in about 3–7 days depending on the tier.',
+      'mixing-bookings',
+      true,
+      5
+    ),
+    (
+      'How many revisions are included?',
+      'Package cards on /book list revision rounds (commonly one or two). Extra rounds after the included count are quoted before work continues. Send consolidated notes in one pass when you can — it keeps turnaround tight.',
+      'mixing-bookings',
+      true,
+      6
+    ),
+    (
+      'Can I book a custom beat?',
+      'Yes. Use Contact or email 10ktjaybooking@gmail.com with references, BPM/key targets, deadline, and budget. Custom instrumentals are quoted separately from store leases; buyer-scoped custom prices can also be set in OCC when you already have a deal.',
+      'mixing-bookings',
+      true,
+      7
+    ),
+    (
+      'Is the Reactions map anonymous?',
+      'You control what goes public. Reactions only appear on /react when you opt into a public pin. Q&A and Stories follow the same visibility rules — hidden or deleted items never show on the map. You can keep submissions private to the studio queue.',
+      'reactions-community',
+      true,
+      8
+    ),
+    (
+      'What is the Vault?',
+      'Vault is the members/drops area for tagged tapes, freebies, and archive listens — separate from paid beat leases on /beats. Some vault items are free; others unlock with Insider/VIP or a one-off purchase. Preview rules still apply until you unlock the full file.',
+      'reactions-community',
+      true,
+      9
+    ),
+    (
+      'Where do my files go after checkout?',
+      'After a successful payment, downloads unlock instantly in Your studio (/studio) under Library and Orders. Re-download anytime from those tabs. Promo codes apply at checkout when active; membership discounts appear when you are signed in.',
+      'payments-support',
+      true,
+      10
+    ),
+    (
+      'What is the refund policy?',
+      'Beat leases are final once files are delivered. Corrupt or wrong-file replacements: email 10ktjaybooking@gmail.com within 24 hours. Exclusive can be refunded only before the beat is marked sold and files are sent. Studio booking deposits follow the cancel windows on /refund-policy.',
+      'payments-support',
+      true,
+      11
+    )
+) as seed(question, answer, category, is_active, sort_order)
+where not exists (select 1 from public.faqs limit 1);

@@ -9,6 +9,7 @@ export function revalidateStorefront() {
     revalidatePath("/members/vault");
     revalidatePath("/book");
     revalidatePath("/api/catalog");
+    revalidatePath("/api/site/content");
     revalidatePath("/api/video-previews");
     // Layout-level bust so nested vault RSC trees drop stale release lists.
     revalidatePath("/", "layout");
