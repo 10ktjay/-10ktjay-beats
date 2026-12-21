@@ -135,7 +135,7 @@ function BookStudioInner() {
     if (next === "mix") params.delete("tab");
     else params.set("tab", "video");
     const query = params.toString();
-    router.replace(query ? `/book?${query}` : "/book");
+    router.replace(query ? `/?${query}` : "/");
   }
 
   async function onSubmit(event: FormEvent) {

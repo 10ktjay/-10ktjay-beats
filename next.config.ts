@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      // Preserve ?tab=video etc. when sending legacy Book Me URL to homepage.
+      { source: "/book", destination: "/", permanent: false },
+      { source: "/mixing", destination: "/", permanent: true },
+      { source: "/services", destination: "/", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

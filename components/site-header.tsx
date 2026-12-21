@@ -138,9 +138,11 @@ export function SiteHeader() {
                   const href = item.href;
                   const pathOnly = href.split("#")[0] || "/";
                   const active =
-                    pathOnly === "/"
-                      ? pathname === "/"
-                      : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
+                    item.label === "Book Me"
+                      ? pathname === "/" || pathname === "/book" || pathname.startsWith("/book/")
+                      : pathOnly === "/"
+                        ? pathname === "/"
+                        : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
                   return (
                     <Link
                       key={item.label}
@@ -266,9 +268,11 @@ export function SiteHeader() {
               const href = item.href;
               const pathOnly = href.split("#")[0] || "/";
               const active =
-                pathOnly === "/"
-                  ? pathname === "/"
-                  : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
+                item.label === "Book Me"
+                  ? pathname === "/" || pathname === "/book" || pathname.startsWith("/book/")
+                  : pathOnly === "/"
+                    ? pathname === "/"
+                    : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
               return (
                 <Link
                   key={item.label}
@@ -295,7 +299,7 @@ export function SiteHeader() {
                 value={catalogQuery}
                 onChange={(event) => {
                   setCatalogQuery(event.target.value);
-                  if (pathname !== "/") router.push("/");
+                  if (pathname !== "/beats") router.push("/beats");
                 }}
                 onBlur={() => {
                   if (!catalogQuery) setSearchOpen(false);

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 export function revalidateStorefront() {
   try {
     revalidatePath("/");
+    revalidatePath("/beats");
     revalidatePath("/vault");
     revalidatePath("/members/vault");
     revalidatePath("/book");

@@ -1,12 +1,6 @@
-import type { Metadata } from "next";
-import { BookStudio } from "@/components/book-studio";
+import { redirect } from "next/navigation";
 
-export const metadata: Metadata = {
-  title: "Book Me",
-  description:
-    "Book mixing & mastering or remote video editing, visualizers, and short-form clips with 10K UNDERGROUNDMIX.",
-};
-
-export default function BookPage() {
-  return <BookStudio />;
+/** Legacy /book → homepage Book Me. Query strings are preserved via next.config redirects. */
+export default function BookRedirectPage() {
+  redirect("/");
 }

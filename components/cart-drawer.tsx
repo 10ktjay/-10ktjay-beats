@@ -189,7 +189,7 @@ export function CartDrawer() {
             </>
           )}
 
-          <Link href="/book" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
+          <Link href="/" onClick={() => setCartOpen(false)} className={cx(ghostButton, "w-full")}>
             Need a mix or clips? Book Me
           </Link>
         </div>

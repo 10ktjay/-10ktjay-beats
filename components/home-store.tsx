@@ -140,10 +140,10 @@ export function HomeStore() {
     <div>
       <div className="relative z-30 border-b border-white/[0.08] bg-[#07070b]/45 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-3 py-2 md:px-4">
-          <CollectionPill href="/" active>
+          <CollectionPill href="/beats" active>
             Beats Catalog
           </CollectionPill>
-          <CollectionPill href="/book">Book Me</CollectionPill>
+          <CollectionPill href="/">Book Me</CollectionPill>
         </div>
       </div>
 
@@ -159,7 +159,7 @@ export function HomeStore() {
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
             <Link
-              href="/book"
+              href="/"
               className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
             >
               Book Me
@@ -450,7 +450,7 @@ export function HomeStore() {
                 </div>
               );
             })()}
-            <Link href="/book" className={cx(ghostButton, "mt-3 w-full")}>
+            <Link href="/" className={cx(ghostButton, "mt-3 w-full")}>
               Need a mix or clips? Book Me
             </Link>
           </aside>

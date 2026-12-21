@@ -167,7 +167,7 @@ export async function POST(request: Request) {
 
     const siteUrl = getSiteUrl(request);
     const successUrl = `${siteUrl}/studio?tab=orders&checkout=success`;
-    const cancelUrl = `${siteUrl}/?checkout=cancel`;
+    const cancelUrl = `${siteUrl}/beats?checkout=cancel`;
 
     const supabase = await createClientOrNull();
     const {

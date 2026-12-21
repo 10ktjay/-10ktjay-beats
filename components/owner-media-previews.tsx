@@ -375,7 +375,7 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
           <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Media Previews</h2>
           <p className="mt-1 max-w-2xl text-sm text-secondary">
             Upload A/B deck audio and video/clip showcase samples. Featured videos appear on{" "}
-            <Link href="/book?tab=video" className="font-semibold text-[#FF5C7C] hover:underline">
+            <Link href="/?tab=video" className="font-semibold text-[#FF5C7C] hover:underline">
               Book Me → Video Production &amp; Clips
             </Link>
             .
@@ -569,8 +569,8 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
       <div className="mt-6">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="font-display text-lg font-semibold text-foreground">Uploaded video previews</h3>
-          <Link href="/book?tab=video" className="text-sm font-semibold text-[#FF5C7C] hover:underline">
-            Verify on /book → Video
+          <Link href="/?tab=video" className="text-sm font-semibold text-[#FF5C7C] hover:underline">
+            Verify on / → Video
           </Link>
         </div>
         <ul className="mt-3 space-y-2">

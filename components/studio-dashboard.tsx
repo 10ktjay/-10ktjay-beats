@@ -507,7 +507,7 @@ function SupportCards() {
           Pro, Studio One, and Cubase. Orders keeps receipts. Submissions tracks Listen & React plus mix bookings.
           History logs every activity.
         </p>
-        <Link href="/" className="mt-3 inline-flex text-sm font-semibold text-gold hover:underline">
+        <Link href="/beats" className="mt-3 inline-flex text-sm font-semibold text-gold hover:underline">
           Browse beats
         </Link>
       </div>

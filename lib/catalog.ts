@@ -28,9 +28,9 @@ export const SOCIALS = [
 ] as const;
 
 export const NAV = [
-  { href: "/book", label: "Book Me" },
+  { href: "/", label: "Book Me" },
   { href: "/react", label: "Reactions", pulse: true },
-  { href: "/", label: "Beats" },
+  { href: "/beats", label: "Beats" },
   { href: "/vault", label: "Vault" },
   { href: "/contact", label: "Contact" },
 ] as const;
