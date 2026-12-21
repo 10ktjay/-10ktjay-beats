@@ -7,6 +7,7 @@ import { OwnerAssistant } from "@/components/owner-assistant";
 import { OwnerAuditLogs } from "@/components/owner-audit-logs";
 import { OwnerDonations } from "@/components/owner-donations";
 import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
+import { OwnerCustomBeatPrices } from "@/components/owner-custom-beat-prices";
 import {
   isSaleCategoryId,
   OwnerMasterSale,
@@ -154,7 +155,7 @@ const DEFAULT_SUB: Record<TabId, SubId> = {
 };
 
 const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
-  pricing: ["master", "licenses", "add", "manage"],
+  pricing: ["master", "licenses", "buyer", "add", "manage"],
   beats: ["uploads", "catalog"],
   media: ["ab", "video", "library"],
   homepage: ["copy", "sections"],
@@ -959,6 +960,7 @@ export function OwnerCommandCenter() {
               items={[
                 { id: "master", label: "Master Sale", shortLabel: "Sale" },
                 { id: "licenses", label: "License Defaults", shortLabel: "Licenses" },
+                { id: "buyer", label: "Buyer Prices", shortLabel: "Buyer" },
                 { id: "add", label: "Add Package", shortLabel: "Add" },
                 {
                   id: "manage",
@@ -991,6 +993,19 @@ export function OwnerCommandCenter() {
                     okMessage: "Master sale saved to site_settings.settings.master_sale.",
                   })
                 }
+              />
+            </OccSubPanel>
+
+            <OccSubPanel when="buyer" active={sub}>
+              <OwnerCustomBeatPrices
+                canEdit={canEdit("pricing")}
+                beats={[
+                  ...beats.map((beat) => ({ id: beat.id, title: beat.title })),
+                  ...(saleCatalog?.beats ?? []).map((beat) => ({
+                    id: beat.id,
+                    title: beat.title,
+                  })),
+                ].filter((beat, index, all) => all.findIndex((b) => b.id === beat.id) === index)}
               />
             </OccSubPanel>
 

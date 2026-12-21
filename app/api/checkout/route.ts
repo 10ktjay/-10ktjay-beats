@@ -1,7 +1,7 @@
 import { licenseById } from "@/lib/catalog";
 import { lookupValidNewsletterPromo } from "@/lib/newsletter-promo";
+import { resolveBeatPrice } from "@/lib/custom-beat-prices";
 import {
-  applySalePrice,
   metaPrice,
   multiBeatDiscountDollars,
   roundMoney,
@@ -165,13 +165,37 @@ export async function POST(request: Request) {
 
     const settings = await loadCheckoutSettings();
     const priceSheet = sheetFromSettings(settings);
+
+    const supabase = await createClientOrNull();
+    const {
+      data: { user },
+    } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
+
+    const earlyEmail =
+      (typeof body?.email === "string" && body.email.trim()) || user?.email || undefined;
+
     const pricedItems: ResolvedCartLine[] = [];
     for (const item of items) {
       const { regular, salePrice } = await resolveBeatLicenseRegular(item.beatId, item.license, priceSheet);
-      const priced = applySalePrice(regular, settings.master_sale, "beats", item.beatId, {
-        salePriceOverride: salePrice,
+      const priced = await resolveBeatPrice({
+        beatId: item.beatId,
+        tier: item.license,
+        buyerUserId: user?.id ?? null,
+        buyerEmail: earlyEmail ?? null,
+        beat: {
+          id: item.beatId,
+          priceBasic: item.license === "basic" ? regular : null,
+          pricePremium: item.license === "premium" ? regular : null,
+          priceExclusive: item.license === "exclusive" ? regular : null,
+          salePrice,
+        },
+        settings,
       });
-      if (!Number.isFinite(priced.amount) || priced.amount <= 0) {
+      // Free ($0) custom overrides are allowed; invalid NaN is not.
+      if (!Number.isFinite(priced.amount) || priced.amount < 0) {
+        return Response.json({ ok: false, error: "Cart prices are invalid." }, { status: 400 });
+      }
+      if (priced.amount <= 0 && priced.source !== "custom") {
         return Response.json({ ok: false, error: "Cart prices are invalid." }, { status: 400 });
       }
       pricedItems.push({
@@ -207,13 +231,7 @@ export async function POST(request: Request) {
     const successUrl = `${siteUrl}/studio?tab=orders&checkout=success`;
     const cancelUrl = `${siteUrl}/beats?checkout=cancel`;
 
-    const supabase = await createClientOrNull();
-    const {
-      data: { user },
-    } = supabase ? await supabase.auth.getUser() : { data: { user: null } };
-
-    const customerEmail =
-      (typeof body?.email === "string" && body.email.trim()) || user?.email || undefined;
+    const customerEmail = earlyEmail;
 
     // Resolve studio / newsletter / Stripe promo before charging.
     let studioPromoId: string | null = studioPromoIdFromPromotionCodeId(promotionCodeId);
