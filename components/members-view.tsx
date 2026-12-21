@@ -85,7 +85,7 @@ export function MembersView() {
             <article
               key={tier.id}
               className={cx(
-                "flex flex-col rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-1 backdrop-blur-xl",
+                "flex flex-col rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1 backdrop-blur-xl",
                 tier.best && "border-[#C81D48] shadow-[0_0_28px_rgba(158,16,50,0.25)]",
                 isCurrent && "ring-1 ring-[#C81D48]/40",
               )}

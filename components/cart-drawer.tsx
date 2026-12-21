@@ -130,7 +130,7 @@ export function CartDrawer() {
         aria-labelledby="cart-title"
         inert={cartOpen ? undefined : true}
         className={cx(
-          "absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l border-white/15 bg-[#0d0d11]/88 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] backdrop-blur-xl transition duration-200",
+          "panel-modal absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition duration-200",
           cartOpen ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -264,7 +264,7 @@ export function CartDrawer() {
             role="dialog"
             aria-modal="true"
             aria-labelledby="licensee-title"
-            className="w-full max-w-md rounded-2xl border border-white/15 bg-[#0d0d11] p-5 shadow-2xl backdrop-blur-xl"
+            className="panel-modal w-full max-w-md rounded-2xl p-5 shadow-2xl"
           >
             <p className="text-[11px] font-semibold tracking-[0.18em] text-gold uppercase">Checkout</p>
             <h3 id="licensee-title" className="mt-1 font-display text-xl font-semibold text-foreground">

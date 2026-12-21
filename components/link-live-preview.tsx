@@ -33,8 +33,8 @@ export function LinkPreviewCard({
       <div
         className={
           compact
-            ? "mt-2 overflow-hidden rounded-xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl"
-            : "mt-2 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 shadow-[0_0_24px_rgba(158,16,50,0.15)] backdrop-blur-xl"
+            ? "mt-2 overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl"
+            : "mt-2 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] shadow-[0_0_24px_rgba(158,16,50,0.15)] backdrop-blur-xl"
         }
       >
         <div className="flex items-center justify-between gap-3 border-b border-white/10 px-3 py-2">
@@ -75,7 +75,7 @@ export function LinkPreviewCard({
       {open && preview.embedUrl ? (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <button type="button" className="absolute inset-0 bg-black/75 backdrop-blur-md" aria-label="Close preview" onClick={() => setOpen(false)} />
-          <div className="relative z-10 w-full max-w-3xl overflow-hidden rounded-2xl border border-white/12 bg-[#08080d]/95 shadow-2xl backdrop-blur-2xl">
+          <div className="panel-modal relative z-10 w-full max-w-3xl overflow-hidden rounded-2xl shadow-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
               <p className="text-sm font-semibold text-[#F3F4F6]">{preview.platform} preview</p>
               <div className="flex gap-2">

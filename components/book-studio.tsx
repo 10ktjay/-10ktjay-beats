@@ -253,7 +253,7 @@ function BookStudioInner() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D0D0D]/90 p-5 shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-7">
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-7">
         <div
           className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#E11D2E]/12 via-transparent to-transparent"
           aria-hidden="true"
@@ -298,7 +298,7 @@ function BookStudioInner() {
                 document.getElementById("book-packages")?.scrollIntoView({ behavior: "smooth", block: "start" }),
               );
             }}
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D] px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
+            className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white"
           >
             Video &amp; clips
           </button>
@@ -382,7 +382,7 @@ function BookStudioInner() {
 
       {tab === "mix" ? (
         <>
-          <div className="mt-8 rounded-2xl border border-white/[0.1] bg-[#0D0D0D]/90 p-4 backdrop-blur-xl sm:p-5">
+          <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-5">
             <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-white">Prep checklist</h2>
             <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
               <li>
@@ -777,7 +777,7 @@ function PackageCard({
       type="button"
       onClick={() => onSelect(item.id)}
       className={cx(
-        "editorial-card rounded-2xl border bg-[#0D0D0D]/92 p-5 text-left backdrop-blur-xl sm:p-6",
+        "editorial-card rounded-2xl border bg-white/[0.03] p-5 text-left backdrop-blur-xl sm:p-6",
         active || featured
           ? "border-[#E11D2E] shadow-[0_0_24px_rgba(225,29,46,0.22)]"
           : "border-white/[0.1]",

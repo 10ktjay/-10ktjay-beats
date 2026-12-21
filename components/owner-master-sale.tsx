@@ -228,7 +228,7 @@ export function OwnerMasterSale({
           const selected = new Set(sale.selected[cat.id] ?? []);
           return (
             <OccSubPanel key={cat.id} when={cat.id} active={activeCategory}>
-              <div className="rounded-lg border border-white/10 bg-[#0D0D0D]/70 p-3">
+              <div className="rounded-lg border border-white/[0.08] bg-white/[0.03] p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-sm font-semibold text-[#F3F4F6]">
                     {cat.label}{" "}

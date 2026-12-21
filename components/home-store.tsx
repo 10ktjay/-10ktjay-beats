@@ -143,7 +143,7 @@ export function HomeStore() {
                 </Link>
                 <Link
                   href="/beats"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E] sm:px-5"
+                  className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white sm:px-5"
                 >
                   {settings.hero_cta || "Shop leases"}
                 </Link>
@@ -187,7 +187,7 @@ export function HomeStore() {
               </Link>
               <Link
                 href="/beats"
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
+                className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white"
               >
                 Browse Beats Catalog →
               </Link>
@@ -248,7 +248,7 @@ export function HomeStore() {
               return (
                 <li
                   key={pack.id}
-                  className="overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl"
+                  className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl"
                 >
                   <div className="aspect-square bg-black/40">
                     {pack.coverUrl ? (
@@ -353,7 +353,7 @@ export function HomeStore() {
           <p className="mt-1 text-sm text-secondary">Published studio stills and cover art drops.</p>
           <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
             {photos.map((photo) => (
-              <li key={photo.id} className="overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88">
+              <li key={photo.id} className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photo.imageUrl} alt={photo.title} className="aspect-square w-full object-cover" />
                 <div className="border-t border-white/10 px-3 py-2">
@@ -392,7 +392,7 @@ export function HomeStore() {
                       {faqCategoryLabel(cat.id)}
                     </h3>
                     <div
-                      className="divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl"
+                      className="divide-y divide-white/[0.08] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl"
                       role="list"
                     >
                       {items.map((item) => {

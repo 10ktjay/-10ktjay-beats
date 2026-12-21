@@ -440,7 +440,7 @@ function HubFeed({
             <button
               type="button"
               onClick={() => onSelect(pin)}
-              className="h-full w-full rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-4 text-left backdrop-blur-xl transition hover:border-[#C81D48]/40"
+              className="h-full w-full rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 text-left backdrop-blur-xl transition hover:border-[#C81D48]/40"
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold tracking-wide text-[#C81D48] uppercase">{kindLabel(pin.kind)}</p>
@@ -642,7 +642,7 @@ function HubSubmitForm({
   }
 
   return (
-    <form onSubmit={onSubmit} className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-4 backdrop-blur-xl sm:p-6">
+    <form onSubmit={onSubmit} className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-6">
       {!forcedType ? (
         <div className="flex flex-wrap gap-2">
           {(

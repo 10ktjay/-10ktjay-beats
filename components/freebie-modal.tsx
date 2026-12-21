@@ -72,7 +72,7 @@ export function FreebieModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="freebie-title"
-        className="relative z-10 w-full max-w-md rounded-2xl border border-white/12 bg-[#0D0D0D]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl"
+        className="panel-modal relative z-10 w-full max-w-md rounded-2xl p-5"
       >
         <p className="text-[11px] font-semibold tracking-[0.18em] text-[#E11D2E] uppercase">Free download</p>
         <h2 id="freebie-title" className="mt-1 font-display text-xl font-semibold text-white">

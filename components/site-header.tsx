@@ -118,7 +118,7 @@ export function SiteHeader() {
             />
             <div
               className={cx(
-                "absolute inset-y-0 right-0 flex w-full max-w-[min(100%,20rem)] flex-col border-l border-white/[0.08] bg-[#08080d]/92 shadow-[0_0_48px_rgba(0,0,0,0.55)] backdrop-blur-2xl transition-transform duration-200 ease-out",
+                "panel-modal absolute inset-y-0 right-0 flex w-full max-w-[min(100%,20rem)] flex-col border-l shadow-[0_0_48px_rgba(0,0,0,0.55)] transition-transform duration-200 ease-out",
                 navOpen ? "translate-x-0" : "translate-x-full",
               )}
             >
@@ -370,7 +370,7 @@ export function SiteHeader() {
                 {accountOpen ? (
                   <div
                     role="menu"
-                    className="absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D0D0D]/95 py-1 shadow-xl backdrop-blur-2xl"
+                    className="panel-modal absolute right-0 z-50 mt-2 w-60 overflow-hidden rounded-2xl py-1 shadow-xl"
                   >
                     <div className="border-b border-white/[0.08] px-4 py-2.5">
                       <div className="flex items-center gap-2">

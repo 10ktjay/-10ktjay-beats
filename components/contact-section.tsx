@@ -98,7 +98,7 @@ export function ContactSection() {
           </ul>
 
           <figure className="mt-6 max-w-sm">
-            <div className="relative aspect-[4/5] max-h-72 w-full overflow-hidden rounded-2xl border border-white/15 bg-[#0f0f13]/88 shadow-[0_0_28px_rgba(158,16,50,0.22)] backdrop-blur-xl">
+            <div className="card-surface relative aspect-[4/5] max-h-72 w-full overflow-hidden rounded-2xl shadow-[0_0_28px_rgba(158,16,50,0.22)]">
               <Image
                 src="/images/owner-portrait.jpg"
                 alt="10KTJay — Owner & Engineer"

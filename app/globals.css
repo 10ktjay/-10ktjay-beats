@@ -1,24 +1,34 @@
 @import "tailwindcss";
 
 :root {
-  /* Liquid Glass — see DESIGN.md */
-  --liquid-canvas: #050507;
-  --liquid-bg: #0d0d0d;
+  /* Obsidian Studio / Liquid Glass — see DESIGN.md */
+  --liquid-canvas: #070709;
+  --liquid-bg: #0c0c0e;
+  --liquid-surface: rgba(255, 255, 255, 0.03);
+  --liquid-surface-hover: rgba(255, 255, 255, 0.055);
+  --liquid-surface-raised: rgba(255, 255, 255, 0.06);
+  --liquid-panel-solid: #0c0c0e;
   --liquid-accent: #e11d2e;
   --liquid-accent-deep: #9e1032;
-  --liquid-hairline: rgba(255, 255, 255, 0.12);
+  --liquid-hairline: rgba(255, 255, 255, 0.08);
   --liquid-hairline-soft: rgba(255, 255, 255, 0.08);
-  --liquid-body: #94a3b8;
+  --liquid-hairline-strong: rgba(255, 255, 255, 0.12);
+  --liquid-divider: rgba(255, 255, 255, 0.08);
+  --liquid-body: #b4bcc8;
+  --liquid-blur: 20px;
+  --liquid-blur-strong: 24px;
+  --space-section: clamp(2.75rem, 7vw, 5rem);
+  --space-stack: 1.25rem;
   --glint-x: 50%;
   --glint-y: 0%;
 
-  --background: #050507;
-  --canvas: #050507;
-  --panel: rgba(13, 13, 13, 0.92);
-  --panel-solid: #0d0d0d;
-  --panel-hover: rgba(255, 255, 255, 0.08);
-  --row-hover: rgba(255, 255, 255, 0.06);
-  --border: rgba(255, 255, 255, 0.12);
+  --background: #070709;
+  --canvas: #070709;
+  --panel: rgba(255, 255, 255, 0.03);
+  --panel-solid: #0c0c0e;
+  --panel-hover: rgba(255, 255, 255, 0.055);
+  --row-hover: rgba(255, 255, 255, 0.04);
+  --border: rgba(255, 255, 255, 0.08);
   --border-soft: rgba(255, 255, 255, 0.08);
   --accent-red: #9e1032;
   --accent-red-bright: #e11d2e;
@@ -29,29 +39,29 @@
   --gold: #e11d2e;
   --studio: #e11d2e;
   --foreground: #ffffff;
-  --secondary: #d1d5db;
-  --muted: #9ca3af;
-  --ink: #050507;
+  --secondary: #d6dbe3;
+  --muted: #b4bcc8;
+  --ink: #070709;
   color-scheme: dark;
 }
 
 @theme inline {
-  --color-background: #050507;
-  --color-canvas: #050507;
-  --color-panel: #0d0d0d;
-  --color-panel-hover: #16161c;
-  --color-row-hover: #121218;
-  --color-line: rgba(255, 255, 255, 0.12);
+  --color-background: #070709;
+  --color-canvas: #070709;
+  --color-panel: #0c0c0e;
+  --color-panel-hover: #141418;
+  --color-row-hover: #101014;
+  --color-line: rgba(255, 255, 255, 0.08);
   --color-line-soft: rgba(255, 255, 255, 0.08);
   --color-accent: #e11d2e;
   --color-gold: #e11d2e;
   --color-studio: #e11d2e;
   --color-foreground: #ffffff;
-  --color-secondary: #d1d5db;
-  --color-muted: #9ca3af;
-  --color-ink: #050507;
-  --font-sans: var(--font-manrope), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-syne), ui-sans-serif, system-ui, sans-serif;
+  --color-secondary: #d6dbe3;
+  --color-muted: #b4bcc8;
+  --color-ink: #070709;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-plus-jakarta), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 }
 
@@ -100,52 +110,79 @@ input:-webkit-autofill {
 }
 
 /* ---------------------------------------------------------------------------
-   Dark Liquid Glass
+   Dark Liquid Glass — Obsidian Studio
 --------------------------------------------------------------------------- */
 
-.glass-panel {
-  background: rgba(13, 13, 13, 0.92);
+.glass-panel,
+.glass-soft,
+.card-surface {
+  background: var(--liquid-surface);
   border: 1px solid var(--liquid-hairline);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.1),
-    0 18px 48px rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(var(--liquid-blur));
+  -webkit-backdrop-filter: blur(var(--liquid-blur));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
 }
 
-.glass-soft {
-  background: rgba(13, 13, 13, 0.78);
-  border: 1px solid var(--liquid-hairline);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
+.glass-panel {
+  backdrop-filter: blur(var(--liquid-blur-strong));
+  -webkit-backdrop-filter: blur(var(--liquid-blur-strong));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 18px 48px rgba(0, 0, 0, 0.35);
 }
 
 .card-surface {
-  background: rgba(13, 13, 13, 0.92);
-  border: 1px solid var(--liquid-hairline);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
   border-radius: 1rem;
+}
+
+/* Interactive surfaces only — avoid hover flash on static glass shells */
+.card-surface:hover,
+.glass-soft:hover {
+  background: var(--liquid-surface-hover);
+  border-color: var(--liquid-hairline-strong);
+}
+
+.card-surface:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--liquid-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* Opaque elevated surfaces (modals / drawers) — keep readable over dimmers */
+.panel-modal {
+  background: color-mix(in srgb, var(--liquid-panel-solid) 94%, transparent);
+  border: 1px solid var(--liquid-hairline);
+  backdrop-filter: blur(var(--liquid-blur-strong));
+  -webkit-backdrop-filter: blur(var(--liquid-blur-strong));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 24px 80px rgba(0, 0, 0, 0.65);
+}
+
+.hairline-divider {
+  border-color: var(--liquid-divider);
 }
 
 /* 1px gradient hairline (white → accent sweep) */
 .glass-hairline {
   border: 1px solid transparent;
   background:
-    linear-gradient(rgba(13, 13, 13, 0.94), rgba(13, 13, 13, 0.94)) padding-box,
+    linear-gradient(var(--liquid-surface), var(--liquid-surface)) padding-box,
     linear-gradient(
       135deg,
-      rgba(255, 255, 255, 0.2) 0%,
-      rgba(225, 29, 46, 0.45) 42%,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(225, 29, 46, 0.4) 42%,
       rgba(255, 255, 255, 0.06) 100%
     )
     border-box;
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
+  backdrop-filter: blur(var(--liquid-blur-strong));
+  -webkit-backdrop-filter: blur(var(--liquid-blur-strong));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.07),
-    0 18px 48px rgba(0, 0, 0, 0.38);
+    0 18px 48px rgba(0, 0, 0, 0.32);
 }
 
 .glass-glint {
@@ -184,7 +221,7 @@ input:-webkit-autofill {
 }
 
 .btn-crimson {
-  background: linear-gradient(90deg, #9e1032 0%, #c81d48 100%);
+  background: linear-gradient(90deg, var(--liquid-accent-deep) 0%, #c81d48 100%);
   color: #ffffff;
   box-shadow:
     0 0 24px rgba(158, 16, 50, 0.45),
@@ -203,6 +240,11 @@ input:-webkit-autofill {
   transform: translateY(-1px);
 }
 
+.btn-crimson:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--liquid-accent) 70%, white);
+  outline-offset: 2px;
+}
+
 .btn-crimson:active {
   transform: scale(0.98);
 }
@@ -211,13 +253,50 @@ input:-webkit-autofill {
   transition:
     transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 220ms ease,
-    box-shadow 220ms ease;
+    box-shadow 220ms ease,
+    background-color 220ms ease;
 }
 
 .lift-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(225, 29, 72, 0.45);
-  box-shadow: 0 0 28px rgba(225, 29, 72, 0.18);
+  transform: translateY(-1px);
+  border-color: var(--liquid-hairline-strong);
+  background: var(--liquid-surface-hover);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.28);
+}
+
+.lift-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--liquid-accent) 55%, transparent);
+  outline-offset: 2px;
+}
+
+/* Shared form control focus — keep layout stable (no size jumps) */
+.input-control {
+  background: var(--liquid-surface);
+  border: 1px solid var(--liquid-hairline);
+  backdrop-filter: blur(var(--liquid-blur));
+  -webkit-backdrop-filter: blur(var(--liquid-blur));
+  color: var(--foreground);
+  transition:
+    border-color 160ms ease,
+    box-shadow 160ms ease,
+    background-color 160ms ease;
+}
+
+.input-control::placeholder {
+  color: color-mix(in srgb, var(--muted) 88%, transparent);
+}
+
+.input-control:hover {
+  background: var(--liquid-surface-hover);
+  border-color: var(--liquid-hairline-strong);
+}
+
+.input-control:focus,
+.input-control:focus-visible {
+  border-color: color-mix(in srgb, var(--liquid-accent) 75%, white);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--liquid-accent) 45%, transparent);
+  outline: none;
+  background: var(--liquid-surface-raised);
 }
 
 /* ---------------------------------------------------------------------------
@@ -302,7 +381,12 @@ input:-webkit-autofill {
 /* Homepage: one continuous dark plane under hero + studio services */
 .home-continuum {
   position: relative;
-  background: linear-gradient(180deg, #0d0d0d 0%, #0d0d0d calc(100% - 5rem), var(--background) 100%);
+  background: linear-gradient(
+    180deg,
+    var(--liquid-panel-solid) 0%,
+    var(--liquid-panel-solid) calc(100% - 5rem),
+    var(--background) 100%
+  );
 }
 
 .home-continuum-glow {
@@ -335,7 +419,13 @@ input:-webkit-autofill {
 }
 
 .editorial-section {
-  padding-block: clamp(2.75rem, 7vw, 5rem);
+  padding-block: var(--space-section);
+}
+
+.editorial-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-stack);
 }
 
 .reveal-once {
@@ -354,24 +444,33 @@ input:-webkit-autofill {
 }
 
 .editorial-card {
-  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--liquid-surface);
+  border-color: var(--liquid-hairline);
+  backdrop-filter: blur(var(--liquid-blur));
+  -webkit-backdrop-filter: blur(var(--liquid-blur));
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.06),
-    0 18px 48px rgba(0, 0, 0, 0.35);
+    0 18px 48px rgba(0, 0, 0, 0.28);
   transition:
     transform 200ms cubic-bezier(0.22, 1, 0.36, 1),
     border-color 200ms ease,
-    box-shadow 200ms ease;
+    box-shadow 200ms ease,
+    background-color 200ms ease;
   will-change: transform;
 }
 
 .editorial-card:hover {
-  border-color: rgba(225, 29, 46, 0.42);
+  background: var(--liquid-surface-hover);
+  border-color: var(--liquid-hairline-strong);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
-    0 0 28px rgba(225, 29, 46, 0.14),
-    0 22px 56px rgba(0, 0, 0, 0.4);
+    0 22px 56px rgba(0, 0, 0, 0.34);
   transform: translate3d(0, -1px, 0);
+}
+
+.editorial-card:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--liquid-accent) 55%, transparent);
+  outline-offset: 2px;
 }
 
 .ambient-red {
@@ -384,7 +483,7 @@ input:-webkit-autofill {
 
 /* Face-free studio abstract (hero + /book showcase) */
 .studio-abstract {
-  background: #0d0d0d;
+  background: var(--liquid-panel-solid);
 }
 
 .studio-abstract-mesh {
@@ -392,7 +491,7 @@ input:-webkit-autofill {
     radial-gradient(ellipse 80% 60% at 20% 30%, rgba(225, 29, 46, 0.22), transparent 58%),
     radial-gradient(ellipse 70% 50% at 85% 20%, rgba(158, 16, 50, 0.18), transparent 52%),
     radial-gradient(ellipse 55% 45% at 55% 100%, rgba(225, 29, 46, 0.12), transparent 60%),
-    linear-gradient(160deg, #0d0d0d 0%, #121218 45%, #0d0d0d 100%);
+    linear-gradient(160deg, var(--liquid-panel-solid) 0%, #121218 45%, var(--liquid-panel-solid) 100%);
 }
 
 .studio-abstract-glow {
@@ -594,7 +693,7 @@ input:-webkit-autofill {
   height: 100%;
   background:
     radial-gradient(ellipse at 30% 20%, rgba(158, 16, 50, 0.18), transparent 55%),
-    #0d0d0d;
+    var(--liquid-panel-solid);
   font-family: inherit;
   z-index: 0;
 }
@@ -807,23 +906,27 @@ input:-webkit-autofill {
     box-shadow 220ms ease;
 }
 
+/* Inactive hover stays neutral — red reserved for active nav / CTAs / badges */
 .nav-link:hover {
-  text-shadow:
-    0 0 10px rgba(225, 29, 46, 0.45),
-    0 0 22px rgba(225, 29, 46, 0.22);
+  text-shadow: none;
+  color: var(--foreground);
 }
 
 .nav-link:hover::after {
-  opacity: 0.7;
+  opacity: 0.55;
   transform: scaleX(0.85);
-  background: rgba(225, 29, 46, 0.55);
-  box-shadow: 0 0 10px rgba(225, 29, 46, 0.45);
+  background: rgba(255, 255, 255, 0.35);
+  box-shadow: none;
 }
 
 .nav-link:active {
-  text-shadow:
-    0 0 14px rgba(225, 29, 46, 0.7),
-    0 0 28px rgba(225, 29, 46, 0.35);
+  text-shadow: none;
+}
+
+.nav-link:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--liquid-accent) 55%, transparent);
+  outline-offset: 3px;
+  border-radius: 0.25rem;
 }
 
 .nav-link-active::after {
