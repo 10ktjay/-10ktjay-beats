@@ -222,20 +222,75 @@ function BookStudioInner() {
     }
   }
 
+  const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 50;
+  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 10;
+  const bundleFrom = (bundlePackages[0] ?? BUNDLE_PACKAGES[0])?.price ?? 700;
+
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8">
-      <p className="text-xs font-semibold tracking-wide text-muted uppercase">Studio</p>
-      <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Book Me</h1>
-      <p className="mt-2 max-w-2xl text-sm text-secondary">
-        Mixing &amp; mastering plus remote video editing and clips. Flat rates, rush options, and a 50% deposit or
-        pay-in-full. All video work is remote — send your footage; no on-location shoots.
-      </p>
+    <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
+      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0D0D0D]/90 p-5 shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-7">
+        <div
+          className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#E11D2E]/12 via-transparent to-transparent"
+          aria-hidden="true"
+        />
+        <p className="relative text-xs font-semibold tracking-[0.16em] text-[#E11D2E] uppercase">Studio booking</p>
+        <h1 className="relative mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold leading-[1.05] tracking-tight text-white">
+          Book Me
+        </h1>
+        <p className="relative mt-3 max-w-2xl text-sm leading-6 text-[#E5E7EB] sm:text-base">
+          Flat-rate mix &amp; master, short-form clips, and remote video edits. Pick a package, send stems or footage,
+          pay 50% deposit or in full — no on-location shoots.
+        </p>
+        <div className="relative mt-5 flex flex-wrap gap-2 text-[11px] font-semibold sm:text-xs">
+          <span className="rounded-full border border-white/12 bg-black/30 px-3 py-1.5 text-[#F8FAFC]">
+            Mix from {money(mixFrom)}
+          </span>
+          <span className="rounded-full border border-white/12 bg-black/30 px-3 py-1.5 text-[#F8FAFC]">
+            Clips from {money(clipFrom)}
+          </span>
+          <span className="rounded-full border border-[#E11D2E]/40 bg-[#E11D2E]/10 px-3 py-1.5 text-[#FF5C7C]">
+            Bundle from {money(bundleFrom)}
+          </span>
+        </div>
+        <div className="relative mt-6 flex flex-wrap gap-3">
+          <button
+            type="button"
+            onClick={() => {
+              setTab("mix");
+              window.requestAnimationFrame(() =>
+                document.getElementById("book-packages")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+              );
+            }}
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(225,29,46,0.35)]"
+          >
+            Mixing &amp; mastering
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setTab("video");
+              window.requestAnimationFrame(() =>
+                document.getElementById("book-packages")?.scrollIntoView({ behavior: "smooth", block: "start" }),
+              );
+            }}
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D] px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
+          >
+            Video &amp; clips
+          </button>
+          <a
+            href="#book-form"
+            className="inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#CBD5E1] hover:text-[#E11D2E]"
+          >
+            Jump to form →
+          </a>
+        </div>
+      </section>
 
       <div className="mt-6 flex gap-2 overflow-x-auto border-b border-line pb-px">
         {(
           [
             { id: "mix" as const, label: "Mixing & Mastering" },
-            { id: "video" as const, label: "Video Production & Clips" },
+            { id: "video" as const, label: "Video & Clips" },
           ] as const
         ).map((item) => (
           <button
@@ -243,9 +298,9 @@ function BookStudioInner() {
             type="button"
             onClick={() => setTab(item.id)}
             className={cx(
-              "-mb-px shrink-0 border-b-2 px-3 py-2 text-sm font-semibold transition duration-200",
+              "-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold transition duration-200",
               tab === item.id
-                ? "border-gold text-foreground shadow-[0_1px_0_0_#e11d48]"
+                ? "border-[#E11D2E] text-foreground shadow-[0_1px_0_0_#e11d48]"
                 : "border-transparent text-secondary hover:text-foreground",
             )}
           >
@@ -253,6 +308,8 @@ function BookStudioInner() {
           </button>
         ))}
       </div>
+
+      <div id="book-packages" className="scroll-mt-24" />
 
       {tab === "mix" ? (
         <>

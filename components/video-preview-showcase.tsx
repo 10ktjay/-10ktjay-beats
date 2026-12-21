@@ -13,10 +13,10 @@ import { primaryButton } from "@/components/ui";
 
 type FilterId = "all" | "clips" | "widescreen";
 
-const FILTERS: { id: FilterId; label: string }[] = [
-  { id: "all", label: "All" },
-  { id: "clips", label: "Short-Form Clips (9:16)" },
-  { id: "widescreen", label: "Visualizers & Edits (16:9)" },
+const FILTERS: { id: FilterId; label: string; short: string }[] = [
+  { id: "all", label: "All", short: "All" },
+  { id: "clips", label: "Short-Form Clips (9:16)", short: "Clips 9:16" },
+  { id: "widescreen", label: "Visualizers & Edits (16:9)", short: "Edits 16:9" },
 ];
 
 const CYCLE_MS = 9000;
@@ -120,7 +120,7 @@ export function VideoPreviewShowcase({
           <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">Video &amp; Clips Preview</p>
           <h3 className="mt-1 font-display text-xl font-semibold text-foreground">Recent work samples</h3>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex max-w-full flex-wrap gap-2">
           {FILTERS.map((item) => (
             <button
               key={item.id}
@@ -131,13 +131,14 @@ export function VideoPreviewShowcase({
                 setPlaying(false);
               }}
               className={cx(
-                "rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                 filter === item.id
                   ? "border-[#E11D2E] bg-[#E11D2E]/20 text-[#FF5C7C] shadow-[0_0_16px_rgba(225,29,46,0.28)]"
                   : "border-white/15 bg-[#0D0D0D]/88 text-secondary backdrop-blur-xl hover:border-[#E11D2E]/40 hover:text-foreground",
               )}
             >
-              {item.label}
+              <span className="sm:hidden">{item.short}</span>
+              <span className="hidden sm:inline">{item.label}</span>
             </button>
           ))}
         </div>
@@ -154,11 +155,11 @@ export function VideoPreviewShowcase({
           }}
         >
           {/* Flat-screen TV frame */}
-          <div className="mx-auto max-w-4xl">
-            <div className="relative rounded-[1.35rem] border border-white/12 bg-[#0D0D0D] p-2.5 shadow-[0_0_0_1px_rgba(225,29,46,0.18),0_0_48px_rgba(225,29,46,0.18),0_28px_80px_rgba(0,0,0,0.65)] sm:p-3">
-              <div className="absolute inset-x-10 top-1 h-px bg-gradient-to-r from-transparent via-[#E11D2E]/50 to-transparent" />
-              <div className="overflow-hidden rounded-[0.95rem] border border-white/10 bg-black">
-                <div className="relative aspect-video w-full bg-[#080808]">
+          <div className="mx-auto w-full max-w-4xl min-w-0">
+            <div className="relative rounded-[1.15rem] border border-white/12 bg-[#0D0D0D] p-2 shadow-[0_0_0_1px_rgba(225,29,46,0.18),0_0_40px_rgba(225,29,46,0.16),0_24px_64px_rgba(0,0,0,0.65)] sm:rounded-[1.35rem] sm:p-3">
+              <div className="absolute inset-x-6 top-1 h-px bg-gradient-to-r from-transparent via-[#E11D2E]/50 to-transparent sm:inset-x-10" />
+              <div className="overflow-hidden rounded-[0.85rem] border border-white/10 bg-black sm:rounded-[0.95rem]">
+                <div className="relative aspect-video w-full min-h-[12rem] bg-[#080808]">
                   {/* Backdrop for portrait letterboxing */}
                   {isPortrait ? (
                     <div className="absolute inset-0 overflow-hidden">

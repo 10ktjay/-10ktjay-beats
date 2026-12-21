@@ -58,8 +58,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   multi_beat_discount_pct: 0,
   hero_headline: "10K UNDERGROUNDMIX",
   hero_subheadline:
-    "Shop leases the way a real beat store should feel — clear licenses, stems when you need them, and a cart that stays with you while the player keeps playing.",
-  hero_cta: "Shop the catalog",
+    "Lease beats with clear tiers, or book mix/master and remote clips — pricing up front, stems when you need them.",
+  hero_cta: "Shop leases",
   newsletter_title: "Don't miss a drop",
   newsletter_body: "Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.",
   legal_entity: "10K UNDERGROUNDMIX",

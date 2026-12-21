@@ -206,6 +206,18 @@ input:-webkit-autofill {
   animation: glow-drift-c 14s ease-in-out infinite;
 }
 
+.hero-scroll {
+  --hero-y: 0px;
+  --hero-opacity: 1;
+}
+
+.hero-scroll-layer {
+  transform: translate3d(0, var(--hero-y), 0);
+  opacity: var(--hero-opacity);
+  will-change: transform, opacity;
+  backface-visibility: hidden;
+}
+
 .hero-wave {
   display: flex;
   align-items: flex-end;
@@ -220,6 +232,8 @@ input:-webkit-autofill {
   border-radius: 999px;
   background: linear-gradient(180deg, #c81d48 0%, #9e1032 55%, #4a0516 100%);
   animation: wave-breathe 3.6s ease-in-out infinite;
+  transform-origin: bottom center;
+  will-change: transform;
 }
 
 @keyframes wave-breathe {
@@ -520,6 +534,12 @@ input:-webkit-autofill {
   .tt-platter.is-spinning,
   .hero-wave span {
     animation: none !important;
+  }
+
+  .hero-scroll-layer {
+    transform: none !important;
+    opacity: 1 !important;
+    will-change: auto;
   }
 
   .tt-tonearm,
