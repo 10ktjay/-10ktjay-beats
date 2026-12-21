@@ -9,7 +9,6 @@ import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import { formatTrackLabel } from "@/lib/track-label";
 import type { Beat, PreviewMode } from "@/lib/types";
-import { BeatCardScrubber } from "@/components/beat-card-scrubber";
 import { CoverArt } from "@/components/cover-art";
 import { LicenseComparison } from "@/components/license-comparison";
 import { PreviewModeToggle } from "@/components/preview-mode-toggle";
@@ -115,7 +114,7 @@ export function BeatsCatalog() {
   }
 
   return (
-    <div className="pb-28">
+    <div>
       <div className="relative z-30 border-b border-white/[0.08] bg-[#07070b]/45 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-3 py-2 md:px-4">
           <span className="shrink-0 rounded-full border border-[#C81D48]/50 bg-[#C81D48] px-3 py-1 text-xs font-medium text-white shadow-[0_0_16px_rgba(158,16,50,0.3)]">
@@ -266,16 +265,6 @@ export function BeatsCatalog() {
                         {active && playing ? "II" : "▶"}
                       </button>
                     </div>
-                    <div className="mt-3">
-                      <BeatCardScrubber
-                        trackId={beat.id}
-                        src={
-                          (previewModes[beat.id] ?? "full") === "layers" && beat.layersAudio
-                            ? beat.layersAudio
-                            : beat.audio
-                        }
-                      />
-                    </div>
                     <div className="mt-3 flex items-center justify-between gap-3">
                       <SalePrice
                         priced={resolveBeatTierPrice(
@@ -378,16 +367,6 @@ export function BeatsCatalog() {
                           ) : inCart ? (
                             <p className="mt-1 text-[11px] font-semibold text-gold">In cart</p>
                           ) : null}
-                          <div className="mt-2 max-w-xs">
-                            <BeatCardScrubber
-                              trackId={beat.id}
-                              src={
-                                (previewModes[beat.id] ?? "full") === "layers" && beat.layersAudio
-                                  ? beat.layersAudio
-                                  : beat.audio
-                              }
-                            />
-                          </div>
                         </td>
                         <td className="hidden px-3 py-2 text-xs text-secondary lg:table-cell">
                           {formatPublishDate(beat.publishedAt)}
