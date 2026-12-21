@@ -1,5 +1,6 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   packageById,
   packageDueTodayCents,
@@ -10,6 +11,9 @@ import { isEmail, isHttpUrl } from "@/lib/format";
 import { publicUrlForKey } from "@/lib/r2";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
+import { getConfiguredSiteUrl } from "@/lib/site-url";
+import { getStripe, isStripeConfigured, truncateStripeMeta } from "@/lib/stripe";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { insertActivity, insertBooking } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -22,6 +26,9 @@ const MAX_FILE = 30 * 1024 * 1024;
  *   stemKey?, stemUrl?, stemName?, stemSize? }
  */
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "bookings", 8, 10 * 60 * 1000);
+  if (limited) return limited;
+
   const banned = await requireUserNotBanned();
   if (!banned.ok) return error(banned.error, banned.status);
 
@@ -162,9 +169,12 @@ export async function POST(request: Request) {
     consentGranted: rightsCleared,
   });
 
-  if (supabase) {
+  const needsPayment = dueTodayCents >= 50;
+  let bookingId: string | null = null;
+  const writer = createServiceRoleClient() ?? supabase;
+  if (writer) {
     try {
-      await insertBooking(supabase, {
+      const row = await insertBooking(writer, {
         userId,
         clientName: name,
         email,
@@ -180,10 +190,12 @@ export async function POST(request: Request) {
         stemLink: stemsStored,
         referenceUrl,
         attestation,
+        status: needsPayment ? "Pending payment" : "Awaiting Stems",
       });
+      bookingId = row?.id ? String(row.id) : null;
       persisted = true;
       if (userId) {
-        await insertActivity(supabase, userId, {
+        await insertActivity(writer, userId, {
           kind: "booking",
           title: "Booking submitted",
           detail: `${projectTitle} · ${pack.name} · ${paymentLabel}`,
@@ -240,7 +252,9 @@ export async function POST(request: Request) {
           `Thanks ${name},`,
           ``,
           `10K UNDERGROUNDMIX received your ${pack.name} request for ${projectTitle}.`,
-          `Due today (stubbed checkout): $${dueToday.toFixed(2)}.`,
+          needsPayment
+            ? `Due today: $${dueToday.toFixed(2)}. Complete the Stripe checkout to confirm the booking.`
+            : `Nothing is due today.`,
           `Desired return date: ${date}${rush ? " (rush)" : ""}.`,
           ``,
           `The studio inbox (${inbox}) has a copy of your notes and media links.`,
@@ -260,8 +274,51 @@ export async function POST(request: Request) {
       : ""
     : "";
 
+  let checkoutUrl: string | null = null;
+  if (needsPayment) {
+    if (!bookingId) {
+      return error("Could not save the booking, so checkout did not start.", 503);
+    }
+    if (!isStripeConfigured()) {
+      return error("Card checkout is not configured yet. The request was saved as pending payment.", 503);
+    }
+    const stripe = getStripe();
+    if (!stripe) return error("Stripe is not available.", 503);
+    const siteUrl = getConfiguredSiteUrl();
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [
+        {
+          quantity: 1,
+          price_data: {
+            currency: "usd",
+            unit_amount: dueTodayCents,
+            product_data: {
+              name: truncateStripeMeta(`${pack.name} · ${paymentLabel}`, 120),
+              description: truncateStripeMeta(projectTitle, 200),
+            },
+          },
+        },
+      ],
+      success_url: `${siteUrl}/book?checkout=success`,
+      cancel_url: `${siteUrl}/book?checkout=cancel`,
+      customer_email: email,
+      client_reference_id: userId || bookingId,
+      metadata: {
+        kind: "booking",
+        bookingId,
+        dueTodayCents: String(dueTodayCents),
+        userId: userId || "",
+        email: truncateStripeMeta(email, 120),
+      },
+    });
+    checkoutUrl = session.url;
+    if (!checkoutUrl) return error("Stripe did not return a checkout URL.", 502);
+  }
+
   return Response.json({
     ok: true,
+    url: checkoutUrl,
     notify: inbox,
     total,
     dueToday,

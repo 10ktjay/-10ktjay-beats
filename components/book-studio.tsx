@@ -221,9 +221,14 @@ function BookStudioInner() {
         ok?: boolean;
         error?: string;
         message?: string;
+        url?: string | null;
       } | null;
       if (!response.ok || !data?.ok) {
         setError(`[save] ${formatHttpError(response, data, "The booking desk did not accept that.")}`);
+        return;
+      }
+      if (data.url) {
+        window.location.href = data.url;
         return;
       }
       setSuccess(data.message ?? `Request received. Studio mail goes to ${STUDIO_EMAIL}.`);

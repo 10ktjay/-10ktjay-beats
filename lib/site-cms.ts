@@ -142,7 +142,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   newsletter_body: "Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.",
   legal_entity: "10K UNDERGROUNDMIX",
   legal_dba: `p/k/a ${PRODUCER_NAME}`,
-  notify_email: "toryg54@gmail.com",
+  notify_email: STUDIO_EMAIL,
   reply_email: STUDIO_EMAIL,
   terms_consent_copy: `I confirm I own or have cleared rights to any music, footage, logos, and likenesses submitted, and will credit “${PRODUCER_CREDIT}” where required.`,
   master_sale: defaultMasterSale(),
@@ -260,6 +260,11 @@ export function mergeSettings(raw: unknown): SiteSettings {
     }
   }
   return base;
+}
+
+/** Public storefront copy. Inbox addresses stay on the owner settings API. */
+export function publicSiteSettings(settings: SiteSettings): SiteSettings {
+  return { ...settings, notify_email: "", reply_email: "" };
 }
 
 export function toMixPackage(row: ServicePackageRow): MixPackage {

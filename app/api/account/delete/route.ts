@@ -1,4 +1,5 @@
-import { isMasterOwner, isOwnerAccount } from "@/lib/auth/permissions";
+import { isOwnerAccount } from "@/lib/auth/permissions";
+import { isMasterOwnerEmail } from "@/lib/auth/master-owner";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
@@ -61,10 +62,9 @@ export async function POST(request: Request) {
     .eq("id", user.id)
     .maybeSingle();
 
-  const profileEmail = (profile?.email ?? email).toLowerCase();
   const role = profile?.role ?? null;
 
-  if (isMasterOwner(profileEmail) || isOwnerAccount({ email: profileEmail, role })) {
+  if (isMasterOwnerEmail(email) || isOwnerAccount({ role })) {
     return Response.json(
       {
         ok: false,

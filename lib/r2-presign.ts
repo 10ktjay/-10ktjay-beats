@@ -1,5 +1,6 @@
 import { requireAdminSession, requireMasterOwnerSession, requireUserNotBanned } from "@/lib/auth/require-admin";
-import { canAccessAdminTab, isOwnerAccount } from "@/lib/auth/permissions";
+import { hasPermission, isOwnerAccount, type PermissionKey } from "@/lib/auth/permissions";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { createPresignedPutUpload, isR2Configured, type R2Folder } from "@/lib/r2";
 import { classifySafeUpload } from "@/lib/safe-upload";
 import { createClientOrNull } from "@/utils/supabase/server";
@@ -61,24 +62,46 @@ async function requireSignedInUser() {
   return { ok: true as const, user };
 }
 
+/** Folder prefix is the only authority. A client `folder` hint cannot widen the key. */
+export function adminFolderFromKey(key: string): R2Folder | null {
+  const folder = key.replace(/^\/+/, "").split("/")[0] as R2Folder;
+  if (!ADMIN_R2_FOLDERS.has(folder)) return null;
+  return folder;
+}
+
+/** Edit permission that may write this admin prefix. View and moderation do not upload. */
+export function adminFolderPermission(folder: R2Folder): PermissionKey | null {
+  switch (folder) {
+    case "beats":
+    case "packs":
+    case "vault":
+    case "covers":
+      return "beats_edit";
+    case "videos":
+    case "ab-demos":
+      return "media_previews";
+    case "newsletter":
+      return "newsletter";
+    default:
+      return null;
+  }
+}
+
 /** Owner/admin gate for Upload Center + Media Previews folders. */
 export async function authorizeAdminR2Folder(
   folder: R2Folder,
 ): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
-  if (!ADMIN_FOLDERS.has(folder)) {
+  const required = adminFolderPermission(folder);
+  if (!required || !ADMIN_FOLDERS.has(folder)) {
     return { ok: false, status: 400, error: `Folder ${folder} is not an admin upload folder.` };
   }
   const ownerAuth = await requireMasterOwnerSession();
   if (ownerAuth.ok) return { ok: true };
 
-  const auth = await requireAdminSession();
+  const auth = await requireAdminSession(required);
   if (!auth.ok) return { ok: false, status: auth.status, error: auth.error };
-  const access = { email: auth.profile.email, role: auth.profile.role, permissions: auth.profile.permissions };
-  const allowed =
-    isOwnerAccount({ email: auth.profile.email, role: auth.profile.role }) ||
-    canAccessAdminTab(access, "uploads") ||
-    canAccessAdminTab(access, "submissions");
-  if (!allowed) {
+  const access = { role: auth.profile.role, permissions: auth.profile.permissions };
+  if (!isOwnerAccount(access) && !hasPermission(access, required)) {
     return { ok: false, status: 403, error: "Missing upload permission." };
   }
   return { ok: true };
@@ -89,15 +112,9 @@ async function authorizeFolder(folder: R2Folder): Promise<{ ok: true } | { ok: f
     return authorizeAdminR2Folder(folder);
   }
 
-  if (folder === "avatars") {
+  if (folder === "avatars" || PUBLIC_FOLDERS.has(folder)) {
     const auth = await requireSignedInUser();
     if (!auth.ok) return auth;
-    const banned = await requireUserNotBanned();
-    if (!banned.ok) return { ok: false, status: banned.status, error: banned.error };
-    return { ok: true };
-  }
-
-  if (PUBLIC_FOLDERS.has(folder)) {
     const banned = await requireUserNotBanned();
     if (!banned.ok) return { ok: false, status: banned.status, error: banned.error };
     return { ok: true };
@@ -149,6 +166,9 @@ function validatePublicFile(folder: R2Folder, filename: string, contentType: str
 
 /** Shared handler for /api/r2/presign and /api/admin/r2/presign. */
 export async function handleR2PresignRequest(request: Request) {
+  const limited = enforceRateLimit(request, "r2-presign", 30, 10 * 60 * 1000);
+  if (limited) return limited;
+
   if (!isR2Configured()) {
     return Response.json(
       {
@@ -182,10 +202,8 @@ export async function handleR2PresignRequest(request: Request) {
   }
 
   const max = R2_PRESIGN_MAX_BYTES[folder] ?? R2_PRESIGN_MAX_BYTES.misc;
-  if (PUBLIC_FOLDERS.has(folder) || folder === "avatars") {
-    if (!Number.isFinite(size) || size <= 0) {
-      return Response.json({ ok: false, error: "Upload size is required." }, { status: 400 });
-    }
+  if (!Number.isFinite(size) || size <= 0) {
+    return Response.json({ ok: false, error: "Upload size is required." }, { status: 400 });
   }
   if (size > max) {
     return Response.json(
@@ -202,7 +220,12 @@ export async function handleR2PresignRequest(request: Request) {
     return Response.json({ ok: false, error: fileError }, { status: 400 });
   }
 
-  const signed = await createPresignedPutUpload({ folder, filename, contentType });
+  const signed = await createPresignedPutUpload({
+    folder,
+    filename,
+    contentType,
+    contentLength: size,
+  });
   if (!signed.ok) {
     return Response.json({ ok: false, error: `[presign] ${signed.error}` }, { status: 502 });
   }

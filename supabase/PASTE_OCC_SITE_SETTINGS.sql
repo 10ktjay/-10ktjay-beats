@@ -154,10 +154,7 @@ create index if not exists promo_codes_active_idx
 alter table public.promo_codes enable row level security;
 
 drop policy if exists "Anyone can read active promo codes" on public.promo_codes;
-create policy "Anyone can read active promo codes"
-  on public.promo_codes for select
-  to anon, authenticated
-  using (is_active = true);
+-- Promo codes are service-role only. See PASTE_SECURITY_AUDIT_FIXES.sql.
 
 -- Owner writes use the service-role key (bypasses RLS). Public read policies above.
 

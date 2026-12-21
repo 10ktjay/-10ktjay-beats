@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { isMasterOwner, isOwnerAccount } from "@/lib/auth/permissions";
+import { isOwnerAccount } from "@/lib/auth/permissions";
 import { formatAuthError } from "@/lib/auth/errors";
 import { useAuth } from "@/components/auth-provider";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
@@ -18,8 +18,7 @@ export function DeleteAccountZone() {
   const [error, setError] = useState("");
 
   const email = user?.email ?? "";
-  const blocked =
-    isMasterOwner(email) || isOwnerAccount({ email, role: user?.role });
+  const blocked = isOwnerAccount({ role: user?.role });
 
   useEffect(() => {
     if (!open) return;

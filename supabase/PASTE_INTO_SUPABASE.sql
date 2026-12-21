@@ -193,10 +193,7 @@ create policy "Anyone can read answered QA"
   using (status = 'answered');
 
 drop policy if exists "Anyone can insert QA" on public.qa_questions;
-create policy "Anyone can insert QA"
-  on public.qa_questions for insert
-  to anon, authenticated
-  with check (true);
+-- Inserts are service-role only. See PASTE_SECURITY_AUDIT_FIXES.sql.
 
 create table if not exists public.anonymous_stories (
   id uuid primary key default gen_random_uuid(),
@@ -224,10 +221,7 @@ create policy "Anyone can read approved stories"
   using (status = 'approved');
 
 drop policy if exists "Anyone can insert stories" on public.anonymous_stories;
-create policy "Anyone can insert stories"
-  on public.anonymous_stories for insert
-  to anon, authenticated
-  with check (true);
+-- Inserts are service-role only. See PASTE_SECURITY_AUDIT_FIXES.sql.
 
 create table if not exists public.uploads (
   id uuid primary key default gen_random_uuid(),
@@ -471,10 +465,7 @@ create index if not exists promo_codes_active_idx
 alter table public.promo_codes enable row level security;
 
 drop policy if exists "Anyone can read active promo codes" on public.promo_codes;
-create policy "Anyone can read active promo codes"
-  on public.promo_codes for select
-  to anon, authenticated
-  using (is_active = true);
+-- Promo codes are service-role only. See PASTE_SECURITY_AUDIT_FIXES.sql.
 -- Fix RLS for reactions hub tables. Public inserts go through service-role APIs;
 -- keep safe public SELECT policies for answered/approved/featured items.
 
@@ -523,10 +514,7 @@ create policy "Users read own QA"
   using (user_id = auth.uid());
 
 drop policy if exists "Anyone can insert QA" on public.qa_questions;
-create policy "Anyone can insert QA"
-  on public.qa_questions for insert
-  to anon, authenticated
-  with check (true);
+-- Inserts are service-role only. See PASTE_SECURITY_AUDIT_FIXES.sql.
 
 -- ---------------------------------------------------------------------------
 -- anonymous_stories
@@ -541,10 +529,7 @@ create policy "Anyone can read approved stories"
   using (status = 'approved');
 
 drop policy if exists "Anyone can insert stories" on public.anonymous_stories;
-create policy "Anyone can insert stories"
-  on public.anonymous_stories for insert
-  to anon, authenticated
-  with check (true);
+-- Inserts are service-role only. See PASTE_SECURITY_AUDIT_FIXES.sql.
 
 comment on table public.reactions is 'Listen & React submissions — writes via service-role API';
 comment on table public.qa_questions is 'Community Q&A — public read answered; writes preferred via service-role API';

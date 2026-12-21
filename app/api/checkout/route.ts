@@ -10,17 +10,19 @@ import {
 } from "@/lib/pricing";
 import { applyPromoToUnitPrice, normalizePromoCode, promoAppliesToCategory } from "@/lib/promo";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   dollarsToCents,
-  getSiteUrl,
   getStripe,
   isStripeConfigured,
   mapStripeError,
   truncateStripeMeta,
 } from "@/lib/stripe";
+import { getConfiguredSiteUrl } from "@/lib/site-url";
 import {
-  incrementStudioPromoUses,
   lookupValidStudioPromo,
+  releaseStudioPromoUse,
+  reserveStudioPromoUse,
   studioPromoIdFromPromotionCodeId,
 } from "@/lib/studio-promo";
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
@@ -108,6 +110,10 @@ async function resolveBeatLicenseRegular(
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "checkout", 20, 10 * 60 * 1000);
+  if (limited) return limited;
+
+  let reservedStudioPromoId: string | null = null;
   try {
     const body = (await request.json().catch(() => null)) as {
       items?: CartLine[];
@@ -197,7 +203,7 @@ export async function POST(request: Request) {
       });
     }
 
-    const siteUrl = getSiteUrl(request);
+    const siteUrl = getConfiguredSiteUrl();
     const successUrl = `${siteUrl}/studio?tab=orders&checkout=success`;
     const cancelUrl = `${siteUrl}/beats?checkout=cancel`;
 
@@ -241,7 +247,7 @@ export async function POST(request: Request) {
     const beatsTotal = roundMoney(pricedItems.reduce((sum, item) => sum + item.price, 0));
     const orderTotal = roundMoney(beatsTotal + masteringAmount);
 
-    // $0 / Free promo: complete without Stripe and increment uses_count.
+    // $0 / Free promo: reserve the use before recording the order.
     if (orderTotal <= 0) {
       if (promoCode && !appliedStudio) {
         const newsletter = await lookupValidNewsletterPromo(promoCode);
@@ -254,13 +260,14 @@ export async function POST(request: Request) {
       }
 
       if (studioPromoId) {
-        const bumped = await incrementStudioPromoUses(studioPromoId);
+        const bumped = await reserveStudioPromoUse(studioPromoId);
         if (!bumped) {
           return Response.json(
             { ok: false, error: "That promo code is invalid, used, or expired." },
             { status: 400 },
           );
         }
+        reservedStudioPromoId = studioPromoId;
       }
 
       const orderNumber = `#10K-FREE-${Date.now().toString(36).toUpperCase().slice(-8)}`;
@@ -272,13 +279,22 @@ export async function POST(request: Request) {
 
       const admin = createServiceRoleClient() ?? createAdminClient();
       if (admin && user?.id) {
-        await insertOrder(admin, {
-          userId: user.id,
-          orderNumber,
-          items: labels,
-          totalAmount: 0,
-          status: "paid",
-        }).catch((err) => console.error("[checkout:free] order", err));
+        try {
+          await insertOrder(admin, {
+            userId: user.id,
+            orderNumber,
+            items: labels,
+            totalAmount: 0,
+            status: "paid",
+          });
+        } catch (err) {
+          console.error("[checkout:free] order", err);
+          if (reservedStudioPromoId) {
+            await releaseStudioPromoUse(reservedStudioPromoId);
+            reservedStudioPromoId = null;
+          }
+          return Response.json({ ok: false, error: "Could not record the free order." }, { status: 500 });
+        }
         await insertActivity(admin, user.id, {
           kind: "order",
           title: `Order ${orderNumber} paid`,
@@ -444,6 +460,17 @@ export async function POST(request: Request) {
       );
     }
 
+    if (studioPromoId) {
+      const reserved = await reserveStudioPromoUse(studioPromoId);
+      if (!reserved) {
+        return Response.json(
+          { ok: false, error: "That promo code is invalid, used, or expired." },
+          { status: 400 },
+        );
+      }
+      reservedStudioPromoId = studioPromoId;
+    }
+
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: lineItems,
@@ -451,9 +478,7 @@ export async function POST(request: Request) {
       cancel_url: cancelUrl,
       customer_email: customerEmail,
       client_reference_id: user?.id || undefined,
-      ...(resolvedPromotionId
-        ? { discounts: [{ promotion_code: resolvedPromotionId }] }
-        : { allow_promotion_codes: !appliedStudio }),
+      ...(resolvedPromotionId ? { discounts: [{ promotion_code: resolvedPromotionId }] } : {}),
       metadata: {
         kind: "cart",
         userId: user?.id ?? "",
@@ -463,6 +488,7 @@ export async function POST(request: Request) {
         mastering: mastering ? "1" : "0",
         promoCode: truncateStripeMeta(promoCode || "", 40),
         studioPromoId: truncateStripeMeta(studioPromoId || "", 40),
+        studioPromoReserved: reservedStudioPromoId ? "1" : "0",
         items: itemsMeta,
       },
     });
@@ -472,6 +498,10 @@ export async function POST(request: Request) {
         userId: user?.id ?? null,
         sessionId: session.id,
       });
+      if (reservedStudioPromoId) {
+        await releaseStudioPromoUse(reservedStudioPromoId);
+        reservedStudioPromoId = null;
+      }
       return Response.json({ ok: false, error: "Stripe did not return a checkout URL." }, { status: 502 });
     }
 
@@ -484,8 +514,10 @@ export async function POST(request: Request) {
       studioPromo: Boolean(studioPromoId),
     });
 
+    reservedStudioPromoId = null;
     return Response.json({ ok: true, stubbed: false, url: session.url, sessionId: session.id });
   } catch (err) {
+    if (reservedStudioPromoId) await releaseStudioPromoUse(reservedStudioPromoId);
     const mapped = mapStripeError(err, "cart.session");
     return Response.json({ ok: false, error: mapped.error }, { status: mapped.status });
   }

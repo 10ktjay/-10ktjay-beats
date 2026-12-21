@@ -556,7 +556,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           : user.notifications;
         const profile = await updateProfileRow(client, user.id, {
           display_name: input.displayName?.trim() || input.artistName?.trim() || user.displayName,
-          email: input.email?.trim().toLowerCase() || user.email,
           daw: input.daw === undefined ? user.daw || "Avid Pro Tools" : input.daw || "Avid Pro Tools",
           email_notifications: prefsToEmailFlag(nextNotifications),
           ...(input.firstName !== undefined ? { first_name: input.firstName.trim() || null } : {}),

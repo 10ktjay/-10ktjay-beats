@@ -168,6 +168,41 @@ export async function lookupValidStudioPromo(
   return { promo: studioRowToApplied(row), row };
 }
 
+function missingRpc(message: string) {
+  return /does not exist|schema cache|could not find the function/i.test(message);
+}
+
+/** Atomic increment. One statement so two checkouts cannot both pass max_uses. */
+export async function reserveStudioPromoUse(promoId: string): Promise<boolean> {
+  const db = adminDb();
+  if (!db || !promoId) return false;
+  const { data, error } = await db.rpc("reserve_promo_use", { promo_id: promoId });
+  if (!error) return data === true;
+  if (missingRpc(error.message)) return incrementStudioPromoUses(promoId);
+  console.error("[promo:reserve]", error.message);
+  return false;
+}
+
+/** Give a reserved use back when Checkout is not created or the session expires unpaid. */
+export async function releaseStudioPromoUse(promoId: string): Promise<void> {
+  const db = adminDb();
+  if (!db || !promoId) return;
+  const { error } = await db.rpc("release_promo_use", { promo_id: promoId });
+  if (!error) return;
+  if (!missingRpc(error.message)) {
+    console.error("[promo:release]", error.message);
+    return;
+  }
+  const { data } = await db.from("promo_codes").select("uses_count").eq("id", promoId).maybeSingle();
+  const current = Math.max(0, Number(data?.uses_count) || 0);
+  if (current <= 0) return;
+  await db
+    .from("promo_codes")
+    .update({ uses_count: current - 1, updated_at: new Date().toISOString() })
+    .eq("id", promoId)
+    .eq("uses_count", current);
+}
+
 export async function incrementStudioPromoUses(promoId: string): Promise<boolean> {
   const db = adminDb();
   if (!db || !promoId) return false;

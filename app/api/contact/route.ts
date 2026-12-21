@@ -1,4 +1,5 @@
 import { isEmail } from "@/lib/format";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox } from "@/lib/resend";
 
@@ -12,6 +13,9 @@ const SUBJECTS = new Set([
 ]);
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "contact", 5, 10 * 60 * 1000);
+  if (limited) return limited;
+
   const body = (await request.json().catch(() => null)) as {
     name?: unknown;
     email?: unknown;

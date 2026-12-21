@@ -1,4 +1,5 @@
 import { buildAttestation } from "@/lib/attestation";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { resolveLocationCoords } from "@/lib/geocode";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { friendlyDbError, parseCoordsFromBody, parseUploadedMedia } from "@/lib/media-upload";
@@ -60,6 +61,9 @@ export async function GET() {
  *   externalLink?, lat?, lng?, media?: [...] }
  */
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "stories", 8, 10 * 60 * 1000);
+  if (limited) return limited;
+
   const banned = await requireUserNotBanned();
   if (!banned.ok) return Response.json({ ok: false, error: banned.error }, { status: banned.status });
 

@@ -40,7 +40,7 @@ export function SplitSheetCard({
     const popup = window.open("", "_blank", "noopener,noreferrer,width=720,height=900");
     if (!popup) return;
     popup.document.write(
-      `<!doctype html><html><head><title>${sheet.orderId} Split Sheet</title>
+      `<!doctype html><html><head><title>${escapeHtml(sheet.orderId)} Split Sheet</title>
       <style>
         body{font-family:ui-sans-serif,system-ui,sans-serif;padding:32px;color:#111;line-height:1.5;white-space:pre-wrap}
         h1{font-size:18px;margin:0 0 16px}

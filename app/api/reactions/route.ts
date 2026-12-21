@@ -1,4 +1,5 @@
 import { buildAttestation } from "@/lib/attestation";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { resolveLocationCoords } from "@/lib/geocode";
@@ -22,6 +23,9 @@ import { createClientOrNull } from "@/utils/supabase/server";
  *   media?: [{ type, url, r2_key, mime, name }] }
  */
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "reactions", 8, 10 * 60 * 1000);
+  if (limited) return limited;
+
   const banned = await requireUserNotBanned();
   if (!banned.ok) return error(banned.error, banned.status);
 

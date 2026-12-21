@@ -1,5 +1,4 @@
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
-import { isStripeConfigured } from "@/lib/stripe";
 import { createClientOrNull } from "@/utils/supabase/server";
 import type { AccountTierId } from "@/lib/account-data";
 
@@ -7,9 +6,8 @@ const TIERS = new Set<AccountTierId>(["free", "insider", "vip"]);
 
 /**
  * Membership tier writes are server-gated.
- * - Paid tiers: Stripe webhook only when Stripe is configured.
- * - Dev stub: when Stripe is missing, allow authenticated service-role update.
- * - Free: always allowed for the signed-in user via service role (avoids privileged-column RLS).
+ * - Paid tiers: Stripe webhook only.
+ * - Free: signed-in user may downgrade via the service role (privileged columns are blocked by RLS).
  */
 export async function POST(request: Request) {
   const supabase = await createClientOrNull();
@@ -30,7 +28,7 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Invalid membership tier." }, { status: 400 });
   }
 
-  if (tier !== "free" && isStripeConfigured()) {
+  if (tier !== "free") {
     return Response.json(
       {
         ok: false,
@@ -70,6 +68,6 @@ export async function POST(request: Request) {
   return Response.json({
     ok: true,
     tier,
-    stubbed: tier !== "free" && !isStripeConfigured(),
+    stubbed: false,
   });
 }

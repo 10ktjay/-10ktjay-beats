@@ -5,9 +5,10 @@ import {
   tipMessageOrNull,
   type TipSource,
 } from "@/lib/tip-jar";
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { getConfiguredSiteUrl } from "@/lib/site-url";
 import {
   dollarsToCents,
-  getSiteUrl,
   getStripe,
   isStripeConfigured,
   mapStripeError,
@@ -52,6 +53,9 @@ async function loadTipJarEnabled(): Promise<{ enabled: boolean; minCustom: numbe
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "tip", 10, 10 * 60 * 1000);
+  if (limited) return limited;
+
   try {
     const body = (await request.json().catch(() => null)) as {
       amount?: unknown;
@@ -88,7 +92,7 @@ export async function POST(request: Request) {
     const email =
       (typeof body?.email === "string" && body.email.trim()) || user?.email || undefined;
 
-    const siteUrl = getSiteUrl(request);
+    const siteUrl = getConfiguredSiteUrl();
     const successUrl = `${siteUrl}/contact?tip=success`;
     const cancelUrl = `${siteUrl}/contact?tip=cancel`;
     const amountCents = dollarsToCents(amount);

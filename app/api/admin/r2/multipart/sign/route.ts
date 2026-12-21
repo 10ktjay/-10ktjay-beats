@@ -1,5 +1,5 @@
-import { authorizeAdminR2Folder } from "@/lib/r2-presign";
-import { isR2Configured, signMultipartPartUrls, type R2Folder } from "@/lib/r2";
+import { adminFolderFromKey, authorizeAdminR2Folder } from "@/lib/r2-presign";
+import { isR2Configured, signMultipartPartUrls } from "@/lib/r2";
 
 /**
  * Owner/admin: presign UploadPart URLs.
@@ -19,14 +19,20 @@ export async function POST(request: Request) {
 
   const key = String(body?.key ?? "").trim();
   const uploadId = String(body?.uploadId ?? "").trim();
-  const folderHint = (body?.folder ?? key.split("/")[0] ?? "").trim() as R2Folder;
+  const folder = adminFolderFromKey(key);
   const partNumbers = Array.isArray(body?.partNumbers) ? body!.partNumbers! : [];
 
   if (!key || !uploadId) {
     return Response.json({ ok: false, error: "key and uploadId are required." }, { status: 400 });
   }
+  if (!folder) {
+    return Response.json({ ok: false, error: "Key must start with an admin upload folder." }, { status: 400 });
+  }
+  if (body?.folder && body.folder.trim() !== folder) {
+    return Response.json({ ok: false, error: "Folder does not match the object key." }, { status: 400 });
+  }
 
-  const auth = await authorizeAdminR2Folder(folderHint);
+  const auth = await authorizeAdminR2Folder(folder);
   if (!auth.ok) {
     return Response.json({ ok: false, error: auth.error }, { status: auth.status });
   }

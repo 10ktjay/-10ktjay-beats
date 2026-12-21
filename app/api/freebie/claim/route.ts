@@ -1,4 +1,5 @@
 import { isEmail } from "@/lib/format";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { upsertSubscriber } from "@/lib/newsletter-subscribers";
 import { extractR2Key, getSignedR2Url, publicUrlForKey, R2_SIGNED_DOWNLOAD_TTL_SECONDS } from "@/lib/r2";
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
@@ -9,6 +10,9 @@ function metaNumber(meta: Record<string, unknown>, key: string) {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "freebie", 8, 60 * 60 * 1000);
+  if (limited) return limited;
+
   const body = (await request.json().catch(() => null)) as {
     uploadId?: unknown;
     name?: unknown;

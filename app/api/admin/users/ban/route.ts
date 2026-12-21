@@ -1,3 +1,5 @@
+import { isOwnerAccount } from "@/lib/auth/permissions";
+import { isMasterOwnerEmail } from "@/lib/auth/master-owner";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -19,6 +21,19 @@ export async function POST(request: Request) {
 
   const admin = createAdminClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
+
+  const { data: target, error: targetError } = await admin
+    .from("profiles")
+    .select("id,email,role")
+    .eq("id", userId)
+    .maybeSingle();
+  if (targetError) return Response.json({ ok: false, error: targetError.message }, { status: 500 });
+  if (
+    target &&
+    (isOwnerAccount({ role: target.role }) || isMasterOwnerEmail(target.email))
+  ) {
+    return Response.json({ ok: false, error: "The owner account cannot be banned." }, { status: 403 });
+  }
 
   const ban = Boolean(body?.ban);
   const { error } = await admin

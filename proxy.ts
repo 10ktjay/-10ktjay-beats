@@ -36,6 +36,16 @@ export async function proxy(request: NextRequest) {
 
     const path = request.nextUrl.pathname;
     const isGated = GATED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`));
+    const isAuthCallback =
+      request.nextUrl.searchParams.has("code") || request.nextUrl.searchParams.has("token_hash");
+
+    if (!user && isGated && !isAuthCallback) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/";
+      url.search = "";
+      url.searchParams.set("signin", "1");
+      return NextResponse.redirect(url);
+    }
 
     if (user && isGated) {
       try {

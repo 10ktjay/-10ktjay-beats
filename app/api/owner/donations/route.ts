@@ -1,4 +1,4 @@
-import { requireAnyPermission } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 
 function adminDb() {
@@ -6,7 +6,7 @@ function adminDb() {
 }
 
 export async function GET() {
-  const auth = await requireAnyPermission(["promos_orders", "homepage"]);
+  const auth = await requireAdminSession("promos_orders");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const admin = adminDb();
@@ -40,7 +40,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAnyPermission(["promos_orders", "homepage"]);
+  const auth = await requireAdminSession("promos_orders");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const admin = adminDb();

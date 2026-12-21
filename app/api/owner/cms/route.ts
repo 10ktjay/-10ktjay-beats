@@ -1,4 +1,6 @@
+import { hasPermission, isOwnerAccount } from "@/lib/auth/permissions";
 import { requireAnyPermission } from "@/lib/auth/require-admin";
+import { defaultMasterSale, type SiteSettings } from "@/lib/site-cms";
 import {
   ensureCmsSeeded,
   loadFaqs,
@@ -135,17 +137,40 @@ export async function GET() {
         }),
     };
 
+    const access = { role: auth.profile.role, permissions: auth.profile.permissions };
+    const owner = isOwnerAccount(access);
+    const pricing = owner || hasPermission(access, "pricing_view") || hasPermission(access, "pricing_edit");
+    const promosAccess = owner || hasPermission(access, "promos_orders");
+    const beatsAccess = owner || hasPermission(access, "beats_view") || hasPermission(access, "beats_edit");
+    const homeAccess = owner || hasPermission(access, "homepage");
+    const faqAccess = owner || hasPermission(access, "faq");
+    const legalAccess = owner || hasPermission(access, "legal_email");
+
+    const visibleSettings: SiteSettings = { ...settings };
+    if (!pricing) {
+      visibleSettings.license_basic = 0;
+      visibleSettings.license_premium = 0;
+      visibleSettings.license_exclusive = 0;
+      visibleSettings.mastering_addon = 0;
+      visibleSettings.multi_beat_discount_pct = 0;
+      visibleSettings.master_sale = defaultMasterSale();
+    }
+    if (!legalAccess) {
+      visibleSettings.notify_email = "";
+      visibleSettings.reply_email = "";
+    }
+
     return Response.json({
       ok: true,
-      packages,
-      settings,
-      sections,
-      faqs,
-      promos,
-      bookings: bookings ?? [],
-      orders: orders ?? [],
-      beats: beats ?? [],
-      saleCatalog,
+      packages: pricing ? packages : [],
+      settings: visibleSettings,
+      sections: homeAccess ? sections : [],
+      faqs: faqAccess ? faqs : [],
+      promos: promosAccess ? promos : [],
+      bookings: promosAccess ? (bookings ?? []) : [],
+      orders: promosAccess ? (orders ?? []) : [],
+      beats: beatsAccess || pricing ? (beats ?? []) : [],
+      saleCatalog: pricing || beatsAccess ? saleCatalog : { packages: [], beats: [], packs: [], vault: [], photos: [] },
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not load owner CMS.";

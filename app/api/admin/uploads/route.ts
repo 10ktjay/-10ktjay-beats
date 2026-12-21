@@ -94,10 +94,6 @@ export async function POST(request: Request) {
   let coverUrl = String(body?.coverUrl ?? "").trim() || null;
   let r2Key: string | null = fileKey || null;
 
-  if (fileKey) {
-    previewUrl = previewUrl || publicUrlForKey(fileKey);
-    metadata.file_r2_key = fileKey;
-  }
   if (previewKey) {
     previewUrl = String(body?.previewUrl ?? "").trim() || publicUrlForKey(previewKey);
     metadata.preview_r2_key = previewKey;

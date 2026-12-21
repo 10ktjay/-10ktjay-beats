@@ -6,6 +6,7 @@ import {
   type PermissionsMap,
   PERMISSION_KEYS,
 } from "@/lib/auth/permissions";
+import { isMasterOwnerEmail } from "@/lib/auth/master-owner";
 import { requireOwnerSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -105,7 +106,7 @@ export async function PATCH(request: Request) {
   if (!target) return Response.json({ ok: false, error: "Profile not found." }, { status: 404 });
 
   const targetRole = normalizeRole(target.role);
-  if (targetRole === "owner" || isOwnerAccount({ email: target.email, role: target.role })) {
+  if (targetRole === "owner" || isOwnerAccount({ role: target.role }) || isMasterOwnerEmail(target.email)) {
     return Response.json({ ok: false, error: "Cannot modify the owner account." }, { status: 403 });
   }
 

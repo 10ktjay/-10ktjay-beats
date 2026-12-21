@@ -49,7 +49,15 @@ export async function PATCH(request: Request, context: Ctx) {
   if (typeof body.title === "string" && body.title.trim().length >= 2) patch.title = body.title.trim();
   if (body.status === "draft" || body.status === "published") patch.status = body.status;
   if (typeof body.kind === "string" && (KINDS as readonly string[]).includes(body.kind)) patch.kind = body.kind;
-  if (body.metadata && typeof body.metadata === "object") patch.metadata = body.metadata;
+  if (body.metadata && typeof body.metadata === "object") {
+    const meta = { ...body.metadata };
+    delete meta.file_r2_key;
+    delete meta.file_url;
+    delete meta.fileUrl;
+    delete meta.master_url;
+    delete meta.download_url;
+    patch.metadata = meta;
+  }
   if (typeof body.sort_order === "number" && Number.isFinite(body.sort_order)) {
     patch.sort_order = Math.trunc(body.sort_order);
   }

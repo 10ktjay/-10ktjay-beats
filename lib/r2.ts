@@ -184,6 +184,8 @@ export async function createPresignedPutUpload(input: {
   folder: R2Folder;
   filename: string;
   contentType: string;
+  /** Exact byte length. Signed into the PUT so R2 rejects a larger body. */
+  contentLength: number;
   expiresIn?: number;
 }): Promise<
   | { ok: true; key: string; uploadUrl: string; publicUrl: string | null; contentType: string }
@@ -209,6 +211,7 @@ export async function createPresignedPutUpload(input: {
         Bucket: config.bucket,
         Key: key,
         ContentType: contentType,
+        ContentLength: input.contentLength,
       }),
       { expiresIn: input.expiresIn ?? 60 * 10 },
     );

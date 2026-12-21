@@ -1,5 +1,3 @@
-export const MASTER_OWNER_EMAIL = "toryg54@gmail.com";
-
 /** OCC + Admin permission keys (profiles.permissions jsonb). */
 export const PERMISSION_KEYS = [
   "pricing_view",
@@ -77,13 +75,12 @@ export function normalizeRole(value: string | null | undefined): ProfileRole {
   return "user";
 }
 
-export function isMasterOwner(email: string | null | undefined) {
-  return (email ?? "").trim().toLowerCase() === MASTER_OWNER_EMAIL;
-}
-
-/** Master Owner email or profiles.role === 'owner'. */
+/**
+ * Owner UI and API checks use `profiles.role` only.
+ * The Auth JWT email is checked server-side in `require-admin` (see `lib/auth/master-owner.ts`).
+ * Do not treat `profiles.email` as an owner credential — that column is editable by the signed-in user.
+ */
 export function isOwnerAccount(input: { email?: string | null; role?: string | null }) {
-  if (isMasterOwner(input.email)) return true;
   return normalizeRole(input.role) === "owner";
 }
 

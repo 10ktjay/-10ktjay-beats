@@ -7,7 +7,7 @@ import {
   loadSections,
   loadSettings,
 } from "@/lib/owner-cms-server";
-import { toMixPackage } from "@/lib/site-cms";
+import { publicSiteSettings, toMixPackage } from "@/lib/site-cms";
 
 export async function GET() {
   const client = createAdminClient() ?? (await createClientOrNull());
@@ -49,7 +49,7 @@ export async function GET() {
       popularIds: packages.filter((pkg) => pkg.is_popular).map((pkg) => pkg.id),
       faqs: faqs.map((faq) => ({ id: faq.id, question: faq.question, answer: faq.answer })),
       sections,
-      settings,
+      settings: publicSiteSettings(settings),
     });
   } catch (err) {
     console.error("[site:content]", err instanceof Error ? err.message : err);

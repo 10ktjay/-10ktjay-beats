@@ -1,6 +1,7 @@
+import { enforceRateLimit } from "@/lib/rate-limit";
+import { getConfiguredSiteUrl } from "@/lib/site-url";
 import {
   getMembershipPriceId,
-  getSiteUrl,
   getStripe,
   isStripeConfigured,
   mapStripeError,
@@ -8,6 +9,9 @@ import {
 import { createClientOrNull } from "@/utils/supabase/server";
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "membership-checkout", 10, 10 * 60 * 1000);
+  if (limited) return limited;
+
   try {
     const body = (await request.json().catch(() => null)) as { tier?: unknown } | null;
     const tier = body?.tier === "vip" ? "vip" : body?.tier === "insider" ? "insider" : null;
@@ -15,7 +19,7 @@ export async function POST(request: Request) {
       return Response.json({ ok: false, error: "Pick Insider or VIP." }, { status: 400 });
     }
 
-    const siteUrl = getSiteUrl(request);
+    const siteUrl = getConfiguredSiteUrl();
     const successUrl = `${siteUrl}/studio?tab=account&checkout=success&tier=${tier}`;
     const cancelUrl = `${siteUrl}/members?checkout=cancel`;
 

@@ -1,4 +1,5 @@
 import { isEmail } from "@/lib/format";
+import { enforceRateLimit } from "@/lib/rate-limit";
 import { issueNewsletterPromo } from "@/lib/newsletter-promo";
 import { upsertSubscriber } from "@/lib/newsletter-subscribers";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
@@ -22,6 +23,9 @@ function formatExpiryLocal(iso: string) {
 }
 
 export async function POST(request: Request) {
+  const limited = enforceRateLimit(request, "subscribe", 5, 60 * 60 * 1000);
+  if (limited) return limited;
+
   const body = (await request.json().catch(() => null)) as {
     email?: unknown;
     offer?: unknown;

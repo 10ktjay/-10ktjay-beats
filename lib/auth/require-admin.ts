@@ -6,6 +6,7 @@ import {
   normalizePermissions,
   normalizeRole,
 } from "@/lib/auth/permissions";
+import { isMasterOwnerEmail } from "@/lib/auth/master-owner";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -95,13 +96,20 @@ export async function requireAdminSession(permission?: PermissionKey): Promise<A
     return { ok: false, status: 503, error: "Could not load profile." };
   }
 
-  if (profile.isBanned) {
+  // Authorization identity is the Auth user, not the editable profiles.email column.
+  const authEmail = (user.email ?? "").toLowerCase();
+  profile.email = authEmail;
+  if (isMasterOwnerEmail(authEmail)) {
+    profile.role = "owner";
+  }
+
+  if (profile.isBanned && !isMasterOwnerEmail(authEmail)) {
     return { ok: false, status: 403, error: profile.bannedReason || "This account is banned." };
   }
 
   const access = accessOf(profile);
 
-  // Owner is unrestricted.
+  // Owner is unrestricted. Role is not client-writable; JWT email covers the master owner before the SQL role bootstrap.
   if (isOwnerAccount(access)) {
     return { ok: true, profile };
   }
@@ -131,7 +139,7 @@ export async function requireAnyPermission(permissions: PermissionKey[]): Promis
 export async function requireOwnerSession(): Promise<AdminAuthResult> {
   const auth = await requireAdminSession();
   if (!auth.ok) return auth;
-  if (!isOwnerAccount({ email: auth.profile.email, role: auth.profile.role })) {
+  if (!isOwnerAccount({ role: auth.profile.role })) {
     return { ok: false, status: 403, error: "Owner access required." };
   }
   return auth;

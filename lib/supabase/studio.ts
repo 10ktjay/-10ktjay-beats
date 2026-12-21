@@ -340,6 +340,7 @@ export async function insertBooking(
     stemLink: string;
     referenceUrl: string;
     attestation?: AttestationRecord;
+    status?: string;
   },
 ) {
   const { data, error } = await client
@@ -355,7 +356,7 @@ export async function insertBooking(
       payment_option: input.payment,
       quoted_price_cents: input.quotedPriceCents,
       due_today_cents: input.dueTodayCents,
-      status: "Awaiting Stems",
+      status: input.status ?? "Awaiting Stems",
       mix_notes: input.mixNotes || null,
       editing_notes: input.editingNotes || null,
       stems_url: input.stemLink || null,

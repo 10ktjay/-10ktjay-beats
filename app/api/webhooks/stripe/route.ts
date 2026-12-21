@@ -11,7 +11,7 @@ import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { markNewsletterPromoUsed } from "@/lib/newsletter-promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
-import { incrementStudioPromoUses } from "@/lib/studio-promo";
+import { incrementStudioPromoUses, releaseStudioPromoUse } from "@/lib/studio-promo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
 import type { LicenseId } from "@/lib/types";
@@ -61,10 +61,25 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: message }, { status: 400 });
   }
 
+  const admin = createAdminClient();
+  let recordedEvent = false;
+  if (admin) {
+    const { error } = await admin.from("stripe_events").insert({ id: event.id, type: event.type });
+    if (error && /duplicate|unique/i.test(error.message)) {
+      return Response.json({ ok: true, duplicate: true });
+    }
+    if (!error) recordedEvent = true;
+  }
+
   try {
     switch (event.type) {
       case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
         await onCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
+        break;
+      case "checkout.session.expired":
+      case "checkout.session.async_payment_failed":
+        await onCheckoutAbandoned(event.data.object as Stripe.Checkout.Session);
         break;
       case "invoice.paid":
         await onInvoicePaid(event.data.object as Stripe.Invoice);
@@ -76,6 +91,9 @@ export async function POST(request: Request) {
         break;
     }
   } catch (err) {
+    if (recordedEvent && admin) {
+      await admin.from("stripe_events").delete().eq("id", event.id);
+    }
     console.error("[stripe:webhook:handler]", err instanceof Error ? err.message : err);
     return Response.json({ ok: false, error: "Webhook handler failed." }, { status: 500 });
   }
@@ -184,7 +202,25 @@ function buildLicenseDocuments(orderNumber: string, orderDate: string, items: Ca
   return docs.join("\n");
 }
 
+function isPaidSession(session: Stripe.Checkout.Session) {
+  return session.payment_status === "paid";
+}
+
+async function onCheckoutAbandoned(session: Stripe.Checkout.Session) {
+  const studioPromoId = session.metadata?.studioPromoId || "";
+  if (session.metadata?.studioPromoReserved === "1" && studioPromoId) {
+    await releaseStudioPromoUse(studioPromoId).catch((err) =>
+      console.error("[studio-promo] release", err instanceof Error ? err.message : err),
+    );
+  }
+}
+
 async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
+  if (!isPaidSession(session)) {
+    console.info("[stripe:webhook] skip unpaid session", session.id, session.payment_status);
+    return;
+  }
+
   const admin = createAdminClient();
   const kind = session.metadata?.kind ?? "";
   const userId = session.metadata?.userId || session.client_reference_id || "";
@@ -240,10 +276,15 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       );
     }
     const studioPromoId = session.metadata?.studioPromoId || "";
-    if (studioPromoId && (orderCreated || !userId)) {
-      await incrementStudioPromoUses(studioPromoId).catch((err) =>
-        console.error("[studio-promo] mark used", err instanceof Error ? err.message : err),
-      );
+    const alreadyReserved = session.metadata?.studioPromoReserved === "1";
+    if (studioPromoId && !alreadyReserved && (orderCreated || !userId)) {
+      const bumped = await incrementStudioPromoUses(studioPromoId).catch((err) => {
+        console.error("[studio-promo] mark used", err instanceof Error ? err.message : err);
+        return false;
+      });
+      if (!bumped) {
+        console.error("[studio-promo] reservation failed after payment", session.id);
+      }
     }
 
     const licenseDocs = buildLicenseDocuments(orderNumber, orderDate, items, artistName);
@@ -302,6 +343,19 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       }).catch((err) => console.error("[buyer-email:cart]", err));
     }
 
+    return;
+  }
+
+  if (kind === "booking") {
+    const bookingId = session.metadata?.bookingId || "";
+    const expected = Number(session.metadata?.dueTodayCents || 0);
+    const paidCents = session.amount_total ?? 0;
+    if (admin && bookingId && expected >= 50 && paidCents === expected) {
+      const { error } = await admin.from("bookings").update({ status: "Awaiting Stems" }).eq("id", bookingId);
+      if (error) console.error("[stripe:webhook] booking", error.message);
+    } else {
+      console.error("[stripe:webhook] booking not fulfilled", session.id, expected, paidCents);
+    }
     return;
   }
 
