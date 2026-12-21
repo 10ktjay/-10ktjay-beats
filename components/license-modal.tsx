@@ -1,5 +1,6 @@
 "use client";
 
+import { LayoutGroup, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { LICENSES, STUDIO_EMAIL } from "@/lib/catalog";
 import { PRODUCER_CREDIT } from "@/lib/brand";
@@ -7,6 +8,7 @@ import { formatPublishDate } from "@/lib/rights";
 import { cx, money } from "@/lib/format";
 import { resolveBeatTierPriceForBuyer } from "@/lib/custom-beat-prices";
 import type { Beat, LicenseId } from "@/lib/types";
+import { Portal } from "@/components/portal";
 import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
 import { primaryButton } from "@/components/ui";
@@ -80,13 +82,14 @@ function LicenseDialog({
   )}`;
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-[60] flex items-end justify-center p-3 sm:items-center" role="presentation">
       <button type="button" className="absolute inset-0 bg-black/70" aria-label="Close license options" onClick={onClose} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="license-title"
-        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto rounded-lg border border-line bg-panel p-5 sm:p-6"
+        className="panel-modal relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-5xl overflow-y-auto rounded-lg p-5 sm:p-6"
       >
         <div className="flex items-start justify-between gap-4 border-b border-line pb-4">
           <div>
@@ -107,58 +110,67 @@ function LicenseDialog({
           </button>
         </div>
 
-        <div className="mt-5 grid gap-3 lg:grid-cols-3">
-          {LICENSES.map((license) => {
-            const active = license.id === tier;
-            const exclusive = license.id === "exclusive";
-            const priced = resolveBeatTierPriceForBuyer(
-              beatFields,
-              license.id,
-              siteSettings,
-              buyerCustomPrices,
-            );
-            return (
-              <button
-                key={license.id}
-                type="button"
-                onClick={() => {
-                  setTier(license.id);
-                  setAgreed(false);
-                }}
-                aria-pressed={active}
-                className={cx(
-                  "rounded-lg border bg-background p-4 text-left transition",
-                  exclusive || active ? "border-gold" : "border-line hover:border-secondary",
-                )}
-              >
-                <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{license.detail}</span>
-                <span className="mt-1 block text-sm font-semibold text-foreground">{license.name}</span>
-                <span className="mt-3 block font-display text-3xl text-gold">
-                  <SalePrice priced={priced} amountClassName="font-display text-3xl text-gold" showLabel />
-                </span>
-                <p className="mt-2 text-xs leading-5 text-secondary">{license.blurb}</p>
+        <LayoutGroup id="license-tiers">
+          <div className="mt-5 grid gap-3 lg:grid-cols-3">
+            {LICENSES.map((license) => {
+              const active = license.id === tier;
+              const exclusive = license.id === "exclusive";
+              const priced = resolveBeatTierPriceForBuyer(
+                beatFields,
+                license.id,
+                siteSettings,
+                buyerCustomPrices,
+              );
+              return (
+                <button
+                  key={license.id}
+                  type="button"
+                  onClick={() => {
+                    setTier(license.id);
+                    setAgreed(false);
+                  }}
+                  aria-pressed={active}
+                  className={cx(
+                    "relative rounded-lg border bg-background p-4 text-left transition",
+                    exclusive && !active ? "border-gold" : active ? "border-transparent" : "border-line hover:border-secondary",
+                  )}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId="license-tier-active"
+                      className="absolute inset-0 rounded-lg border border-gold"
+                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                    />
+                  ) : null}
+                  <span className="relative z-[1] block text-xs font-semibold tracking-wide text-muted uppercase">{license.detail}</span>
+                  <span className="relative z-[1] mt-1 block text-sm font-semibold text-foreground">{license.name}</span>
+                  <span className="relative z-[1] mt-3 block font-display text-3xl text-gold">
+                    <SalePrice priced={priced} amountClassName="font-display text-3xl text-gold" showLabel />
+                  </span>
+                  <p className="relative z-[1] mt-2 text-xs leading-5 text-secondary">{license.blurb}</p>
 
-                <ul className="mt-4 space-y-2.5 border-t border-line pt-3 text-xs leading-5">
-                  {TERM_LABELS.map((term) => (
-                    <li key={term.key}>
-                      <span className="block font-semibold tracking-wide text-gold uppercase">{term.label}</span>
-                      <span className="mt-0.5 block text-secondary">{license.terms[term.key]}</span>
-                    </li>
-                  ))}
-                </ul>
+                  <ul className="relative z-[1] mt-4 space-y-2.5 border-t border-line pt-3 text-xs leading-5">
+                    {TERM_LABELS.map((term) => (
+                      <li key={term.key}>
+                        <span className="block font-semibold tracking-wide text-gold uppercase">{term.label}</span>
+                        <span className="mt-0.5 block text-secondary">{license.terms[term.key]}</span>
+                      </li>
+                    ))}
+                  </ul>
 
-                <ul className="mt-4 space-y-2 border-t border-line pt-3 text-sm text-secondary">
-                  {license.specs.map((spec) => (
-                    <li key={spec.label} className="flex justify-between gap-3">
-                      <span className="text-muted">{spec.label}</span>
-                      <span className="text-right text-foreground">{spec.value}</span>
-                    </li>
-                  ))}
-                </ul>
-              </button>
-            );
-          })}
-        </div>
+                  <ul className="relative z-[1] mt-4 space-y-2 border-t border-line pt-3 text-sm text-secondary">
+                    {license.specs.map((spec) => (
+                      <li key={spec.label} className="flex justify-between gap-3">
+                        <span className="text-muted">{spec.label}</span>
+                        <span className="text-right text-foreground">{spec.value}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              );
+            })}
+          </div>
+        </LayoutGroup>
 
         {tier === "exclusive" ? (
           <div className="mt-4 border border-gold/50 bg-canvas px-4 py-3">
@@ -203,14 +215,15 @@ function LicenseDialog({
           </p>
           <button
             type="button"
-            className={primaryButton}
+            className={cx(primaryButton, "cta-sheen")}
             disabled={!agreed}
             onClick={() => onAdd(beat, tier, { openCart: true })}
           >
-            Add to cart · {money(selectedPrice.amount)}
+            <span className="cta-sheen-label">Add to cart · {money(selectedPrice.amount)}</span>
           </button>
         </div>
       </div>
     </div>
+    </Portal>
   );
 }

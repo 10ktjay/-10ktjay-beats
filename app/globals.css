@@ -197,12 +197,18 @@ input:-webkit-autofill {
   inset: 0;
   z-index: 0;
   background: radial-gradient(
-    420px circle at var(--glint-x) var(--glint-y),
-    rgba(225, 29, 46, 0.16),
-    transparent 55%
+    480px circle at var(--glint-x) var(--glint-y),
+    rgba(225, 29, 46, 0.2),
+    transparent 58%
   );
-  opacity: 0.85;
-  transition: opacity 180ms ease;
+  opacity: 0;
+  transition: opacity 220ms ease;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .glass-glint[data-glint-active="1"] .glass-glint-layer {
+    opacity: 1;
+  }
 }
 
 .glass-glint > *:not(.glass-glint-layer) {
@@ -247,6 +253,56 @@ input:-webkit-autofill {
 
 .btn-crimson:active {
   transform: scale(0.98);
+}
+
+/* CTA sheen — light sweep on hover; tap scale via framer-motion */
+.cta-sheen {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.cta-sheen-label {
+  position: relative;
+  z-index: 1;
+}
+
+.cta-sheen::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(
+    115deg,
+    transparent 0%,
+    transparent 38%,
+    rgba(255, 255, 255, 0.28) 50%,
+    transparent 62%,
+    transparent 100%
+  );
+  transform: translateX(-120%) skewX(-12deg);
+  opacity: 0;
+}
+
+.cta-sheen:hover::after {
+  opacity: 1;
+  animation: cta-sheen-sweep 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cta-sheen-sweep {
+  from {
+    transform: translateX(-120%) skewX(-12deg);
+  }
+  to {
+    transform: translateX(120%) skewX(-12deg);
+  }
+}
+
+.scroll-progress {
+  will-change: transform;
+  box-shadow: 0 0 12px rgba(225, 29, 46, 0.55);
 }
 
 .lift-card {
@@ -369,13 +425,37 @@ input:-webkit-autofill {
 .hero-studio {
   inset: 0;
   overflow: visible;
-  transform: translate3d(0, calc(var(--hero-y) * 0.35), 0) scale(var(--hero-scale));
-  opacity: var(--hero-opacity);
   will-change: transform, opacity;
   backface-visibility: hidden;
   /* Soft-fade the whole studio layer so glow/EQ never hard-clip at the seam */
   mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
   -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
+}
+
+/* Soft crimson ambient glow behind abstract hero imagery */
+.hero-ambient-glow {
+  pointer-events: none;
+  position: absolute;
+  inset: -12% -8% 10%;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 55% 50% at 72% 28%, rgba(225, 29, 46, 0.28), transparent 62%),
+    radial-gradient(ellipse 45% 40% at 18% 55%, rgba(158, 16, 50, 0.18), transparent 58%);
+  filter: blur(28px);
+  opacity: 0.85;
+  animation: hero-glow-breathe 10s ease-in-out infinite;
+}
+
+@keyframes hero-glow-breathe {
+  0%,
+  100% {
+    opacity: 0.72;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.95;
+    transform: scale(1.04);
+  }
 }
 
 /* Homepage: one continuous dark plane under hero + studio services */
@@ -428,6 +508,7 @@ input:-webkit-autofill {
   gap: var(--space-stack);
 }
 
+/* Legacy class kept for any residual markup; framer Reveal is preferred */
 .reveal-once {
   opacity: 0;
   transform: translate3d(0, 14px, 0);
@@ -978,6 +1059,8 @@ input:-webkit-autofill {
   .headline-swap,
   .reveal-up,
   .ambient-orb,
+  .hero-ambient-glow,
+  .cta-sheen:hover::after,
   .pulse-ring,
   .faq-panel,
   .tt-platter.is-spinning,
@@ -986,6 +1069,16 @@ input:-webkit-autofill {
   .nav-link-label,
   .nav-link-active::after {
     animation: none !important;
+  }
+
+  .hero-ambient-glow {
+    filter: none;
+    opacity: 0.55;
+    transform: none !important;
+  }
+
+  .cta-sheen::after {
+    display: none;
   }
 
   .nav-link-label {

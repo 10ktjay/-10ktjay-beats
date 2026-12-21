@@ -1,5 +1,6 @@
 "use client";
 
+import { motion } from "framer-motion";
 import { Suspense, startTransition, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -327,13 +328,18 @@ function BookStudioInner() {
             type="button"
             onClick={() => setTab(item.id)}
             className={cx(
-              "-mb-px shrink-0 border-b-2 px-3 py-2.5 text-sm font-semibold transition duration-200",
-              tab === item.id
-                ? "border-[#E11D2E] text-foreground shadow-[0_1px_0_0_#e11d48]"
-                : "border-transparent text-secondary hover:text-foreground",
+              "relative -mb-px shrink-0 border-b-2 border-transparent px-3 py-2.5 text-sm font-semibold transition duration-200",
+              tab === item.id ? "text-foreground" : "text-secondary hover:text-foreground",
             )}
           >
             {item.label}
+            {tab === item.id ? (
+              <motion.span
+                layoutId="book-active-tab"
+                className="absolute inset-x-0 -bottom-px h-0.5 bg-[#E11D2E] shadow-[0_0_12px_rgba(225,29,46,0.55)]"
+                transition={{ type: "spring", stiffness: 420, damping: 36 }}
+              />
+            ) : null}
           </button>
         ))}
       </div>

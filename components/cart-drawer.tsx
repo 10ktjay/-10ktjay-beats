@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { licenseById } from "@/lib/catalog";
@@ -7,15 +8,18 @@ import { multiBeatDiscountDollars, sheetFromSettings } from "@/lib/pricing";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
+import { Portal } from "@/components/portal";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
 import { TipJarButton } from "@/components/tip-jar";
 import { Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
+import { drawerSpring, fadeTransition } from "@/lib/motion";
 
 export function CartDrawer() {
   const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering, promo, siteSettings } = useStudio();
   const { user } = useAuth();
+  const reduce = useReducedMotion();
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
   const [licenseStepOpen, setLicenseStepOpen] = useState(false);
@@ -116,24 +120,31 @@ export function CartDrawer() {
   }
 
   return (
-    <div className={cx("fixed inset-0 z-50", cartOpen ? "" : "pointer-events-none")} aria-hidden={!cartOpen}>
-      <button
-        type="button"
-        tabIndex={cartOpen ? 0 : -1}
-        className={cx("absolute inset-0 bg-black/60 transition duration-200", cartOpen ? "opacity-100" : "opacity-0")}
-        aria-label="Close cart"
-        onClick={() => setCartOpen(false)}
-      />
-      <aside
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="cart-title"
-        inert={cartOpen ? undefined : true}
-        className={cx(
-          "panel-modal absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l shadow-[inset_0_1px_0_rgba(255,255,255,0.12)] transition duration-200",
-          cartOpen ? "translate-x-0" : "translate-x-full",
-        )}
-      >
+    <Portal>
+      <AnimatePresence>
+        {cartOpen ? (
+          <div key="cart-root" className="fixed inset-0 z-50">
+            <motion.button
+              type="button"
+              initial={reduce ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={reduce ? undefined : { opacity: 0 }}
+              transition={fadeTransition}
+              tabIndex={0}
+              className="absolute inset-0 bg-black/60"
+              aria-label="Close cart"
+              onClick={() => setCartOpen(false)}
+            />
+            <motion.aside
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="cart-title"
+              initial={reduce ? false : { x: "100%" }}
+              animate={{ x: 0 }}
+              exit={reduce ? undefined : { x: "100%" }}
+              transition={reduce ? { duration: 0 } : drawerSpring}
+              className="panel-modal absolute top-0 right-0 flex h-full max-h-[100dvh] w-full max-w-md flex-col border-l shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+            >
         <div className="flex h-14 items-center justify-between border-b border-white/10 px-4">
           <h2 id="cart-title" className="font-display text-lg font-semibold text-foreground">
             Cart
@@ -255,77 +266,80 @@ export function CartDrawer() {
             {pending ? "Starting checkout…" : hasItems ? `Checkout · ${money(total)}` : "Checkout"}
           </button>
         </div>
-      </aside>
 
-      {/* Licensee step — only during checkout, never while browsing / empty cart */}
-      {licenseStepOpen && hasItems ? (
-        <div className="absolute inset-0 z-10 flex items-end justify-center bg-black/70 p-4 sm:items-center">
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="licensee-title"
-            className="panel-modal w-full max-w-md rounded-2xl p-5 shadow-2xl"
-          >
-            <p className="text-[11px] font-semibold tracking-[0.18em] text-gold uppercase">Checkout</p>
-            <h3 id="licensee-title" className="mt-1 font-display text-xl font-semibold text-foreground">
-              Licensee details
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-secondary">
-              Full legal name and date of birth are saved privately on the owner license record and your invoice
-              email — never shown on public pages.
-            </p>
+              {/* Licensee step — only during checkout, never while browsing / empty cart */}
+              {licenseStepOpen && hasItems ? (
+                <div className="absolute inset-0 z-10 flex items-end justify-center bg-black/70 p-4 sm:items-center">
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="licensee-title"
+                    className="panel-modal w-full max-w-md rounded-2xl p-5 shadow-2xl"
+                  >
+                    <p className="text-[11px] font-semibold tracking-[0.18em] text-gold uppercase">Checkout</p>
+                    <h3 id="licensee-title" className="mt-1 font-display text-xl font-semibold text-foreground">
+                      Licensee details
+                    </h3>
+                    <p className="mt-2 text-sm leading-6 text-secondary">
+                      Full legal name and date of birth are saved privately on the owner license record and your invoice
+                      email — never shown on public pages.
+                    </p>
 
-            <div className="mt-4 space-y-3">
-              <Field label="Full legal name" htmlFor="checkout-legal-name">
-                <input
-                  id="checkout-legal-name"
-                  value={legalName}
-                  onChange={(event) => setLegalName(event.target.value)}
-                  placeholder="Full legal name"
-                  className={inputClass}
-                  autoComplete="name"
-                  autoFocus
-                />
-              </Field>
-              <Field label="Date of birth" htmlFor="checkout-dob">
-                <input
-                  id="checkout-dob"
-                  type="date"
-                  value={dob}
-                  onChange={(event) => setDob(event.target.value)}
-                  className={inputClass}
-                />
-              </Field>
-            </div>
+                    <div className="mt-4 space-y-3">
+                      <Field label="Full legal name" htmlFor="checkout-legal-name">
+                        <input
+                          id="checkout-legal-name"
+                          value={legalName}
+                          onChange={(event) => setLegalName(event.target.value)}
+                          placeholder="Full legal name"
+                          className={inputClass}
+                          autoComplete="name"
+                          autoFocus
+                        />
+                      </Field>
+                      <Field label="Date of birth" htmlFor="checkout-dob">
+                        <input
+                          id="checkout-dob"
+                          type="date"
+                          value={dob}
+                          onChange={(event) => setDob(event.target.value)}
+                          className={inputClass}
+                        />
+                      </Field>
+                    </div>
 
-            {note ? (
-              <p className="mt-3 border border-[#C81D48]/40 bg-black/40 px-3 py-2 text-sm text-secondary">{note}</p>
-            ) : null}
+                    {note ? (
+                      <p className="mt-3 border border-[#C81D48]/40 bg-black/40 px-3 py-2 text-sm text-secondary">{note}</p>
+                    ) : null}
 
-            <div className="mt-5 flex flex-wrap gap-2">
-              <button
-                type="button"
-                className={cx(primaryButton, "flex-1")}
-                disabled={pending}
-                onClick={() => void onConfirmCheckout()}
-              >
-                {pending ? "Starting checkout…" : `Continue to payment · ${money(total)}`}
-              </button>
-              <button
-                type="button"
-                className={cx(ghostButton, "flex-1")}
-                disabled={pending}
-                onClick={() => {
-                  setLicenseStepOpen(false);
-                  setNote("");
-                }}
-              >
-                Back to cart
-              </button>
-            </div>
+                    <div className="mt-5 flex flex-wrap gap-2">
+                      <button
+                        type="button"
+                        className={cx(primaryButton, "flex-1")}
+                        disabled={pending}
+                        onClick={() => void onConfirmCheckout()}
+                      >
+                        {pending ? "Starting checkout…" : `Continue to payment · ${money(total)}`}
+                      </button>
+                      <button
+                        type="button"
+                        className={cx(ghostButton, "flex-1")}
+                        disabled={pending}
+                        onClick={() => {
+                          setLicenseStepOpen(false);
+                          setNote("");
+                        }}
+                      >
+                        Back to cart
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </motion.aside>
           </div>
-        </div>
-      ) : null}
-    </div>
+        ) : null}
+      </AnimatePresence>
+    </Portal>
   );
 }

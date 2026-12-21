@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isEmail } from "@/lib/format";
+import { Portal } from "@/components/portal";
 import { useStudio } from "@/components/studio-provider";
 import { Banner, inputClass, primaryButton } from "@/components/ui";
 
@@ -73,13 +74,14 @@ export function ExitIntent() {
   if (!open) return null;
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-[70] flex items-end justify-center p-4 sm:items-center">
       <button type="button" className="absolute inset-0 bg-black/75" aria-label="Dismiss offer" onClick={() => setOpen(false)} />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="exit-title"
-        className="relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg border border-line bg-panel p-5"
+        className="panel-modal relative z-10 max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-lg p-5"
       >
         <p className="text-xs font-semibold tracking-wide text-muted uppercase">Before you bounce</p>
         <h2 id="exit-title" className="mt-2 font-display text-2xl font-semibold text-foreground">
@@ -114,5 +116,6 @@ export function ExitIntent() {
         </form>
       </div>
     </div>
+    </Portal>
   );
 }

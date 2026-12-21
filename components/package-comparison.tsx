@@ -1,5 +1,6 @@
 "use client";
 
+import { LayoutGroup, motion } from "framer-motion";
 import { GlassGlint } from "@/components/glass-glint";
 import { CLIP_PACKAGES, PACKAGES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
@@ -74,33 +75,42 @@ function CompareColumn({
       )}
     >
       <p className="micro-label">{eyebrow}</p>
-      <ul className="mt-4 space-y-2">
-        {items.map((item) => {
-          const active = item.id === selectedId;
-          return (
-            <li key={item.id}>
-              <button
-                type="button"
-                onClick={() => onSelect?.(item.id)}
-                className={cx(
-                  "flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition",
-                  active
-                    ? "border-[#E11D2E] bg-[#E11D2E]/10"
-                    : "border-white/[0.08] bg-black/20 hover:border-[#E11D2E]/40",
-                )}
-              >
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold text-white">{item.name}</span>
-                  <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">{item.summary}</span>
-                </span>
-                <span className="shrink-0 font-display text-base font-bold tracking-tight text-[#E11D2E]">
-                  {money(item.price)}
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <LayoutGroup id={`package-tier-${eyebrow}`}>
+        <ul className="mt-4 space-y-2">
+          {items.map((item) => {
+            const active = item.id === selectedId;
+            return (
+              <li key={item.id} className="relative">
+                <button
+                  type="button"
+                  onClick={() => onSelect?.(item.id)}
+                  className={cx(
+                    "relative z-[1] flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition",
+                    active
+                      ? "border-transparent text-white"
+                      : "border-white/[0.08] bg-black/20 hover:border-[#E11D2E]/40",
+                  )}
+                >
+                  {active ? (
+                    <motion.span
+                      layoutId={`package-tier-active-${eyebrow}`}
+                      className="absolute inset-0 rounded-xl border border-[#E11D2E] bg-[#E11D2E]/10"
+                      transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                    />
+                  ) : null}
+                  <span className="relative z-[1] min-w-0">
+                    <span className="block text-sm font-semibold text-white">{item.name}</span>
+                    <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">{item.summary}</span>
+                  </span>
+                  <span className="relative z-[1] shrink-0 font-display text-base font-bold tracking-tight text-[#E11D2E]">
+                    {money(item.price)}
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </LayoutGroup>
     </GlassGlint>
   );
 }

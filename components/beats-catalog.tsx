@@ -1,5 +1,6 @@
 "use client";
 
+import { LayoutGroup, motion } from "framer-motion";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { LICENSES, licenseById } from "@/lib/catalog";
@@ -20,6 +21,7 @@ import { useStudio } from "@/components/studio-provider";
 import { TipJarButton } from "@/components/tip-jar";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
+import { revealHidden, revealTransition, revealVisible } from "@/lib/motion";
 
 /** Full Beats Catalog + lease comparison at /beats. */
 export function BeatsCatalog() {
@@ -179,23 +181,32 @@ export function BeatsCatalog() {
               className="mb-3 h-11 w-full rounded-xl border border-line bg-canvas px-3 text-sm outline-none focus:border-gold"
             />
 
-            <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-              {genres.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => setGenre(item)}
-                  className={cx(
-                    "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
-                    genre === item
-                      ? "border-gold bg-gold text-white"
-                      : "border-line bg-panel text-secondary hover:text-foreground",
-                  )}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
+            <LayoutGroup id="beats-genre-filters">
+              <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+                {genres.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => setGenre(item)}
+                    className={cx(
+                      "relative shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
+                      genre === item
+                        ? "border-transparent text-white"
+                        : "border-line bg-panel text-secondary hover:text-foreground",
+                    )}
+                  >
+                    {genre === item ? (
+                      <motion.span
+                        layoutId="beats-genre-pill"
+                        className="absolute inset-0 rounded-full bg-gold"
+                        transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                      />
+                    ) : null}
+                    <span className="relative z-[1]">{item}</span>
+                  </button>
+                ))}
+              </div>
+            </LayoutGroup>
 
             {catalogLoaded && results.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.03] px-4 py-10 text-center backdrop-blur-xl">
@@ -207,13 +218,17 @@ export function BeatsCatalog() {
             ) : null}
 
             <ul className="space-y-3 md:hidden">
-              {results.map((beat) => {
+              {results.map((beat, index) => {
                 const active = track?.id === beat.id;
                 const inCart = items.some((item) => item.beatId === beat.id);
                 const justAdded = lastAddedId === beat.id;
                 return (
-                  <li
+                  <motion.li
                     key={beat.id}
+                    initial={revealHidden}
+                    whileInView={revealVisible}
+                    viewport={{ once: true, amount: 0.15 }}
+                    transition={revealTransition(Math.min(index, 8) * 40)}
                     className={cx(
                       "editorial-card rounded-2xl border p-4",
                       active ? "border-[#E11D2E]/60 shadow-[0_0_24px_rgba(225,29,46,0.22)]" : "border-white/[0.1]",
@@ -297,13 +312,13 @@ export function BeatsCatalog() {
                       />
                       <button
                         type="button"
-                        className={cx(primaryButton, "h-9 px-3")}
+                        className={cx(primaryButton, "cta-sheen h-9 px-3")}
                         onClick={() => openLicense(beat)}
                       >
-                        {inCart ? "Update cart" : "Add to cart"}
+                        <span className="cta-sheen-label">{inCart ? "Update cart" : "Add to cart"}</span>
                       </button>
                     </div>
-                  </li>
+                  </motion.li>
                 );
               })}
             </ul>

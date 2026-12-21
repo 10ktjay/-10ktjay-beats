@@ -10,6 +10,7 @@ import type { PreviewMode, StorefrontPack } from "@/lib/types";
 import { formatDuration, releaseTypeLabel, type VaultRelease } from "@/lib/vault";
 import { FreebieModal } from "@/components/freebie-modal";
 import { PreviewModeToggle } from "@/components/preview-mode-toggle";
+import { Reveal } from "@/components/reveal";
 import { TipJarButton } from "@/components/tip-jar";
 import { useStudio } from "@/components/studio-provider";
 import { playButton, primaryButton } from "@/components/ui";
@@ -41,22 +42,25 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <p className="micro-label">Members</p>
-      <h1 className="mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold tracking-[-0.035em] text-white">
-        Member vault
-      </h1>
-      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#94A3B8]">
-        Beat tapes, DJ mixes, and member downloads. Published releases respect your membership tier. Flip the preview
-        to sample locked Insider / VIP files — that toggle does not start a subscription.
-      </p>
-      <div className="mt-4">
-        <TipJarButton
-          source="vault"
-          className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
-        />
-      </div>
+      <Reveal delayMs={0}>
+        <p className="micro-label">Members</p>
+        <h1 className="mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold tracking-[-0.035em] text-white">
+          Member vault
+        </h1>
+        <p className="mt-3 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+          Beat tapes, DJ mixes, and member downloads. Published releases respect your membership tier. Flip the preview
+          to sample locked Insider / VIP files — that toggle does not start a subscription.
+        </p>
+        <div className="mt-4">
+          <TipJarButton
+            source="vault"
+            className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
+          />
+        </div>
+      </Reveal>
 
       {packs.length > 0 ? (
+        <Reveal delayMs={60}>
         <section className="mt-8 border border-line bg-panel">
           <div className="border-b border-line px-4 py-4">
             <p className="text-xs font-semibold tracking-wide text-gold uppercase">Vault &amp; freebies</p>
@@ -133,12 +137,14 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
             })}
           </ul>
         </section>
+        </Reveal>
       ) : null}
 
       {freebie ? (
         <FreebieModal uploadId={freebie.id} title={freebie.title} onClose={() => setFreebie(null)} />
       ) : null}
 
+      <Reveal delayMs={90}>
       <section className="mt-8 border border-line bg-panel">
         <div className="border-b border-line px-4 py-4">
           <p className="text-xs font-semibold tracking-wide text-gold uppercase">Vault releases</p>
@@ -219,7 +225,9 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
           </ul>
         )}
       </section>
+      </Reveal>
 
+      <Reveal delayMs={120}>
       <div className="mt-8 flex items-center justify-between gap-4 border border-line bg-panel px-4 py-3">
         <div>
           <p className="text-sm font-semibold text-foreground">{unlocked ? "Previewing unlocked downloads" : "Vault locked"}</p>
@@ -274,7 +282,9 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
           </div>
         )}
       </div>
+      </Reveal>
 
+      <Reveal delayMs={150}>
       <section className="mt-8 border border-line bg-panel">
         <div className="border-b border-line px-4 py-4">
           <p className="text-xs font-semibold tracking-wide text-gold uppercase">Royalties & Paperwork</p>
@@ -304,6 +314,7 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
           })}
         </div>
       </section>
+      </Reveal>
 
       <Link href="/members" className="mt-6 inline-flex text-sm text-gold hover:underline">
         Back to memberships

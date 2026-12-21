@@ -1,5 +1,6 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -7,7 +8,7 @@ import { BRAND_NAME, CLIP_PACKAGES, LICENSES, PACKAGES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import { resolveCatalogItemPrice } from "@/lib/pricing";
 import { formatTrackLabel } from "@/lib/track-label";
-import type { Beat, PreviewMode, StorefrontPack, StorefrontPhoto } from "@/lib/types";
+import type { Beat, PreviewMode, StorefrontPack } from "@/lib/types";
 import { FreebieModal } from "@/components/freebie-modal";
 import { HeroScroll } from "@/components/hero-scroll";
 import { PackageComparison } from "@/components/package-comparison";
@@ -17,6 +18,7 @@ import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
 import { TipJarButton } from "@/components/tip-jar";
 import { playButton, primaryButton } from "@/components/ui";
+import { EASE_OUT } from "@/lib/motion";
 import {
   DEFAULT_FAQS,
   DEFAULT_SITE_SECTIONS,
@@ -41,10 +43,10 @@ const FALLBACK_FAQS: FaqItem[] = DEFAULT_FAQS.map((faq, index) => ({
 /** Full homepage: hero, services overview, packs/gallery, FAQ — catalog lives at /beats. */
 export function HomeStore() {
   const router = useRouter();
+  const reduce = useReducedMotion();
   const { playTrack, setCatalogBeats } = useStudio();
   const [openFaq, setOpenFaq] = useState<string | null>(FALLBACK_FAQS[0]?.id ?? null);
   const [packs, setPacks] = useState<StorefrontPack[]>([]);
-  const [photos, setPhotos] = useState<StorefrontPhoto[]>([]);
   const [faqs, setFaqs] = useState<FaqItem[]>(FALLBACK_FAQS);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sections, setSections] = useState<SiteSection[]>(DEFAULT_SITE_SECTIONS);
@@ -68,12 +70,11 @@ export function HomeStore() {
           ok?: boolean;
           beats?: Beat[];
           packs?: StorefrontPack[];
-          photos?: StorefrontPhoto[];
         }) => {
           if (!active) return;
           setCatalogBeats(data.beats ?? []);
           setPacks(data.packs ?? []);
-          setPhotos(data.photos ?? []);
+          // Photos stay Contact-only (owner portrait) — no homepage gallery.
         },
       )
       .catch(() => {
@@ -127,36 +128,46 @@ export function HomeStore() {
         {sectionVisible("hero") ? (
           <HeroScroll className="relative z-[1]">
             <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
-              <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
-              <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
-                {settings.hero_headline || BRAND_NAME}
-              </h1>
-              <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
-                {settings.hero_subheadline}
-              </p>
-              <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
-                <Link
-                  href="/book"
-                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
-                >
-                  Book Me
-                </Link>
-                <Link
-                  href="/beats"
-                  className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white sm:px-5"
-                >
-                  {settings.hero_cta || "Shop leases"}
-                </Link>
-              </div>
-              <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] sm:mt-5 sm:text-xs sm:leading-6">
-                <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
-                {money(premium.price)} · Exclusive {money(exclusive.price)}
-                <span className="mx-2 text-white/20" aria-hidden="true">
-                  |
-                </span>
-                <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
-                {money(PACKAGES[0]?.price ?? 50)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 10)}
-              </p>
+              <Reveal delayMs={0}>
+                <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
+              </Reveal>
+              <Reveal delayMs={50}>
+                <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
+                  {settings.hero_headline || BRAND_NAME}
+                </h1>
+              </Reveal>
+              <Reveal delayMs={90}>
+                <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
+                  {settings.hero_subheadline}
+                </p>
+              </Reveal>
+              <Reveal delayMs={130}>
+                <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+                  <Link
+                    href="/book"
+                    className="cta-sheen inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
+                  >
+                    <span className="cta-sheen-label">Book Me</span>
+                  </Link>
+                  <Link
+                    href="/beats"
+                    className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white active:scale-[0.98] sm:px-5"
+                  >
+                    {settings.hero_cta || "Shop leases"}
+                  </Link>
+                </div>
+              </Reveal>
+              <Reveal delayMs={170}>
+                <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] sm:mt-5 sm:text-xs sm:leading-6">
+                  <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
+                  {money(premium.price)} · Exclusive {money(exclusive.price)}
+                  <span className="mx-2 text-white/20" aria-hidden="true">
+                    |
+                  </span>
+                  <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
+                  {money(PACKAGES[0]?.price ?? 50)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 10)}
+                </p>
+              </Reveal>
             </div>
           </HeroScroll>
         ) : null}
@@ -347,104 +358,88 @@ export function HomeStore() {
         />
       ) : null}
 
-      {photos.length > 0 ? (
-        <section id="gallery" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-12">
-          <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Photo gallery</h2>
-          <p className="mt-1 text-sm text-secondary">Published studio stills and cover art drops.</p>
-          <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-            {photos.map((photo) => (
-              <li key={photo.id} className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03]">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={photo.imageUrl} alt={photo.title} className="aspect-square w-full object-cover" />
-                <div className="border-t border-white/10 px-3 py-2">
-                  <p className="truncate text-xs font-semibold text-foreground">{photo.title}</p>
-                  {photo.price != null && Number(photo.price) > 0 ? (
-                    <p className="mt-0.5">
-                      <SalePrice
-                        priced={resolveCatalogItemPrice(photo, "photos", settings)}
-                        amountClassName="text-[11px] font-semibold text-gold"
-                      />
-                    </p>
-                  ) : null}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-
       {sectionVisible("faq") ? (
         <section className="editorial-section relative" aria-labelledby="home-faq-heading">
           <div className="mx-auto max-w-7xl px-4">
-            <h2
-              id="home-faq-heading"
-              className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
-            >
-              FAQ
-            </h2>
+            <Reveal delayMs={40}>
+              <h2
+                id="home-faq-heading"
+                className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
+              >
+                FAQ
+              </h2>
+            </Reveal>
             <div className="mt-6 space-y-6">
-              {FAQ_CATEGORIES.map((cat) => {
+              {FAQ_CATEGORIES.map((cat, catIndex) => {
                 const items = faqs.filter((faq) => faq.category === cat.id);
                 if (!items.length) return null;
                 return (
-                  <div key={cat.id}>
-                    <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">
-                      {faqCategoryLabel(cat.id)}
-                    </h3>
-                    <div
-                      className="divide-y divide-white/[0.08] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl"
-                      role="list"
-                    >
-                      {items.map((item) => {
-                        const open = openFaq === item.id;
-                        const panelId = `faq-panel-${item.id}`;
-                        const buttonId = `faq-button-${item.id}`;
-                        return (
-                          <div key={item.id} role="listitem">
-                            <h4 className="m-0">
-                              <button
-                                id={buttonId}
-                                type="button"
-                                className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C81D48]"
-                                aria-expanded={open}
-                                aria-controls={panelId}
-                                onClick={() => setOpenFaq(open ? null : item.id)}
-                                onKeyDown={(event) => {
-                                  if (event.key === "Escape" && open) {
-                                    event.preventDefault();
-                                    setOpenFaq(null);
-                                  }
-                                }}
-                              >
-                                <span className="text-sm font-semibold text-white">{item.q}</span>
-                                <span
-                                  className={cx(
-                                    "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#C81D48]/40 text-sm font-bold text-[#C81D48] transition",
-                                    open && "bg-[#C81D48]/15 shadow-[0_0_16px_rgba(158,16,50,0.25)]",
-                                  )}
-                                  aria-hidden="true"
+                  <Reveal key={cat.id} delayMs={60 + catIndex * 40}>
+                    <div>
+                      <h3 className="mb-2 text-[11px] font-semibold uppercase tracking-[0.16em] text-[#9CA3AF]">
+                        {faqCategoryLabel(cat.id)}
+                      </h3>
+                      <div
+                        className="divide-y divide-white/[0.08] overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl"
+                        role="list"
+                      >
+                        {items.map((item) => {
+                          const open = openFaq === item.id;
+                          const panelId = `faq-panel-${item.id}`;
+                          const buttonId = `faq-button-${item.id}`;
+                          return (
+                            <div key={item.id} role="listitem">
+                              <h4 className="m-0">
+                                <button
+                                  id={buttonId}
+                                  type="button"
+                                  className="flex w-full items-center justify-between gap-4 px-5 py-5 text-left transition hover:bg-white/[0.03] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#C81D48]"
+                                  aria-expanded={open}
+                                  aria-controls={panelId}
+                                  onClick={() => setOpenFaq(open ? null : item.id)}
+                                  onKeyDown={(event) => {
+                                    if (event.key === "Escape" && open) {
+                                      event.preventDefault();
+                                      setOpenFaq(null);
+                                    }
+                                  }}
                                 >
-                                  {open ? "−" : "+"}
-                                </span>
-                              </button>
-                            </h4>
-                            <div
-                              id={panelId}
-                              role="region"
-                              aria-labelledby={buttonId}
-                              aria-hidden={!open}
-                              className={cx("faq-panel", open && "is-open")}
-                            >
-                              <div>
-                                {/* Plain text only — never inject HTML from CMS */}
-                                <p className="px-5 pb-5 text-sm leading-6 text-[#D1D5DB]">{item.a}</p>
-                              </div>
+                                  <span className="text-sm font-semibold text-white">{item.q}</span>
+                                  <span
+                                    className={cx(
+                                      "grid h-7 w-7 shrink-0 place-items-center rounded-full border border-[#C81D48]/40 text-sm font-bold text-[#C81D48] transition",
+                                      open && "bg-[#C81D48]/15 shadow-[0_0_16px_rgba(158,16,50,0.25)]",
+                                    )}
+                                    aria-hidden="true"
+                                  >
+                                    {open ? "−" : "+"}
+                                  </span>
+                                </button>
+                              </h4>
+                              <AnimatePresence initial={false}>
+                                {open ? (
+                                  <motion.div
+                                    id={panelId}
+                                    key={panelId}
+                                    role="region"
+                                    aria-labelledby={buttonId}
+                                    initial={reduce ? false : { height: 0, opacity: 0 }}
+                                    animate={{ height: "auto", opacity: 1 }}
+                                    exit={reduce ? undefined : { height: 0, opacity: 0 }}
+                                    transition={{ duration: reduce ? 0 : 0.28, ease: EASE_OUT }}
+                                    className="overflow-hidden"
+                                  >
+                                    {/* Plain text only — never inject HTML from CMS */}
+                                    <p className="px-5 pb-5 text-sm leading-6 text-[#D1D5DB]">{item.a}</p>
+                                  </motion.div>
+                                ) : null}
+                              </AnimatePresence>
                             </div>
-                          </div>
-                        );
-                      })}
+                          );
+                        })}
+                      </div>
                     </div>
-                  </div>
+                  </Reveal>
                 );
               })}
             </div>
