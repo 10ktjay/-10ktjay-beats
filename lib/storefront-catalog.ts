@@ -29,6 +29,18 @@ function catalogClient() {
   return createServiceRoleClient() ?? createAdminClient();
 }
 
+/** PostgREST / Postgres missing-column or missing-relation errors. */
+function isSchemaLagError(message: string | null | undefined) {
+  if (!message) return false;
+  const lower = message.toLowerCase();
+  return (
+    lower.includes("does not exist") ||
+    lower.includes("could not find") ||
+    lower.includes("schema cache") ||
+    lower.includes("unknown column")
+  );
+}
+
 function metaNumber(meta: Record<string, unknown> | null | undefined, key: string, fallback: number) {
   const value = meta?.[key];
   const n = typeof value === "number" ? value : Number(value);
@@ -105,21 +117,43 @@ function beatFromUpload(
 /** Live storefront catalog from published uploads (+ beats table when present). Never returns demo placeholders. */
 export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
   const client = catalogClient();
-  if (!client) return { beats: [], packs: [], photos: [] };
+  if (!client) {
+    console.error("[storefront] No Supabase service-role client — catalog empty.");
+    return { beats: [], packs: [], photos: [] };
+  }
 
-  const { data: uploadRows, error: uploadError } = await client
+  // Core upload select first; sort_order is optional if that migration lags.
+  const uploadSelectWithOrder =
+    "id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at";
+  const uploadSelectCore = "id,kind,title,metadata,r2_key,cover_url,preview_url,status,created_at";
+
+  let uploadRows: UploadRow[] | null = null;
+  const uploadsOrdered = await client
     .from("uploads")
-    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
+    .select(uploadSelectWithOrder)
     .eq("status", "published")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(200);
 
-  if (uploadError) {
-    console.error("[storefront:uploads]", uploadError.message);
+  if (!uploadsOrdered.error) {
+    uploadRows = (uploadsOrdered.data ?? []) as UploadRow[];
+  } else {
+    console.error("[storefront:uploads]", uploadsOrdered.error.message);
+    const uploadsFallback = await client
+      .from("uploads")
+      .select(uploadSelectCore)
+      .eq("status", "published")
+      .order("created_at", { ascending: false })
+      .limit(200);
+    if (uploadsFallback.error) {
+      console.error("[storefront:uploads:fallback]", uploadsFallback.error.message);
+    } else {
+      uploadRows = (uploadsFallback.data ?? []) as UploadRow[];
+    }
   }
 
-  const uploads = (uploadRows ?? []) as UploadRow[];
+  const uploads = uploadRows ?? [];
   const beatUploads = uploads.filter((row) => row.kind === "beat");
   const packUploads = uploads.filter((row) => row.kind === "pack" || row.kind === "vault");
   const photoUploads = uploads.filter((row) => row.kind === "photo");
@@ -169,43 +203,69 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
 
   let beatsFromTable: Beat[] = [];
   try {
-    const beatSelectWithClip =
-      "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order,preview_start_sec,preview_mode";
+    // Main published-beats fetch: core columns only. Optional preview clip columns
+    // (preview_start_sec / preview_mode) are enriched separately so a lagging
+    // PASTE_PREVIEW_CLIP_WINDOW.sql never empties the catalog.
     const beatSelectCore =
       "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order";
+    const beatSelectMinimal =
+      "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url";
 
-    // Prefer published + clip cols; retry without clip cols / filter if schema lags.
     let rows: BeatRow[] = [];
-    const publishedWithClip = await client
+    const publishedCore = await client
       .from("beats")
-      .select(beatSelectWithClip)
+      .select(beatSelectCore)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false })
       .limit(100)
       .eq("is_published", true);
 
-    if (!publishedWithClip.error) {
-      rows = (publishedWithClip.data ?? []) as BeatRow[];
+    if (!publishedCore.error) {
+      rows = (publishedCore.data ?? []) as BeatRow[];
     } else {
-      const publishedCore = await client
+      console.error("[storefront:beats]", publishedCore.error.message);
+      const fallback = await client
         .from("beats")
-        .select(beatSelectCore)
-        .order("sort_order", { ascending: true })
+        .select(beatSelectMinimal)
         .order("created_at", { ascending: false })
-        .limit(100)
-        .eq("is_published", true);
-      if (!publishedCore.error) {
-        rows = (publishedCore.data ?? []) as BeatRow[];
+        .limit(100);
+      if (fallback.error) {
+        console.error("[storefront:beats:fallback]", fallback.error.message);
+        throw fallback.error;
+      }
+      rows = (fallback.data ?? []) as BeatRow[];
+    }
+
+    // Optional clip enrichment — tolerate missing columns/table lag.
+    if (rows.length > 0) {
+      const ids = rows.map((row) => row.id).filter(Boolean);
+      const clipSelect = await client
+        .from("beats")
+        .select("id,preview_start_sec,preview_mode")
+        .in("id", ids);
+      if (clipSelect.error) {
+        console.error("[storefront:beats:clip]", clipSelect.error.message);
+        if (!isSchemaLagError(clipSelect.error.message)) {
+          console.error(
+            "[storefront:beats:clip] unexpected error — continuing without clip columns",
+          );
+        }
       } else {
-        const fallback = await client
-          .from("beats")
-          .select(
-            "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url",
-          )
-          .order("created_at", { ascending: false })
-          .limit(100);
-        if (fallback.error) throw fallback.error;
-        rows = (fallback.data ?? []) as BeatRow[];
+        const byId = new Map(
+          (clipSelect.data ?? []).map((row) => [
+            String((row as { id: string }).id),
+            row as Pick<BeatRow, "id" | "preview_start_sec" | "preview_mode">,
+          ]),
+        );
+        rows = rows.map((row) => {
+          const clip = byId.get(String(row.id));
+          if (!clip) return row;
+          return {
+            ...row,
+            preview_start_sec: clip.preview_start_sec,
+            preview_mode: clip.preview_mode,
+          };
+        });
       }
     }
 

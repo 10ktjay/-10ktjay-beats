@@ -199,9 +199,9 @@ export function BeatsCatalog() {
 
             {catalogLoaded && results.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-white/15 bg-[#0f0f13]/88 px-4 py-10 text-center backdrop-blur-xl">
-                <p className="font-display text-lg font-semibold text-foreground">No published beats yet</p>
+                <p className="font-display text-lg font-semibold text-foreground">No beats available right now</p>
                 <p className="mx-auto mt-2 max-w-md text-sm text-secondary">
-                  When the owner publishes beats from the Upload Center, they appear here with real R2 audio and cover art.
+                  New drops are on the way. Check back soon or join the newsletter for early alerts.
                 </p>
               </div>
             ) : null}
@@ -460,7 +460,7 @@ export function BeatsCatalog() {
                 </div>
                 <p className="text-sm text-muted">
                   {catalogLoaded && catalog.length === 0
-                    ? "No published beats in the catalog yet."
+                    ? "Your cart is empty."
                     : "Your cart is empty. Use Add to cart on a beat row."}
                 </p>
               </div>

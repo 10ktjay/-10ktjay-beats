@@ -114,7 +114,10 @@ export async function loadBuyerCustomBeatPrices(input: {
       .eq("buyer_user_id", userId)
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error) console.error("[custom-beat-prices]", error.message);
+    if (error) {
+      // Table / RLS may lag prod — never fail the catalog over optional overrides.
+      console.error("[custom-beat-prices]", error.message);
+    }
     for (const row of data ?? []) {
       if (seen.has(row.id)) continue;
       seen.add(row.id);
@@ -131,7 +134,9 @@ export async function loadBuyerCustomBeatPrices(input: {
       .ilike("buyer_email", email)
       .order("created_at", { ascending: false })
       .limit(200);
-    if (error) console.error("[custom-beat-prices]", error.message);
+    if (error) {
+      console.error("[custom-beat-prices]", error.message);
+    }
     for (const row of data ?? []) {
       if (seen.has(row.id)) continue;
       seen.add(row.id);
