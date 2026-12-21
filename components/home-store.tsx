@@ -101,76 +101,79 @@ export function HomeStore() {
 
   return (
     <div>
-      {sectionVisible("hero") ? (
-        <HeroScroll className="relative overflow-hidden border-b border-white/[0.08]">
-          <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
-            <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
-            <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
-              {settings.hero_headline || BRAND_NAME}
-            </h1>
-            <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
-              {settings.hero_subheadline}
-            </p>
-            <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+      <div className="home-continuum">
+        <div className="home-continuum-glow" aria-hidden="true" />
+        {sectionVisible("hero") ? (
+          <HeroScroll className="relative z-[1]">
+            <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
+              <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
+              <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
+                {settings.hero_headline || BRAND_NAME}
+              </h1>
+              <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
+                {settings.hero_subheadline}
+              </p>
+              <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+                <Link
+                  href="/book"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
+                >
+                  Book Me
+                </Link>
+                <Link
+                  href="/beats"
+                  className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E] sm:px-5"
+                >
+                  {settings.hero_cta || "Shop leases"}
+                </Link>
+              </div>
+              <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] sm:mt-5 sm:text-xs sm:leading-6">
+                <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
+                {money(premium.price)} · Exclusive {money(exclusive.price)}
+                <span className="mx-2 text-white/20" aria-hidden="true">
+                  |
+                </span>
+                <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
+                {money(PACKAGES[0]?.price ?? 50)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 10)}
+              </p>
+            </div>
+          </HeroScroll>
+        ) : null}
+
+        <section className="editorial-section relative z-[1] mx-auto max-w-7xl px-4 pt-0">
+          <Reveal delayMs={40}>
+            <div className="mb-8 max-w-2xl">
+              <p className="micro-label">Studio services</p>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+                Mix, master, and clips — flat rates
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+                Remote delivery with clear turnarounds. Book a package, or jump to the beat rack for leases.
+              </p>
+            </div>
+            <PackageComparison
+              onSelect={(id) => {
+                const isClip = id.startsWith("clip-") || id.includes("visualizer") || id.includes("video");
+                router.push(isClip ? "/book?tab=video" : "/book");
+              }}
+            />
+            <div className="mt-6 flex flex-wrap gap-3">
               <Link
                 href="/book"
-                className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(225,29,46,0.3)] transition hover:brightness-110"
               >
-                Book Me
+                Open Book Me
               </Link>
               <Link
                 href="/beats"
-                className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E] sm:px-5"
+                className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
               >
-                {settings.hero_cta || "Shop leases"}
+                Browse Beats Catalog →
               </Link>
             </div>
-            <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] sm:mt-5 sm:text-xs sm:leading-6">
-              <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
-              {money(premium.price)} · Exclusive {money(exclusive.price)}
-              <span className="mx-2 text-white/20" aria-hidden="true">
-                |
-              </span>
-              <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
-              {money(PACKAGES[0]?.price ?? 50)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 10)}
-            </p>
-          </div>
-        </HeroScroll>
-      ) : null}
-
-      <section className="editorial-section ambient-red relative mx-auto max-w-7xl px-4">
-        <Reveal delayMs={40}>
-          <div className="mb-8 max-w-2xl">
-            <p className="micro-label">Studio services</p>
-            <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-              Mix, master, and clips — flat rates
-            </h2>
-            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
-              Remote delivery with clear turnarounds. Book a package, or jump to the beat rack for leases.
-            </p>
-          </div>
-          <PackageComparison
-            onSelect={(id) => {
-              const isClip = id.startsWith("clip-") || id.includes("visualizer") || id.includes("video");
-              router.push(isClip ? "/book?tab=video" : "/book");
-            }}
-          />
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href="/book"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(225,29,46,0.3)] transition hover:brightness-110"
-            >
-              Open Book Me
-            </Link>
-            <Link
-              href="/beats"
-              className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
-            >
-              Browse Beats Catalog →
-            </Link>
-          </div>
-        </Reveal>
-      </section>
+          </Reveal>
+        </section>
+      </div>
 
       {sectionVisible("catalog") ? (
         <section id="leases" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
@@ -296,8 +299,8 @@ export function HomeStore() {
       ) : null}
 
       {sectionVisible("faq") ? (
-        <section className="border-t border-white/10">
-          <div className="mx-auto max-w-7xl px-4 py-10">
+        <section className="editorial-section relative">
+          <div className="mx-auto max-w-7xl px-4">
             <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Questions</h2>
             <div className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
               {faqs.map((item, index) => {

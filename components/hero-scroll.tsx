@@ -56,7 +56,7 @@ export function HeroScroll({
   return (
     <section ref={ref} className={cx("hero-scroll", className)}>
       {showStudio ? (
-        <div className="hero-studio absolute inset-0" aria-hidden="true">
+        <div className="hero-studio absolute" aria-hidden="true">
           <StudioAbstract />
         </div>
       ) : null}
