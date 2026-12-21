@@ -9,7 +9,10 @@ import {
   resolveMediaAttachments,
   type HubPin,
 } from "@/lib/hub";
-import { withOptionalHiddenColumn } from "@/lib/hub-query";
+import {
+  applyPublicVisibilityFilterNoStatus,
+  withOptionalVisibility,
+} from "@/lib/visibility";
 
 const REACTION_COLS =
   "id,artist_name,track_title,bio,location,location_text,lat,lng,social_handle,status,created_at,completed_at,media_attachments,consent_public,track_url";
@@ -18,6 +21,8 @@ const QA_COLS =
 const STORY_COLS =
   "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,completed_at,media_attachments,topic";
 
+const VIS_COLS = "is_hidden,hidden_at,deleted_at";
+
 function noStore(body: unknown, init?: { status?: number }) {
   return Response.json(body, {
     status: init?.status ?? 200,
@@ -25,6 +30,13 @@ function noStore(body: unknown, init?: { status?: number }) {
       "Cache-Control": "no-store, max-age=0, must-revalidate",
     },
   });
+}
+
+function publicAuthorName(showName: unknown, authorName: unknown): string | null {
+  if (showName === false || showName == null) return null;
+  if (showName !== true) return null;
+  const name = typeof authorName === "string" ? authorName.trim() : "";
+  return name || null;
 }
 
 export async function GET(request: Request) {
@@ -43,38 +55,42 @@ export async function GET(request: Request) {
   const warnings: string[] = [];
   const errors: string[] = [];
 
-  // Public /react map/feed status rules:
-  // - reactions: consenting + not hidden (Queued/pending/completed all OK; Hidden is is_hidden only)
-  // - qa: answered|completed + not hidden (Pending stays private until answered)
-  // - stories: approved|completed + not hidden (Pending needs Approve & Show on Map)
+  // Public /react map/feed visibility:
+  // - Filter only: not hidden (is_hidden=false / hidden_at IS NULL) + deleted_at IS NULL
+  // - Status pending/completed/approved is admin-queue only — never map hiding
+  // - Reactions still require consent_public (user opted into the public map)
+  // - Anonymous: location/message/media always; name only when show_name opted in
   if (filter === "all" || filter === "reactions") {
-    // Visibility = not hidden. Do NOT filter by status (queued AND completed both public).
-    const result = await withOptionalHiddenColumn({
-      withHidden: () =>
-        client
-          .from("reactions")
-          .select(`${REACTION_COLS},is_hidden`)
-          .eq("consent_public", true)
-          .or("is_hidden.is.null,is_hidden.eq.false")
+    const result = await withOptionalVisibility({
+      withVisibility: () =>
+        applyPublicVisibilityFilterNoStatus(
+          client
+            .from("reactions")
+            .select(`${REACTION_COLS},${VIS_COLS}`)
+            .eq("consent_public", true),
+        )
           .order("created_at", { ascending: false })
           .limit(80),
-      withoutHidden: () =>
+      withoutVisibility: () =>
         client
           .from("reactions")
           .select(REACTION_COLS)
           .eq("consent_public", true)
           .order("created_at", { ascending: false })
           .limit(80),
+      requireHint: "Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
     });
     if (result.error) errors.push(`reactions: ${result.error}`);
-    if (result.hideColumnMissing) {
-      warnings.push("reactions.is_hidden missing — showing all consenting reactions until hide migration runs.");
+    if (result.visibilityColumnMissing) {
+      warnings.push(
+        "reactions visibility columns missing — showing consenting reactions until PASTE_REACT_MAP_VISIBILITY.sql runs.",
+      );
     }
     for (const row of result.data) {
       try {
         if (!row?.id) continue;
         const media = await resolveMediaAttachments(
-          mergeReactionMedia(row.media_attachments, row.track_url),
+          mergeReactionMedia(row.media_attachments, row.track_url as string | null | undefined),
         ).catch(() => [] as HubPin["media"]);
         const rawStatus = (row.status as string | null) ?? "Queued";
         const completedAt = (row.completed_at as string | null) ?? null;
@@ -109,27 +125,26 @@ export async function GET(request: Request) {
   }
 
   if (filter === "all" || filter === "qa") {
-    // Public Q&A: answered or completed, never hidden. Pending stays private until answered.
-    const result = await withOptionalHiddenColumn({
-      withHidden: () =>
-        client
-          .from("qa_questions")
-          .select(`${QA_COLS},is_hidden`)
-          .in("status", ["answered", "completed"])
-          .or("is_hidden.is.null,is_hidden.eq.false")
+    const result = await withOptionalVisibility({
+      withVisibility: () =>
+        applyPublicVisibilityFilterNoStatus(
+          client.from("qa_questions").select(`${QA_COLS},${VIS_COLS}`),
+        )
           .order("created_at", { ascending: false })
           .limit(60),
-      withoutHidden: () =>
+      withoutVisibility: () =>
         client
           .from("qa_questions")
           .select(QA_COLS)
-          .in("status", ["answered", "completed"])
           .order("created_at", { ascending: false })
           .limit(60),
+      requireHint: "Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
     });
     if (result.error) errors.push(`qa_questions: ${result.error}`);
-    if (result.hideColumnMissing) {
-      warnings.push("qa_questions.is_hidden missing — showing answered Q&A until hide migration runs.");
+    if (result.visibilityColumnMissing) {
+      warnings.push(
+        "qa_questions visibility columns missing — showing Q&A until PASTE_REACT_MAP_VISIBILITY.sql runs.",
+      );
     }
     for (const row of result.data) {
       try {
@@ -142,19 +157,18 @@ export async function GET(request: Request) {
           kind: "qa",
           title: (row.topic as string | null) ?? "Q&A",
           body: `${row.question ?? ""}${row.answer ? `\n\n${row.answer}` : ""}`,
-          authorName: row.show_name === false ? null : ((row.author_name as string | null) ?? null),
+          authorName: publicAuthorName(row.show_name, row.author_name),
           locationText: (row.location_text as string | null) ?? "",
           lat: coerceCoord(row.lat),
           lng: coerceCoord(row.lng),
           topic: (row.topic as string | null) ?? null,
           media: Array.isArray(media) ? media : [],
-          status: (row.status as string | null) ?? "answered",
+          status: (row.status as string | null) ?? "pending",
           createdAt: (row.created_at as string | null) ?? "",
           completedAt: (row.completed_at as string | null) ?? null,
           isHidden: false,
         };
         if (hubPinIsCompleted(pin) || pin.status === "answered") {
-          // answered counts as completed for the public badge
           if (pin.status === "completed" || pin.completedAt) pin.status = "completed";
         }
         pins.push(pin);
@@ -169,26 +183,26 @@ export async function GET(request: Request) {
   }
 
   if (filter === "all" || filter === "stories") {
-    const result = await withOptionalHiddenColumn({
-      withHidden: () =>
-        client
-          .from("anonymous_stories")
-          .select(`${STORY_COLS},is_hidden`)
-          .in("status", ["approved", "completed"])
-          .or("is_hidden.is.null,is_hidden.eq.false")
+    const result = await withOptionalVisibility({
+      withVisibility: () =>
+        applyPublicVisibilityFilterNoStatus(
+          client.from("anonymous_stories").select(`${STORY_COLS},${VIS_COLS}`),
+        )
           .order("created_at", { ascending: false })
           .limit(60),
-      withoutHidden: () =>
+      withoutVisibility: () =>
         client
           .from("anonymous_stories")
           .select(STORY_COLS)
-          .in("status", ["approved", "completed"])
           .order("created_at", { ascending: false })
           .limit(60),
+      requireHint: "Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
     });
     if (result.error) errors.push(`anonymous_stories: ${result.error}`);
-    if (result.hideColumnMissing) {
-      warnings.push("anonymous_stories.is_hidden missing — showing approved stories until hide migration runs.");
+    if (result.visibilityColumnMissing) {
+      warnings.push(
+        "anonymous_stories visibility columns missing — showing stories until PASTE_REACT_MAP_VISIBILITY.sql runs.",
+      );
     }
     for (const row of result.data) {
       try {
@@ -201,13 +215,13 @@ export async function GET(request: Request) {
           kind: "story",
           title: (row.topic as string | null) || "Story",
           body: (row.story_text as string | null) ?? "",
-          authorName: row.show_name ? ((row.author_name as string | null) ?? null) : null,
+          authorName: publicAuthorName(row.show_name, row.author_name),
           locationText: (row.location_text as string | null) ?? "",
           lat: coerceCoord(row.lat),
           lng: coerceCoord(row.lng),
           topic: (row.topic as string | null) ?? null,
           media: Array.isArray(media) ? media : [],
-          status: (row.status as string | null) ?? "approved",
+          status: (row.status as string | null) ?? "pending",
           createdAt: (row.created_at as string | null) ?? "",
           completedAt: (row.completed_at as string | null) ?? null,
           isHidden: false,
@@ -228,8 +242,6 @@ export async function GET(request: Request) {
     return noStore({ ok: false, error: errors.join(" · "), warnings, pins: [] }, { status: 500 });
   }
 
-  // Public visibility is owned by Approve & Show / Mark Completed / Hide (is_hidden),
-  // not by title heuristics — "Test" Queued must show when unhidden, same as "Text" Completed.
   pins.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return noStore({
     ok: true,

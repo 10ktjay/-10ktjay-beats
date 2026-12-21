@@ -206,7 +206,9 @@ export function hubPinToMapArtist(pin: HubPin): MapArtist | null {
   const title = typeof pin.title === "string" && pin.title.trim() ? pin.title : "Untitled";
   return {
     id: `${pin.kind}:${pin.id}`,
-    name: pin.authorName || (pin.kind === "story" ? "Anonymous" : title),
+    name:
+      pin.authorName ||
+      (pin.kind === "story" || pin.kind === "qa" ? "Anonymous" : title),
     city: city || "Unknown",
     region: rest.join(", ") || pin.kind,
     lat,

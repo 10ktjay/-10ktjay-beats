@@ -57,6 +57,13 @@ export async function withOptionalHiddenColumn<T>(options: {
   return { data: second.data ?? [], error: null, hideColumnMissing: true };
 }
 
-export function rowIsHidden(row: { is_hidden?: boolean | null }): boolean {
-  return row.is_hidden === true;
+export function rowIsHidden(row: {
+  is_hidden?: boolean | null;
+  hidden_at?: string | null;
+}): boolean {
+  return row.is_hidden === true || Boolean(row.hidden_at);
+}
+
+export function rowIsDeleted(row: { deleted_at?: string | null }): boolean {
+  return Boolean(row.deleted_at);
 }

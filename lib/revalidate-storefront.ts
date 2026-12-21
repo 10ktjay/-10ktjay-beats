@@ -18,3 +18,14 @@ export function revalidateStorefront() {
     console.info("[revalidate:storefront]", err instanceof Error ? err.message : err);
   }
 }
+
+/** Bust public map + live desk after hide/delete/visibility changes. */
+export function revalidateReactHub() {
+  try {
+    revalidatePath("/react");
+    revalidatePath("/admin/live-react");
+    revalidatePath("/api/hub/feed");
+  } catch (err) {
+    console.info("[revalidate:react-hub]", err instanceof Error ? err.message : err);
+  }
+}

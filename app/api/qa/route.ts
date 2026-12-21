@@ -7,7 +7,10 @@ import { qaQueuePosition, queueReceiptMessage } from "@/lib/hub-queue";
 import { connection } from "next/server";
 import { createAdminClient, createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
-import { withOptionalHiddenColumn } from "@/lib/hub-query";
+import {
+  applyPublicVisibilityFilterNoStatus,
+  withOptionalVisibility,
+} from "@/lib/visibility";
 
 const TOPICS = ["Mixing", "Beats", "Industry", "General"] as const;
 
@@ -21,22 +24,21 @@ export async function GET() {
     return Response.json({ ok: false, error: "Database client unavailable.", questions: [] }, { status: 503 });
   }
 
-  const result = await withOptionalHiddenColumn({
-    withHidden: () =>
-      client
-        .from("qa_questions")
-        .select(`${QA_PUBLIC_COLS},is_hidden`)
-        .eq("status", "answered")
-        .or("is_hidden.is.null,is_hidden.eq.false")
-        .order("answered_at", { ascending: false })
+  // Public list: visibility only (no answered gate). Name still respects show_name on the client.
+  const result = await withOptionalVisibility({
+    withVisibility: () =>
+      applyPublicVisibilityFilterNoStatus(
+        client.from("qa_questions").select(`${QA_PUBLIC_COLS},is_hidden,hidden_at,deleted_at`),
+      )
+        .order("created_at", { ascending: false })
         .limit(50),
-    withoutHidden: () =>
+    withoutVisibility: () =>
       client
         .from("qa_questions")
         .select(QA_PUBLIC_COLS)
-        .eq("status", "answered")
-        .order("answered_at", { ascending: false })
+        .order("created_at", { ascending: false })
         .limit(50),
+    requireHint: "Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
   });
 
   if (result.error) {
@@ -50,8 +52,8 @@ export async function GET() {
     {
       ok: true,
       questions: result.data,
-      warnings: result.hideColumnMissing
-        ? ["qa_questions.is_hidden missing — run submissions_hide_flag.sql"]
+      warnings: result.visibilityColumnMissing
+        ? ["qa_questions visibility columns missing — run PASTE_REACT_MAP_VISIBILITY.sql"]
         : undefined,
     },
     { headers: { "Cache-Control": "no-store" } },

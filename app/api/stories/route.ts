@@ -6,7 +6,10 @@ import { friendlyDbError, parseCoordsFromBody, parseUploadedMedia } from "@/lib/
 import { queueReceiptMessage, storyQueuePosition } from "@/lib/hub-queue";
 import { connection } from "next/server";
 import { createAdminClient, createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
-import { withOptionalHiddenColumn } from "@/lib/hub-query";
+import {
+  applyPublicVisibilityFilterNoStatus,
+  withOptionalVisibility,
+} from "@/lib/visibility";
 
 const STORY_PUBLIC_COLS =
   "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,media_attachments,topic,completed_at";
@@ -18,22 +21,21 @@ export async function GET() {
     return Response.json({ ok: false, error: "Database client unavailable.", stories: [] }, { status: 503 });
   }
 
-  const result = await withOptionalHiddenColumn({
-    withHidden: () =>
-      client
-        .from("anonymous_stories")
-        .select(`${STORY_PUBLIC_COLS},is_hidden`)
-        .eq("status", "approved")
-        .or("is_hidden.is.null,is_hidden.eq.false")
+  // Public list: visibility only (no approved gate). Name only when show_name opted in.
+  const result = await withOptionalVisibility({
+    withVisibility: () =>
+      applyPublicVisibilityFilterNoStatus(
+        client.from("anonymous_stories").select(`${STORY_PUBLIC_COLS},is_hidden,hidden_at,deleted_at`),
+      )
         .order("created_at", { ascending: false })
         .limit(80),
-    withoutHidden: () =>
+    withoutVisibility: () =>
       client
         .from("anonymous_stories")
         .select(STORY_PUBLIC_COLS)
-        .eq("status", "approved")
         .order("created_at", { ascending: false })
         .limit(80),
+    requireHint: "Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
   });
 
   if (result.error) {
@@ -47,8 +49,8 @@ export async function GET() {
     {
       ok: true,
       stories: result.data,
-      warnings: result.hideColumnMissing
-        ? ["anonymous_stories.is_hidden missing — run submissions_hide_flag.sql"]
+      warnings: result.visibilityColumnMissing
+        ? ["anonymous_stories visibility columns missing — run PASTE_REACT_MAP_VISIBILITY.sql"]
         : undefined,
     },
     { headers: { "Cache-Control": "no-store" } },
@@ -164,6 +166,6 @@ export async function POST(request: Request) {
     id: data.id,
     queuePosition,
     receipt,
-    message: `Story submitted for moderation. ${receipt}. Approved stories appear on the map.`,
+    message: `Story submitted. ${receipt}. It appears on the map unless hidden — name only if you opted in.`,
   });
 }

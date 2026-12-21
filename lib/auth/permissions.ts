@@ -238,8 +238,15 @@ export function canAccessAdminTab(input: AccessInput, tab: AdminTabAccess) {
     case "stories":
     case "live":
     case "submissions":
-      return hasPermission(input, "moderation_users");
+      return hasPermission(input, "moderation_users") || normalizeRole(input.role) === "admin";
     default:
       return false;
   }
+}
+
+/** Hide / Delete / visibility on hub submissions (/react map). */
+export function canModerateHubSubmissions(input: AccessInput) {
+  if (isOwnerAccount(input)) return true;
+  if (normalizeRole(input.role) === "admin") return true;
+  return hasPermission(input, "moderation_users");
 }

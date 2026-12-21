@@ -1,11 +1,14 @@
 import { requireSubmissionOwnerClient } from "@/lib/auth/require-submission-owner";
+import { writeAuditLog } from "@/lib/audit-log";
 import { resolveLocationCoords } from "@/lib/geocode";
 import { hubTableForKind, parseHubKind } from "@/lib/hub";
+import { revalidateReactHub } from "@/lib/revalidate-storefront";
+import { hidePatch, restorePatch } from "@/lib/visibility";
 
 /**
- * Toggle or set is_hidden on a hub submission (Master Owner + service role).
- * Unhide aligns with Approve & Show: clear hide and geocode when coords are missing
- * so Queued / pending Atlanta rows can appear on /react without a full refresh dance.
+ * Toggle or set is_hidden (+ hidden_at) on a hub submission.
+ * Allowed for owner / admin / moderation_users. Soft visibility only —
+ * never touches status / completed_at (admin queue stays independent).
  */
 export async function PATCH(request: Request) {
   const body = (await request.json().catch(() => null)) as {
@@ -28,50 +31,42 @@ export async function PATCH(request: Request) {
   const table = hubTableForKind(kind);
   let nextHidden = body?.isHidden;
 
-  if (typeof nextHidden !== "boolean") {
-    const { data: current, error: readError } = await gate.admin
-      .from(table)
-      .select("id,is_hidden")
-      .eq("id", id)
-      .maybeSingle();
-    if (readError) {
-      console.error("[submissions:visibility:read]", readError.message);
-      return Response.json(
-        {
-          ok: false,
-          error:
-            readError.message.includes("is_hidden")
-              ? "Missing is_hidden column. Run the submissions_hide_flag SQL migration in Supabase."
-              : "Could not read submission visibility.",
-        },
-        { status: 500 },
-      );
-    }
-    if (!current) {
-      return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
-    }
-    nextHidden = !Boolean(current.is_hidden);
-  }
-
   const locationSelect =
-    table === "reactions" ? "id,is_hidden,status,completed_at,location,location_text,lat,lng" : "id,is_hidden,status,completed_at,location_text,lat,lng";
+    table === "reactions"
+      ? "id,is_hidden,hidden_at,deleted_at,status,completed_at,location,location_text,lat,lng"
+      : "id,is_hidden,hidden_at,deleted_at,status,completed_at,location_text,lat,lng";
 
   const { data: existing, error: existingError } = await gate.admin
     .from(table)
     .select(locationSelect)
     .eq("id", id)
     .maybeSingle();
+
   if (existingError) {
     console.error("[submissions:visibility:existing]", existingError.message);
-    return Response.json({ ok: false, error: "Could not read submission." }, { status: 500 });
+    const missing =
+      /is_hidden|hidden_at|deleted_at/i.test(existingError.message)
+        ? "Missing visibility columns. Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase."
+        : "Could not read submission.";
+    return Response.json({ ok: false, error: missing }, { status: 500 });
   }
   if (!existing) {
     return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
   }
+  if ((existing as { deleted_at?: string | null }).deleted_at) {
+    return Response.json({ ok: false, error: "Submission was deleted." }, { status: 410 });
+  }
 
-  const patch: Record<string, unknown> = { is_hidden: nextHidden };
+  if (typeof nextHidden !== "boolean") {
+    nextHidden = !(
+      Boolean((existing as { is_hidden?: boolean | null }).is_hidden) ||
+      Boolean((existing as { hidden_at?: string | null }).hidden_at)
+    );
+  }
 
-  // When showing again, geocode like Approve & Show so the public map gets a pin.
+  const patch: Record<string, unknown> = nextHidden ? hidePatch() : restorePatch();
+
+  // When showing again, geocode so the public map gets a pin.
   if (nextHidden === false) {
     const row = existing as {
       location?: string | null;
@@ -94,12 +89,11 @@ export async function PATCH(request: Request) {
     }
   }
 
-  // Only flip visibility (+ optional geocode) — never touch status / completed_at.
   const { data, error } = await gate.admin
     .from(table)
     .update(patch)
     .eq("id", id)
-    .select("id,is_hidden,status,completed_at,lat,lng")
+    .select("id,is_hidden,hidden_at,deleted_at,status,completed_at,lat,lng")
     .maybeSingle();
 
   if (error) {
@@ -108,8 +102,8 @@ export async function PATCH(request: Request) {
       {
         ok: false,
         error:
-          error.message.includes("is_hidden")
-            ? "Missing is_hidden column. Run the submissions_hide_flag SQL migration in Supabase."
+          /is_hidden|hidden_at|deleted_at/i.test(error.message)
+            ? "Missing visibility columns. Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase."
             : "Could not update visibility. Try again.",
       },
       { status: 500 },
@@ -120,11 +114,36 @@ export async function PATCH(request: Request) {
     return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
   }
 
+  const isHidden = Boolean(data.is_hidden) || Boolean(data.hidden_at);
+
+  await writeAuditLog({
+    actor: {
+      id: gate.profile.id,
+      email: gate.profile.email,
+      role: gate.profile.role,
+    },
+    action: isHidden ? "submission_hidden" : "submission_restored",
+    targetType: table,
+    targetId: id,
+    before: {
+      is_hidden: (existing as { is_hidden?: boolean | null }).is_hidden ?? null,
+      hidden_at: (existing as { hidden_at?: string | null }).hidden_at ?? null,
+    },
+    after: {
+      is_hidden: data.is_hidden ?? null,
+      hidden_at: data.hidden_at ?? null,
+      kind,
+    },
+    request,
+  });
+
+  revalidateReactHub();
+
   return Response.json({
     ok: true,
     id: data.id,
     kind,
-    isHidden: Boolean(data.is_hidden),
+    isHidden,
     status: data.status ?? null,
     completedAt: data.completed_at ?? null,
     lat: data.lat ?? null,

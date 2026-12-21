@@ -3,11 +3,12 @@
 -- or "Geocode location → pin" / Live Desk auto-backfill — not by SQL alone.
 -- No secrets. Safe to run in Supabase SQL editor.
 
--- Public /react visibility (app + RLS):
---   reactions:        consent_public = true AND coalesce(is_hidden,false) = false  (any status)
---   qa_questions:     status in ('answered','completed') AND not hidden
---   anonymous_stories: status in ('approved','completed') AND not hidden
--- Pending (desk filter) = not completed. Hidden = is_hidden (independent of Pending).
+-- Public /react visibility (app + RLS) — WEB-75:
+--   reactions:         consent_public = true AND not hidden AND deleted_at IS NULL  (any status)
+--   qa_questions:      not hidden AND deleted_at IS NULL  (any status; no answered gate)
+--   anonymous_stories: not hidden AND deleted_at IS NULL  (any status; no approved gate)
+-- Pending/Completed = admin queue only. Hidden = is_hidden/hidden_at. Deleted = deleted_at.
+-- Full schema: supabase/PASTE_REACT_MAP_VISIBILITY.sql
 
 -- Rows with location text but missing coordinates (candidates for geocode backfill):
 select 'reaction'::text as kind,

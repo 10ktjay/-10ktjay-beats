@@ -237,20 +237,22 @@ export async function fetchReactions(
 export async function fetchPublicReactions(client: SupabaseClient): Promise<ReactSubmission[]> {
   const cols =
     "id,user_id,artist_name,track_title,genre,location,bio,track_url,status,created_at,social_handle,consent_public,feedback_focus";
-  const withHidden = await client
+  const withVisibility = await client
     .from("reactions")
-    .select(`${cols},is_hidden`)
+    .select(`${cols},is_hidden,hidden_at,deleted_at`)
     .eq("consent_public", true)
     .or("is_hidden.is.null,is_hidden.eq.false")
+    .is("hidden_at", null)
+    .is("deleted_at", null)
     .order("created_at", { ascending: false })
     .limit(40);
-  if (!withHidden.error) return (withHidden.data ?? []).map(mapReactionRow);
+  if (!withVisibility.error) return (withVisibility.data ?? []).map(mapReactionRow);
 
-  const message = withHidden.error.message.toLowerCase();
-  const missingHidden =
-    message.includes("is_hidden") &&
+  const message = withVisibility.error.message.toLowerCase();
+  const missingVisibility =
+    (message.includes("is_hidden") || message.includes("hidden_at") || message.includes("deleted_at")) &&
     (message.includes("does not exist") || message.includes("could not find") || message.includes("schema cache"));
-  if (!missingHidden) throw withHidden.error;
+  if (!missingVisibility) throw withVisibility.error;
 
   const fallback = await client
     .from("reactions")

@@ -1,5 +1,5 @@
 import { requireAdminSession, requireMasterOwnerSession } from "@/lib/auth/require-admin";
-import { hasPermission, isOwnerAccount } from "@/lib/auth/permissions";
+import { canModerateHubSubmissions } from "@/lib/auth/permissions";
 import { resolveLocationCoords } from "@/lib/geocode";
 import { createAdminClient, createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import {
@@ -9,7 +9,10 @@ import {
   type HubKind,
   type HubPin,
 } from "@/lib/hub";
-import { rowIsHidden, withOptionalHiddenColumn } from "@/lib/hub-query";
+import { rowIsHidden } from "@/lib/hub-query";
+import { withOptionalVisibility } from "@/lib/visibility";
+
+const VIS_COLS = "is_hidden,hidden_at,deleted_at";
 
 function displayStatus(status: string | null | undefined, completedAt: string | null | undefined) {
   const normalized = (status ?? "").trim().toLowerCase();
@@ -34,11 +37,11 @@ export async function GET(request: Request) {
   }
 
   const access = { email: profile!.email, role: profile!.role, permissions: profile!.permissions };
-  const owner = isOwnerAccount(access);
-  const canReact = owner || hasPermission(access, "moderation_users");
-  const canQa = owner || hasPermission(access, "moderation_users");
-  const canStories = owner || hasPermission(access, "moderation_users");
-  if (!canReact && !canQa && !canStories) {
+  const canModerate = canModerateHubSubmissions(access);
+  const canReact = canModerate;
+  const canQa = canModerate;
+  const canStories = canModerate;
+  if (!canModerate) {
     return Response.json({ ok: false, error: "Missing submissions permission." }, { status: 403 });
   }
 
@@ -68,17 +71,22 @@ export async function GET(request: Request) {
   const includeFilter = (statusFilters as readonly string[]).includes(filter);
 
   if (canReact && includeFilter && filter !== "qa" && filter !== "stories") {
-    const result = await withOptionalHiddenColumn({
-      requireHiddenColumn: hiddenOnly,
-      withHidden: () => {
-        let query = admin.from("reactions").select(`${REACTION_COLS},is_hidden`);
-        // Pending / Completed / Hidden are independent axes (completed+hidden appears in both Completed and Hidden).
+    const result = await withOptionalVisibility({
+      requireVisibility: hiddenOnly,
+      requireHint:
+        "Hidden filter needs visibility columns. Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
+      withVisibility: () => {
+        let query = admin
+          .from("reactions")
+          .select(`${REACTION_COLS},${VIS_COLS}`)
+          .is("deleted_at", null);
+        // Pending / Completed / Hidden are independent axes (admin queue ≠ map hiding).
         if (filter === "pending") query = query.neq("status", "completed");
         if (filter === "completed") query = query.eq("status", "completed");
-        if (hiddenOnly) query = query.eq("is_hidden", true);
+        if (hiddenOnly) query = query.or("is_hidden.eq.true,hidden_at.not.is.null");
         return query.order("created_at", { ascending: false }).limit(100);
       },
-      withoutHidden: () => {
+      withoutVisibility: () => {
         let query = admin.from("reactions").select(REACTION_COLS);
         if (filter === "pending") query = query.neq("status", "completed");
         if (filter === "completed") query = query.eq("status", "completed");
@@ -86,8 +94,10 @@ export async function GET(request: Request) {
       },
     });
     if (result.error) errors.push(`reactions: ${result.error}`);
-    if (result.hideColumnMissing && !hiddenOnly) {
-      warnings.push("reactions.is_hidden missing — run submissions_hide_flag.sql for Hide/Show.");
+    if (result.visibilityColumnMissing && !hiddenOnly) {
+      warnings.push(
+        "reactions visibility columns missing — run PASTE_REACT_MAP_VISIBILITY.sql for Hide/Delete.",
+      );
     }
     for (const row of result.data) {
       const media = await resolveMediaAttachments(
@@ -109,22 +119,27 @@ export async function GET(request: Request) {
         status: displayStatus(row.status as string | null, row.completed_at as string | null),
         createdAt: (row.created_at as string | null) ?? "",
         completedAt: (row.completed_at as string | null) ?? null,
-        isHidden: rowIsHidden(row as { is_hidden?: boolean | null }),
+        isHidden: rowIsHidden(row as { is_hidden?: boolean | null; hidden_at?: string | null }),
       });
     }
   }
 
   if (canQa && includeFilter && filter !== "reactions" && filter !== "stories") {
-    const result = await withOptionalHiddenColumn({
-      requireHiddenColumn: hiddenOnly,
-      withHidden: () => {
-        let query = admin.from("qa_questions").select(`${QA_COLS},is_hidden`);
+    const result = await withOptionalVisibility({
+      requireVisibility: hiddenOnly,
+      requireHint:
+        "Hidden filter needs visibility columns. Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
+      withVisibility: () => {
+        let query = admin
+          .from("qa_questions")
+          .select(`${QA_COLS},${VIS_COLS}`)
+          .is("deleted_at", null);
         if (filter === "pending") query = query.neq("status", "completed");
         if (filter === "completed") query = query.eq("status", "completed");
-        if (hiddenOnly) query = query.eq("is_hidden", true);
+        if (hiddenOnly) query = query.or("is_hidden.eq.true,hidden_at.not.is.null");
         return query.order("created_at", { ascending: false }).limit(100);
       },
-      withoutHidden: () => {
+      withoutVisibility: () => {
         let query = admin.from("qa_questions").select(QA_COLS);
         if (filter === "pending") query = query.neq("status", "completed");
         if (filter === "completed") query = query.eq("status", "completed");
@@ -132,8 +147,10 @@ export async function GET(request: Request) {
       },
     });
     if (result.error) errors.push(`qa_questions: ${result.error}`);
-    if (result.hideColumnMissing && !hiddenOnly) {
-      warnings.push("qa_questions.is_hidden missing — run submissions_hide_flag.sql for Hide/Show.");
+    if (result.visibilityColumnMissing && !hiddenOnly) {
+      warnings.push(
+        "qa_questions visibility columns missing — run PASTE_REACT_MAP_VISIBILITY.sql for Hide/Delete.",
+      );
     }
     for (const row of result.data) {
       items.push({
@@ -150,22 +167,27 @@ export async function GET(request: Request) {
         status: displayStatus(row.status as string | null, row.completed_at as string | null),
         createdAt: (row.created_at as string | null) ?? "",
         completedAt: (row.completed_at as string | null) ?? null,
-        isHidden: rowIsHidden(row as { is_hidden?: boolean | null }),
+        isHidden: rowIsHidden(row as { is_hidden?: boolean | null; hidden_at?: string | null }),
       });
     }
   }
 
   if (canStories && includeFilter && filter !== "reactions" && filter !== "qa") {
-    const result = await withOptionalHiddenColumn({
-      requireHiddenColumn: hiddenOnly,
-      withHidden: () => {
-        let query = admin.from("anonymous_stories").select(`${STORY_COLS},is_hidden`);
+    const result = await withOptionalVisibility({
+      requireVisibility: hiddenOnly,
+      requireHint:
+        "Hidden filter needs visibility columns. Run supabase/PASTE_REACT_MAP_VISIBILITY.sql in Supabase.",
+      withVisibility: () => {
+        let query = admin
+          .from("anonymous_stories")
+          .select(`${STORY_COLS},${VIS_COLS}`)
+          .is("deleted_at", null);
         if (filter === "pending") query = query.neq("status", "completed");
         if (filter === "completed") query = query.eq("status", "completed");
-        if (hiddenOnly) query = query.eq("is_hidden", true);
+        if (hiddenOnly) query = query.or("is_hidden.eq.true,hidden_at.not.is.null");
         return query.order("created_at", { ascending: false }).limit(100);
       },
-      withoutHidden: () => {
+      withoutVisibility: () => {
         let query = admin.from("anonymous_stories").select(STORY_COLS);
         if (filter === "pending") query = query.neq("status", "completed");
         if (filter === "completed") query = query.eq("status", "completed");
@@ -173,8 +195,10 @@ export async function GET(request: Request) {
       },
     });
     if (result.error) errors.push(`anonymous_stories: ${result.error}`);
-    if (result.hideColumnMissing && !hiddenOnly) {
-      warnings.push("anonymous_stories.is_hidden missing — run submissions_hide_flag.sql for Hide/Show.");
+    if (result.visibilityColumnMissing && !hiddenOnly) {
+      warnings.push(
+        "anonymous_stories visibility columns missing — run PASTE_REACT_MAP_VISIBILITY.sql for Hide/Delete.",
+      );
     }
     for (const row of result.data) {
       items.push({
@@ -191,7 +215,7 @@ export async function GET(request: Request) {
         status: displayStatus(row.status as string | null, row.completed_at as string | null),
         createdAt: (row.created_at as string | null) ?? "",
         completedAt: (row.completed_at as string | null) ?? null,
-        isHidden: rowIsHidden(row as { is_hidden?: boolean | null }),
+        isHidden: rowIsHidden(row as { is_hidden?: boolean | null; hidden_at?: string | null }),
       });
     }
   }
@@ -335,16 +359,17 @@ export async function PATCH(request: Request) {
       });
     }
     if (action === "approve") {
-      // Reactions are public when consenting + not hidden (any queue status).
+      // Reactions are public when consenting + not hidden/deleted (any queue status).
       const coords = await resolveCoordsForId(admin, "reactions", id);
       const { data, error } = await admin
         .from("reactions")
         .update({
           is_hidden: false,
+          hidden_at: null,
           ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         })
         .eq("id", id)
-        .select("id,status,completed_at,lat,lng,is_hidden")
+        .select("id,status,completed_at,lat,lng,is_hidden,hidden_at")
         .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
       if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
@@ -370,13 +395,18 @@ export async function PATCH(request: Request) {
           answered_at: now,
           completed_at: now,
           is_hidden: false,
+          hidden_at: null,
           ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         })
         .eq("id", id);
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
     if (action === "hide") {
-      const { error } = await admin.from("qa_questions").update({ status: "hidden" }).eq("id", id);
+      // Prefer is_hidden via /api/admin/submissions/visibility; legacy status=hidden kept for old clients.
+      const { error } = await admin
+        .from("qa_questions")
+        .update({ status: "hidden", is_hidden: true, hidden_at: new Date().toISOString() })
+        .eq("id", id);
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
     if (action === "complete") {
@@ -406,17 +436,18 @@ export async function PATCH(request: Request) {
 
   if (kind === "story") {
     if (action === "approve") {
-      // Public /react only shows approved|completed + not hidden. Clear hide + geocode for the pin.
+      // Status approved is admin-queue metadata; map visibility is hide/delete only.
       const coords = await resolveCoordsForId(admin, "anonymous_stories", id);
       const { data, error } = await admin
         .from("anonymous_stories")
         .update({
           status: "approved",
           is_hidden: false,
+          hidden_at: null,
           ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
         })
         .eq("id", id)
-        .select("id,status,completed_at,lat,lng,is_hidden")
+        .select("id,status,completed_at,lat,lng,is_hidden,hidden_at")
         .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
       if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });

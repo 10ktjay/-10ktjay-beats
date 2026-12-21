@@ -247,7 +247,7 @@ function CommunityHubInner() {
       <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Reactions</h1>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
-        One map for reactions, answered questions, and moderated anonymous stories — with audio, video, photos, and links.
+        One map for reactions, Q&amp;A, and anonymous stories — with audio, video, photos, and links. Names stay optional.
       </p>
       <div className="mt-4">
         <TipJarButton

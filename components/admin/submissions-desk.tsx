@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { canAccessAdminTab, isOwnerAccount } from "@/lib/auth/permissions";
+import { canAccessAdminTab, canModerateHubSubmissions } from "@/lib/auth/permissions";
 import { hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/hub";
 import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
@@ -62,7 +62,7 @@ export function SubmissionsDesk({
 }) {
   const { user, loading } = useAuth();
   const access = { email: user?.email, role: user?.role, permissions: user?.permissions };
-  const isOwner = isOwnerAccount({ email: user?.email, role: user?.role });
+  const canModerate = canModerateHubSubmissions(access);
   const [filter, setFilter] = useState<FilterId>(streamSafe ? "pending" : "all");
   const [items, setItems] = useState<HubPin[]>([]);
   const [activeKey, setActiveKey] = useState<string | null>(null);
@@ -150,14 +150,8 @@ export function SubmissionsDesk({
     const pin = hubPinToMapArtist(active);
     return pin ? [pin] : [];
   }, [active]);
-  const needsMapApproval =
-    Boolean(active) &&
-    ((active!.kind === "story" && active!.status !== "approved" && !isCompletedPin(active!)) ||
-      (active!.kind === "reaction" && Boolean(active!.isHidden)) ||
-      (active!.kind === "qa" &&
-        active!.status !== "answered" &&
-        !isCompletedPin(active!) &&
-        active!.status !== "approved"));
+  // Map no longer gates on approved/answered — only hide/delete. Desk still tracks queue status.
+  const needsMapApproval = Boolean(active) && Boolean(active!.isHidden);
 
   // Backfill missing lat/lng once per Live Desk session so Atlanta-style rows get pins.
   useEffect(() => {
@@ -259,9 +253,9 @@ export function SubmissionsDesk({
         setAnswer("");
         setNotice(
           action === "answer"
-            ? "Answer published — visible on /react when not hidden."
+            ? "Answer published — on /react when not hidden/deleted."
             : action === "approve"
-              ? "Approved & shown on map (when coords resolve)."
+              ? "Queue status updated; pin on /react when not hidden/deleted (coords geocoded when possible)."
               : "Coordinates updated from location text.",
         );
         await load({ keepKey: targetKey, keepPin: patched });
@@ -277,8 +271,8 @@ export function SubmissionsDesk({
 
   async function toggleVisibility() {
     if (!active) return;
-    if (!isOwner) {
-      setError("Only the Master Owner can hide or show submissions on the public site.");
+    if (!canModerate) {
+      setError("Owner, admin, or Moderation permission required to hide or show submissions.");
       return;
     }
     const target = active;
@@ -341,8 +335,8 @@ export function SubmissionsDesk({
 
   async function deleteSubmission() {
     if (!active) return;
-    if (!isOwner) {
-      setError("Only the Master Owner can permanently delete submissions.");
+    if (!canModerate) {
+      setError("Owner, admin, or Moderation permission required to delete submissions.");
       return;
     }
     const target = active;
@@ -365,7 +359,7 @@ export function SubmissionsDesk({
       setItems(remaining);
       setActiveKey(nextKey);
       setConfirmDelete(false);
-      setNotice("Submission permanently deleted.");
+      setNotice("Submission deleted (removed from /react).");
       await load({ keepKey: nextKey, keepPin: remaining[0] ?? null });
     } catch {
       setError("Could not reach the server. Check your connection and try again.");
@@ -396,8 +390,8 @@ export function SubmissionsDesk({
                 {streamSafe ? "Live Submissions Desk" : "Submissions & Live Desk"}
               </h1>
               <p className="mt-1 max-w-2xl text-xs text-secondary">
-                Pending = not completed yet. Hidden = off the public /react map (separate from status). Public map:
-                reactions (consenting, not hidden), Q&amp;A (answered), stories (approved).
+                Pending / Completed = admin queue only. Hidden / Deleted = off the public /react map. Public map shows
+                all non-hidden, non-deleted pins (reactions need public consent); name only when the submitter opted in.
               </p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -569,15 +563,18 @@ export function SubmissionsDesk({
                 </div>
               ) : null}
 
-              {active.kind === "story" || (active.kind === "reaction" && active.isHidden) ? (
+              {active.kind === "story" || active.isHidden ? (
                 <div className="mt-4 flex flex-wrap gap-2">
                   <button
                     type="button"
                     className="rounded-full border border-gold bg-gold/15 px-3 py-2 text-xs font-semibold text-gold hover:bg-gold/25"
-                    disabled={pending || (active.kind === "story" && active.status === "approved" && !active.isHidden)}
+                    disabled={
+                      pending ||
+                      (active.kind === "story" && active.status === "approved" && !active.isHidden)
+                    }
                     onClick={() => void runAction("approve")}
                   >
-                    Approve & Show on Map
+                    {active.isHidden ? "Unhide & geocode pin" : "Mark approved (queue)"}
                   </button>
                 </div>
               ) : null}
@@ -599,9 +596,9 @@ export function SubmissionsDesk({
               ) : null}
 
               <div className="mt-auto space-y-3 pt-6">
-                {needsMapApproval && active.kind === "qa" ? (
+                {needsMapApproval ? (
                   <p className="text-xs text-muted">
-                    Q&amp;A stays off the public map until you publish an answer (Pending ≠ Hidden).
+                    Hidden from the public /react map. Unhide to restore the pin (Pending/Completed status is separate).
                   </p>
                 ) : null}
                 <button
@@ -618,18 +615,18 @@ export function SubmissionsDesk({
                   <button
                     type="button"
                     className="rounded-full border border-[#C81D48]/45 bg-[#9E1032]/15 px-3 py-3 text-sm font-semibold text-[#C81D48] transition hover:border-[#C81D48] hover:bg-[#9E1032]/25 disabled:opacity-50"
-                    disabled={pending || !isOwner}
+                    disabled={pending || !canModerate}
                     onClick={() => void toggleVisibility()}
-                    title={isOwner ? undefined : "Master Owner only"}
+                    title={canModerate ? undefined : "Owner, admin, or Moderation permission required"}
                   >
                     {active.isHidden ? "Unhide (Show on site)" : "Hide from site"}
                   </button>
                   <button
                     type="button"
                     className="rounded-full border border-[#9E1032] px-3 py-3 text-sm font-semibold text-[#C81D48] transition hover:bg-[#9E1032]/20 disabled:opacity-50"
-                    disabled={pending || !isOwner}
+                    disabled={pending || !canModerate}
                     onClick={() => setConfirmDelete(true)}
-                    title={isOwner ? undefined : "Master Owner only"}
+                    title={canModerate ? undefined : "Owner, admin, or Moderation permission required"}
                   >
                     Delete
                   </button>
@@ -638,10 +635,11 @@ export function SubmissionsDesk({
                 {confirmDelete ? (
                   <div className="rounded-2xl border border-[#C81D48]/40 bg-[#9E1032]/10 p-4">
                     <p className="text-sm font-semibold text-foreground">
-                      Are you sure you want to permanently delete this submission?
+                      Soft-delete this submission from the public map?
                     </p>
                     <p className="mt-1 text-xs text-secondary">
-                      This removes the database row and best-effort deletes uploaded media from R2.
+                      Sets deleted_at (removed from /react immediately), audits who deleted, and best-effort
+                      removes uploaded media from R2.
                       {isCompletedPin(active) ? " Works the same for Completed items." : ""}
                     </p>
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -651,7 +649,7 @@ export function SubmissionsDesk({
                         disabled={pending}
                         onClick={() => void deleteSubmission()}
                       >
-                        {pending ? "Deleting…" : "Yes, delete forever"}
+                        {pending ? "Deleting…" : "Yes, soft-delete"}
                       </button>
                       <button
                         type="button"
