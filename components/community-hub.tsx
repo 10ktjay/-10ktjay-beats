@@ -1,10 +1,25 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Suspense, startTransition, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  startTransition,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
-import { hubPinIsCompleted, hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/hub";
+import {
+  hubPinIsPubliclyDone,
+  hubPinQueueLabels,
+  hubPinToMapArtist,
+  kindLabel,
+  type HubKind,
+  type HubPin,
+} from "@/lib/hub";
 import { cx, isEmail, isHttpUrl } from "@/lib/format";
 import { PUBLIC_ACCEPT } from "@/lib/safe-upload";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
@@ -12,6 +27,8 @@ import { LocationAutocomplete, type LocationValue } from "@/components/location-
 import { LinkLivePreview } from "@/components/link-live-preview";
 import { MediaStage } from "@/components/media-stage";
 import { SoftErrorBoundary } from "@/components/soft-error-boundary";
+
+const CYCLE_SECONDS = 45;
 
 const LiveMap = dynamic(() => import("@/components/live-map"), {
   ssr: false,
@@ -47,6 +64,9 @@ function CommunityHubInner() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [feedError, setFeedError] = useState("");
   const [feedWarning, setFeedWarning] = useState("");
+  const [cyclePlaying, setCyclePlaying] = useState(true);
+  const [secondsLeft, setSecondsLeft] = useState(CYCLE_SECONDS);
+  const cycleDeadlineRef = useRef(Date.now() + CYCLE_SECONDS * 1000);
   const [submitType, setSubmitType] = useState<SubmitType>(
     tab === "qa" ? "qa" : tab === "stories" ? "story" : "reaction",
   );
@@ -75,6 +95,7 @@ function CommunityHubInner() {
         if (cancelled) return;
         if (!response.ok || !data?.ok) {
           setPins([]);
+          setSelectedId(null);
           setFeedError(
             data?.error
               ? `${response.status}: ${data.error}`
@@ -94,14 +115,29 @@ function CommunityHubInner() {
             createdAt: pin.createdAt ?? "",
           }));
         setPins(nextPins);
-        if (nextPins[0]) setSelectedId(`${nextPins[0].kind}:${nextPins[0].id}`);
-        else setSelectedId(null);
+        // Prefer first plottable pin so rotation + preview stay in sync with the map.
+        let firstMapId: string | null = null;
+        for (const pin of nextPins) {
+          try {
+            const artist = hubPinToMapArtist(pin);
+            if (artist) {
+              firstMapId = artist.id;
+              break;
+            }
+          } catch {
+            /* skip */
+          }
+        }
+        setSelectedId(firstMapId ?? (nextPins[0] ? `${nextPins[0].kind}:${nextPins[0].id}` : null));
+        cycleDeadlineRef.current = Date.now() + CYCLE_SECONDS * 1000;
+        setSecondsLeft(CYCLE_SECONDS);
         const notes = [...(data.warnings ?? []), ...(data.partialErrors ?? [])];
         if (notes.length) setFeedWarning(notes.join(" · "));
       })
       .catch(() => {
         if (!cancelled) {
           setPins([]);
+          setSelectedId(null);
           setFeedError("Could not reach the Reactions feed. Check your connection and try again.");
         }
       });
@@ -110,6 +146,8 @@ function CommunityHubInner() {
     };
   }, [mapFilter]);
 
+  const queueLabels = useMemo(() => hubPinQueueLabels(pins), [pins]);
+
   const mapArtists = useMemo(() => {
     // Never fall back to catalog demo artists on the public map.
     // Skip any pin that throws or lacks finite coords — one bad row must not crash /react.
@@ -117,16 +155,75 @@ function CommunityHubInner() {
     for (const pin of pins) {
       try {
         const artist = hubPinToMapArtist(pin);
-        if (artist) out.push(artist);
+        if (artist) {
+          out.push({
+            ...artist,
+            queueLabel: queueLabels.get(artist.id) ?? artist.status,
+          });
+        }
       } catch {
         /* skip */
       }
     }
     return out;
-  }, [pins]);
+  }, [pins, queueLabels]);
 
+  const visibleIds = useMemo(() => mapArtists.map((artist) => artist.id), [mapArtists]);
   const selectedPin = pins.find((pin) => `${pin.kind}:${pin.id}` === selectedId) ?? null;
   const selectedMedia = Array.isArray(selectedPin?.media) ? selectedPin.media : [];
+  const selectedQueueLabel = selectedPin
+    ? queueLabels.get(`${selectedPin.kind}:${selectedPin.id}`) ?? null
+    : null;
+
+  function resetCycleTimer() {
+    cycleDeadlineRef.current = Date.now() + CYCLE_SECONDS * 1000;
+    setSecondsLeft(CYCLE_SECONDS);
+  }
+
+  function pauseCycle() {
+    setCyclePlaying(false);
+  }
+
+  function selectFromPin(id: string) {
+    setSelectedId(id);
+    pauseCycle();
+    resetCycleTimer();
+  }
+
+  function stepVisible(delta: number) {
+    if (!visibleIds.length) return;
+    const current = selectedId && visibleIds.includes(selectedId) ? selectedId : visibleIds[0];
+    const idx = Math.max(0, visibleIds.indexOf(current));
+    const next = visibleIds[(idx + delta + visibleIds.length) % visibleIds.length];
+    setSelectedId(next);
+    resetCycleTimer();
+  }
+
+  // Keep selection inside the filtered visible set when pins change.
+  useEffect(() => {
+    if (!visibleIds.length) return;
+    if (!selectedId || !visibleIds.includes(selectedId)) {
+      setSelectedId(visibleIds[0]);
+      resetCycleTimer();
+    }
+  }, [visibleIds, selectedId]);
+
+  // 45s auto-cycle through filtered map pins.
+  useEffect(() => {
+    if (!cyclePlaying || visibleIds.length < 2) return;
+    const tick = window.setInterval(() => {
+      const left = Math.max(0, Math.ceil((cycleDeadlineRef.current - Date.now()) / 1000));
+      setSecondsLeft(left);
+      if (Date.now() < cycleDeadlineRef.current) return;
+      setSelectedId((current) => {
+        const idx = Math.max(0, visibleIds.indexOf(current ?? ""));
+        return visibleIds[(idx + 1) % visibleIds.length];
+      });
+      cycleDeadlineRef.current = Date.now() + CYCLE_SECONDS * 1000;
+      setSecondsLeft(CYCLE_SECONDS);
+    }, 250);
+    return () => window.clearInterval(tick);
+  }, [cyclePlaying, visibleIds]);
 
   function setTab(next: TabId) {
     startTransition(() => {
@@ -194,21 +291,66 @@ function CommunityHubInner() {
               <LiveMap
                 artists={mapArtists}
                 selectedId={selectedId ?? mapArtists[0]?.id ?? null}
-                onSelect={setSelectedId}
+                onSelect={selectFromPin}
                 focusZoom={selectedPin && mapArtists.some((a) => a.id === `${selectedPin.kind}:${selectedPin.id}`) ? 5 : 4}
               />
             </SoftErrorBoundary>
           </div>
           <aside className="border-t border-line p-4 lg:border-t-0 lg:border-l">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <p className="text-[11px] text-muted tabular-nums">
+                {visibleIds.length > 1
+                  ? cyclePlaying
+                    ? `Next in ${secondsLeft}s`
+                    : "Paused"
+                  : visibleIds.length === 1
+                    ? "1 pin"
+                    : "No pins"}
+              </p>
+              <div className="flex items-center gap-0.5">
+                <button
+                  type="button"
+                  aria-label="Previous pin"
+                  disabled={visibleIds.length < 2}
+                  onClick={() => stepVisible(-1)}
+                  className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-secondary transition hover:text-foreground disabled:opacity-40"
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  aria-label={cyclePlaying ? "Pause auto-cycle" : "Play auto-cycle"}
+                  disabled={visibleIds.length < 2}
+                  onClick={() => {
+                    if (cyclePlaying) {
+                      pauseCycle();
+                    } else {
+                      setCyclePlaying(true);
+                      resetCycleTimer();
+                    }
+                  }}
+                  className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-secondary transition hover:text-foreground disabled:opacity-40"
+                >
+                  {cyclePlaying ? "Pause" : "Play"}
+                </button>
+                <button
+                  type="button"
+                  aria-label="Next pin"
+                  disabled={visibleIds.length < 2}
+                  onClick={() => stepVisible(1)}
+                  className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-secondary transition hover:text-foreground disabled:opacity-40"
+                >
+                  Next
+                </button>
+              </div>
+            </div>
             {selectedPin ? (
               <div className="space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">{kindLabel(selectedPin.kind)}</p>
-                  {hubPinIsCompleted(selectedPin) ||
-                  selectedPin.status === "answered" ||
-                  selectedPin.status === "approved" ? (
+                  {selectedQueueLabel ? (
                     <span className="rounded-full bg-[#C81D48]/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#C81D48] uppercase">
-                      Completed
+                      {selectedQueueLabel}
                     </span>
                   ) : null}
                 </div>
@@ -219,7 +361,7 @@ function CommunityHubInner() {
                 <p className="text-sm leading-6 text-secondary line-clamp-6">{selectedPin.body || ""}</p>
                 <p className="text-xs text-muted">{selectedPin.authorName || "Anonymous"}</p>
                 <SoftErrorBoundary label="react-media">
-                  <MediaStage media={selectedMedia.slice(0, 2)} />
+                  <MediaStage media={selectedMedia.slice(0, 2)} onMediaPlay={pauseCycle} />
                 </SoftErrorBoundary>
               </div>
             ) : (
@@ -260,19 +402,32 @@ function CommunityHubInner() {
             setSubmitType={setSubmitType}
           />
         ) : null}
-        {tab === "feed" ? <HubFeed pins={pins} onSelect={(pin) => setSelectedId(`${pin.kind}:${pin.id}`)} /> : null}
+        {tab === "feed" ? (
+          <HubFeed
+            pins={pins}
+            queueLabels={queueLabels}
+            onSelect={(pin) => selectFromPin(`${pin.kind}:${pin.id}`)}
+          />
+        ) : null}
       </div>
     </div>
   );
 }
 
-function HubFeed({ pins, onSelect }: { pins: HubPin[]; onSelect: (pin: HubPin) => void }) {
+function HubFeed({
+  pins,
+  queueLabels,
+  onSelect,
+}: {
+  pins: HubPin[];
+  queueLabels: Map<string, string>;
+  onSelect: (pin: HubPin) => void;
+}) {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
       {pins.length === 0 ? <li className="text-sm text-muted">No public items yet.</li> : null}
       {pins.map((pin) => {
-        const completed =
-          hubPinIsCompleted(pin) || pin.status === "answered" || pin.status === "approved";
+        const label = queueLabels.get(`${pin.kind}:${pin.id}`) ?? (hubPinIsPubliclyDone(pin) ? "Completed" : null);
         return (
           <li key={`${pin.kind}-${pin.id}`}>
             <button
@@ -282,9 +437,9 @@ function HubFeed({ pins, onSelect }: { pins: HubPin[]; onSelect: (pin: HubPin) =
             >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-[11px] font-semibold tracking-wide text-[#C81D48] uppercase">{kindLabel(pin.kind)}</p>
-                {completed ? (
+                {label ? (
                   <span className="rounded-full bg-[#C81D48]/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#C81D48] uppercase">
-                    Completed
+                    {label}
                   </span>
                 ) : null}
               </div>

@@ -605,6 +605,48 @@ input:-webkit-autofill {
   filter: invert(100%) hue-rotate(180deg) brightness(88%) contrast(95%) saturate(0.4);
 }
 
+/* Pin popups — queue #N / Completed badge */
+.leaflet-popup.map-pin-popup-pane .leaflet-popup-content-wrapper {
+  background: rgba(15, 15, 19, 0.94);
+  color: #f3f4f6;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  padding: 0;
+}
+
+.leaflet-popup.map-pin-popup-pane .leaflet-popup-content {
+  margin: 10px 12px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.leaflet-popup.map-pin-popup-pane .leaflet-popup-tip {
+  background: rgba(15, 15, 19, 0.94);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: none;
+}
+
+.map-pin-popup-badge {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #c81d48;
+  margin-bottom: 4px;
+}
+
+.map-pin-popup-title {
+  font-weight: 600;
+  color: #f3f4f6;
+}
+
+.map-pin-popup-place {
+  margin-top: 2px;
+  font-size: 11px;
+  color: #a1a1aa;
+}
+
 .leaflet-pane,
 .leaflet-tile,
 .leaflet-marker-icon,

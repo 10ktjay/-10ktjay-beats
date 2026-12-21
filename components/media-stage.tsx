@@ -25,7 +25,14 @@ function uniqueMedia(media: MediaAttachment[]) {
   return out;
 }
 
-export function MediaStage({ media }: { media: MediaAttachment[] }) {
+export function MediaStage({
+  media,
+  onMediaPlay,
+}: {
+  media: MediaAttachment[];
+  /** Fires when the visitor starts audio/video — used to pause map auto-cycle. */
+  onMediaPlay?: () => void;
+}) {
   const items = useMemo(
     () => uniqueMedia(Array.isArray(media) ? media.filter((item) => item && typeof item.url === "string") : []),
     [media],
@@ -52,7 +59,13 @@ export function MediaStage({ media }: { media: MediaAttachment[] }) {
           return (
             <div key={key} className="rounded-xl border border-white/12 bg-[#0f0f13]/80 p-2 backdrop-blur-xl">
               {playable ? (
-                <audio controls preload="metadata" className="w-full" src={item.url}>
+                <audio
+                  controls
+                  preload="metadata"
+                  className="w-full"
+                  src={item.url}
+                  onPlay={() => onMediaPlay?.()}
+                >
                   <track kind="captions" />
                 </audio>
               ) : (
@@ -72,7 +85,14 @@ export function MediaStage({ media }: { media: MediaAttachment[] }) {
             );
           }
           return (
-            <video key={key} controls preload="metadata" className="max-h-72 w-full rounded-xl bg-black" src={item.url}>
+            <video
+              key={key}
+              controls
+              preload="metadata"
+              className="max-h-72 w-full rounded-xl bg-black"
+              src={item.url}
+              onPlay={() => onMediaPlay?.()}
+            >
               <track kind="captions" />
             </video>
           );

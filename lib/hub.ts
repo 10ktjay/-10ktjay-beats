@@ -150,6 +150,50 @@ export function hubPinIsCompleted(pin: HubPin) {
   return Boolean(pin.completedAt) || status === "completed" || status.includes("complete");
 }
 
+/** Public badge “done” — completed desk work, answered Q&A, or approved stories. */
+export function hubPinIsPubliclyDone(pin: HubPin) {
+  const status = (pin.status ?? "").trim().toLowerCase();
+  return (
+    hubPinIsCompleted(pin) ||
+    status === "answered" ||
+    status === "approved"
+  );
+}
+
+/**
+ * Queue labels for the filtered pin set: non-done pins get #N oldest-first;
+ * done pins get "Completed".
+ */
+export function hubPinQueueLabels(pins: HubPin[]): Map<string, string> {
+  const labels = new Map<string, string>();
+  const queued = pins
+    .filter((pin) => pin?.id && pin?.kind && !hubPinIsPubliclyDone(pin))
+    .slice()
+    .sort((a, b) => {
+      const byDate = (a.createdAt || "").localeCompare(b.createdAt || "");
+      if (byDate) return byDate;
+      return `${a.kind}:${a.id}`.localeCompare(`${b.kind}:${b.id}`);
+    });
+  const positions = new Map<string, number>();
+  queued.forEach((pin, index) => {
+    positions.set(`${pin.kind}:${pin.id}`, index + 1);
+  });
+  for (const pin of pins) {
+    if (!pin?.id || !pin?.kind) continue;
+    const key = `${pin.kind}:${pin.id}`;
+    if (hubPinIsPubliclyDone(pin)) {
+      labels.set(key, "Completed");
+    } else {
+      labels.set(key, `#${positions.get(key) ?? 1} in line`);
+    }
+  }
+  return labels;
+}
+
+export function hubPinQueueLabel(pin: HubPin, pins: HubPin[]): string {
+  return hubPinQueueLabels(pins).get(`${pin.kind}:${pin.id}`) ?? (hubPinIsPubliclyDone(pin) ? "Completed" : "#1 in line");
+}
+
 export function hubPinToMapArtist(pin: HubPin): MapArtist | null {
   if (!pin?.id || !pin.kind) return null;
   const lat = coerceCoord(pin.lat);

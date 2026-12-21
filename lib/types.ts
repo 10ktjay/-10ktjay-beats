@@ -113,6 +113,8 @@ export type MapArtist = {
   handle: string;
   track: string;
   status: MapStatus;
+  /** Public map badge: "#N in line" or "Completed". */
+  queueLabel?: string;
 };
 
 export type MemberTier = {

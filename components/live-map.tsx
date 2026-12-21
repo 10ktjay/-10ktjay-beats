@@ -40,7 +40,26 @@ function clearLeafletId(el: HTMLElement | null | undefined) {
 }
 
 function pinsSignature(artists: MapArtist[]) {
-  return artists.map((artist) => `${artist.id}:${artist.lat},${artist.lng}`).join("|");
+  return artists
+    .map((artist) => `${artist.id}:${artist.lat},${artist.lng}:${artist.queueLabel ?? artist.status}`)
+    .join("|");
+}
+
+function escapeHtml(value: string) {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function popupHtml(artist: MapArtist) {
+  const badge = escapeHtml(artist.queueLabel || artist.status || "");
+  const title = escapeHtml(artist.track || artist.name || "Submission");
+  const place = escapeHtml([artist.city, artist.region].filter(Boolean).join(", "));
+  return `<div class="map-pin-popup"><div class="map-pin-popup-badge">${badge}</div><div class="map-pin-popup-title">${title}</div>${
+    place ? `<div class="map-pin-popup-place">${place}</div>` : ""
+  }</div>`;
 }
 
 /**
@@ -230,13 +249,20 @@ export default function LiveMap({
     const selectedChanged = selectedId !== prevSelectedRef.current;
 
     markers.clearLayers();
+    let selectedMarker: L.Marker | null = null;
     for (const artist of spaced) {
       const marker = L.marker([artist.lat, artist.lng], {
         icon: artist.id === selectedId ? icons.active : icons.pin,
-        title: artist.name,
+        title: artist.queueLabel ? `${artist.name} · ${artist.queueLabel}` : artist.name,
+      });
+      marker.bindPopup(popupHtml(artist), {
+        className: "map-pin-popup-pane",
+        closeButton: false,
+        maxWidth: 220,
       });
       marker.on("click", () => onSelectRef.current(artist.id));
       markers.addLayer(marker);
+      if (artist.id === selectedId) selectedMarker = marker;
     }
 
     try {
@@ -247,6 +273,11 @@ export default function LiveMap({
       if (selected && (selectedChanged || pinsChanged)) {
         const zoom = focusZoomRef.current ?? Math.max(map.getZoom(), 5);
         map.flyTo([selected.lat, selected.lng], zoom, { duration: 0.6 });
+      }
+      if (selectedMarker) {
+        selectedMarker.openPopup();
+      } else {
+        map.closePopup();
       }
     } catch {
       /* invalid bounds or map already torn down */
