@@ -7,6 +7,7 @@ import { NAV, SOCIALS } from "@/lib/catalog";
 import { isEmail } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
+import { AmbientBedPill } from "@/components/ambient-bed-pill";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, primaryButton } from "@/components/ui";
 
@@ -74,6 +75,9 @@ export function SiteFooter() {
             </li>
             <li>
               <TipJarButton source="footer" className="hover:text-foreground" />
+            </li>
+            <li>
+              <AmbientBedPill placement="footer" />
             </li>
             <li>
               <a href={`mailto:${SUPPORT_EMAIL}`} className="text-gold hover:underline">

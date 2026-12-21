@@ -18,7 +18,10 @@ import {
   resolvePreviewWindow,
   type PreviewWindow,
 } from "@/lib/previewClip";
-import { resolveBeatTierPrice } from "@/lib/pricing";
+import {
+  resolveBeatTierPriceForBuyer,
+  type SerializedCustomBeatPrice,
+} from "@/lib/custom-beat-prices";
 import type { AppliedPromo } from "@/lib/promo";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { Beat, BeatSection, CartItem, LicenseId } from "@/lib/types";
@@ -78,6 +81,8 @@ type StudioContextValue = {
   setCatalogBeats: (beats: Beat[]) => void;
   /** Live OCC site settings (license sheet + master sale). */
   siteSettings: SiteSettings;
+  /** Signed-in buyer custom price overrides (from /api/buyer/beat-prices). */
+  buyerCustomPrices: SerializedCustomBeatPrice[];
 };
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -121,8 +126,11 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [promo, setPromo] = useState<AppliedPromo | null>(null);
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const [buyerCustomPrices, setBuyerCustomPrices] = useState<SerializedCustomBeatPrice[]>([]);
   const settingsRef = useRef(siteSettings);
   settingsRef.current = siteSettings;
+  const buyerPricesRef = useRef(buyerCustomPrices);
+  buyerPricesRef.current = buyerCustomPrices;
   const playingRef = useRef(playing);
   playingRef.current = playing;
   const trackRef = useRef(track);
@@ -143,6 +151,29 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     return () => {
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    const loadBuyerPrices = () => {
+      fetch("/api/buyer/beat-prices", { cache: "no-store" })
+        .then((res) => res.json())
+        .then((data: { ok?: boolean; prices?: SerializedCustomBeatPrice[] }) => {
+          if (!active) return;
+          setBuyerCustomPrices(Array.isArray(data?.prices) ? data.prices : []);
+        })
+        .catch(() => {
+          if (!active) return;
+          setBuyerCustomPrices([]);
+        });
+    };
+    loadBuyerPrices();
+    const onFocus = () => loadBuyerPrices();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", onFocus);
     };
   }, []);
 
@@ -436,7 +467,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const clearLoop = useCallback(() => setLoop(null), []);
 
   const addToCart = useCallback((beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => {
-    const priced = resolveBeatTierPrice(
+    const priced = resolveBeatTierPriceForBuyer(
       {
         id: beat.id,
         priceBasic: beat.priceBasic,
@@ -446,6 +477,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       },
       license,
       settingsRef.current,
+      buyerPricesRef.current,
     );
     setItems((prev) => [
       ...prev.filter((item) => item.beatId !== beat.id),
@@ -508,6 +540,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       catalogBeats,
       setCatalogBeats,
       siteSettings,
+      buyerCustomPrices,
     }),
     [
       track,
@@ -537,6 +570,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       closeLicense,
       catalogQuery,
       catalogBeats,
+      buyerCustomPrices,
       siteSettings,
     ],
   );

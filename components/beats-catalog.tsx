@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { LICENSES, licenseById } from "@/lib/catalog";
 import { formatPublishDate } from "@/lib/rights";
-import { resolveBeatTierPrice } from "@/lib/pricing";
+import { resolveBeatTierPriceForBuyer } from "@/lib/custom-beat-prices";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import { formatTrackLabel } from "@/lib/track-label";
@@ -37,6 +37,7 @@ export function BeatsCatalog() {
     promo,
     setCatalogBeats,
     siteSettings,
+    buyerCustomPrices,
   } = useStudio();
   const [genre, setGenre] = useState("All");
   const [catalog, setCatalog] = useState<Beat[]>([]);
@@ -280,7 +281,7 @@ export function BeatsCatalog() {
                     ) : null}
                     <div className="mt-3 flex items-center justify-between gap-3">
                       <SalePrice
-                        priced={resolveBeatTierPrice(
+                        priced={resolveBeatTierPriceForBuyer(
                           {
                             id: beat.id,
                             priceBasic: beat.priceBasic,
@@ -290,6 +291,7 @@ export function BeatsCatalog() {
                           },
                           "basic",
                           liveSettings,
+                          buyerCustomPrices,
                         )}
                         amountClassName="text-sm font-semibold text-gold"
                       />
@@ -401,7 +403,7 @@ export function BeatsCatalog() {
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap items-center justify-end gap-2">
                             <SalePrice
-                              priced={resolveBeatTierPrice(
+                              priced={resolveBeatTierPriceForBuyer(
                                 {
                                   id: beat.id,
                                   priceBasic: beat.priceBasic,
@@ -411,6 +413,7 @@ export function BeatsCatalog() {
                                 },
                                 "basic",
                                 liveSettings,
+                                buyerCustomPrices,
                               )}
                               amountClassName="text-sm font-semibold text-gold"
                             />

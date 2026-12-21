@@ -29,7 +29,15 @@ import {
   fetchOrders,
   fetchReactions,
 } from "@/lib/supabase/studio";
+import {
+  AMBIENT_VOLUME_DEFAULT,
+  AMBIENT_VOLUME_MAX,
+  AMBIENT_VOLUME_MIN,
+  AMBIENT_VOLUME_STEP,
+  ambientVolumePercent,
+} from "@/lib/ambient-bed";
 import { AccountBackButton } from "@/components/account-back-button";
+import { useAmbientBed } from "@/components/ambient-bed-provider";
 import { useAuth } from "@/components/auth-provider";
 import { DeleteAccountZone } from "@/components/delete-account-zone";
 import { OwnerCommandCenter } from "@/components/owner-command-center";
@@ -39,12 +47,13 @@ import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/compone
 import { createClientOrNull } from "@/utils/supabase/client";
 
 type MainTab = "activity" | "info";
-type SettingsSection = "profile" | "socials" | "billing" | "security" | "notifications";
+type SettingsSection = "profile" | "socials" | "billing" | "security" | "notifications" | "audio";
 type ViewMode = "profile" | "settings";
 
 const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; icon: string }> = [
   { id: "profile", label: "Profile", icon: "◎" },
   { id: "socials", label: "Socials", icon: "@" },
+  { id: "audio", label: "Audio", icon: "♪" },
   { id: "billing", label: "Subscription", icon: "◇" },
   { id: "security", label: "Security", icon: "▣" },
   { id: "notifications", label: "Notifications", icon: "◉" },
@@ -117,6 +126,7 @@ export function AccountView() {
 function AccountShell({ welcome }: { welcome: boolean }) {
   const { user, activityLog, updateProfile, setTier, signOut, clearJustSignedUp, justSignedUp } =
     useAuth();
+  const ambient = useAmbientBed();
   const initial = useMemo(() => readViewFromUrl(), []);
   const [view, setView] = useState<ViewMode>(initial.view);
   const [mainTab, setMainTab] = useState<MainTab>(initial.tab);
@@ -832,6 +842,51 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                   Save changes
                 </button>
               </form>
+            ) : null}
+
+            {section === "audio" ? (
+              <div className="space-y-3">
+                <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">
+                  Background audio
+                </p>
+                <p className="text-sm text-[#A1A1AA]">
+                  Optional Jazz/Blues bed. Off by default. Auto-mutes when beats or other media play. Stored
+                  only in this browser — never sent to the server.
+                </p>
+                <label className="flex items-center gap-3 text-sm text-[#D4D4D8]">
+                  <input
+                    type="checkbox"
+                    checked={ambient.enabled}
+                    onChange={(event) => ambient.setEnabled(event.target.checked)}
+                    className="h-4 w-4"
+                    style={{ accentColor: accent }}
+                  />
+                  Background Jazz Blues
+                </label>
+                <Field
+                  label={`Bed volume · ${ambientVolumePercent(ambient.volume)}`}
+                  htmlFor="ambient-volume"
+                  hint={`Range ${AMBIENT_VOLUME_MIN.toFixed(2)}–${AMBIENT_VOLUME_MAX.toFixed(2)} (default ${AMBIENT_VOLUME_DEFAULT.toFixed(2)}).`}
+                >
+                  <input
+                    id="ambient-volume"
+                    type="range"
+                    min={AMBIENT_VOLUME_MIN}
+                    max={AMBIENT_VOLUME_MAX}
+                    step={AMBIENT_VOLUME_STEP}
+                    value={ambient.volume}
+                    onChange={(event) => ambient.setVolume(Number(event.target.value))}
+                    className="w-full"
+                    style={{ accentColor: accent }}
+                    disabled={!ambient.enabled}
+                  />
+                </Field>
+                {ambient.autoMuted ? (
+                  <Banner tone="ok">
+                    Muted while other site audio is playing — volume will restore when they stop.
+                  </Banner>
+                ) : null}
+              </div>
             ) : null}
 
             {section === "billing" ? (

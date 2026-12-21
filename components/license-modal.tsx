@@ -5,7 +5,7 @@ import { LICENSES, STUDIO_EMAIL } from "@/lib/catalog";
 import { PRODUCER_CREDIT } from "@/lib/brand";
 import { formatPublishDate } from "@/lib/rights";
 import { cx, money } from "@/lib/format";
-import { resolveBeatTierPrice } from "@/lib/pricing";
+import { resolveBeatTierPriceForBuyer } from "@/lib/custom-beat-prices";
 import type { Beat, LicenseId } from "@/lib/types";
 import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
@@ -56,20 +56,22 @@ function LicenseDialog({
   onClose: () => void;
   onAdd: (beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => void;
 }) {
-  const { siteSettings } = useStudio();
+  const { siteSettings, buyerCustomPrices } = useStudio();
   const [tier, setTier] = useState<LicenseId>("premium");
   const [agreed, setAgreed] = useState(false);
   const selected = LICENSES.find((item) => item.id === tier) ?? LICENSES[1];
-  const selectedPrice = resolveBeatTierPrice(
-    {
-      id: beat.id,
-      priceBasic: beat.priceBasic,
-      pricePremium: beat.pricePremium,
-      priceExclusive: beat.priceExclusive,
-      salePrice: beat.salePrice,
-    },
+  const beatFields = {
+    id: beat.id,
+    priceBasic: beat.priceBasic,
+    pricePremium: beat.pricePremium,
+    priceExclusive: beat.priceExclusive,
+    salePrice: beat.salePrice,
+  };
+  const selectedPrice = resolveBeatTierPriceForBuyer(
+    beatFields,
     tier,
     siteSettings,
+    buyerCustomPrices,
   );
   const exclusiveMailto = `mailto:${STUDIO_EMAIL}?subject=${encodeURIComponent(
     `Exclusive paper · ${beat.title}`,
@@ -109,16 +111,11 @@ function LicenseDialog({
           {LICENSES.map((license) => {
             const active = license.id === tier;
             const exclusive = license.id === "exclusive";
-            const priced = resolveBeatTierPrice(
-              {
-                id: beat.id,
-                priceBasic: beat.priceBasic,
-                pricePremium: beat.pricePremium,
-                priceExclusive: beat.priceExclusive,
-                salePrice: beat.salePrice,
-              },
+            const priced = resolveBeatTierPriceForBuyer(
+              beatFields,
               license.id,
               siteSettings,
+              buyerCustomPrices,
             );
             return (
               <button
