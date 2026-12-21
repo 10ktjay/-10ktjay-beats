@@ -30,7 +30,6 @@ import {
   fetchReactions,
 } from "@/lib/supabase/studio";
 import { AccountBackButton } from "@/components/account-back-button";
-import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
 import { DeleteAccountZone } from "@/components/delete-account-zone";
 import { OwnerCommandCenter } from "@/components/owner-command-center";
@@ -330,13 +329,6 @@ function AccountShell({ welcome }: { welcome: boolean }) {
   return (
     <div className="mx-auto max-w-3xl px-4 pt-4 pb-8 sm:pt-5 sm:pb-10">
       <AccountBackButton className="mb-5" />
-      <BrandLogo
-        variant="compact"
-        href="/"
-        className="mb-6 w-[10rem] sm:w-[12rem]"
-        imgClassName="object-contain object-left"
-        priority
-      />
 
       {/* Profile header */}
       <header className={cx(glass, "p-5 sm:p-6")}>
