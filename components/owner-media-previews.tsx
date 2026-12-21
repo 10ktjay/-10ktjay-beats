@@ -628,7 +628,7 @@ export function OwnerMediaPreviews({
                 value={category}
                 onChange={(e) => setCategory(e.target.value as VideoPreviewCategory)}
               >
-                <option value="clip">clip (Short-Form)</option>
+                <option value="clip">clip (Video Clip)</option>
                 <option value="visualizer">visualizer</option>
                 <option value="edit">edit</option>
               </select>

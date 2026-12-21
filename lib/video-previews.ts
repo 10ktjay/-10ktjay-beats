@@ -47,9 +47,9 @@ export function hasCaseStudyTags(tags: CaseStudyTags) {
 }
 
 export function categoryLabel(category: VideoPreviewCategory) {
-  if (category === "clip") return "Short-Form Clip";
+  if (category === "clip") return "Video Clip";
   if (category === "visualizer") return "Visualizer / Lyric";
-  return "Edit & Color Grade";
+  return "Video Editing";
 }
 
 export function packageIdForCategory(category: VideoPreviewCategory) {

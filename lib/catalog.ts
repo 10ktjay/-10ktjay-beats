@@ -340,17 +340,17 @@ export const PACKAGES: MixPackage[] = [
   },
 ];
 
-/** Short-form clip tiers (9:16 remote edits). Intermediate default: Short-Form Clip $80. */
+/** Video clip tiers (9:16 remote edits). Keep stable ids for bookings / Stripe. */
 export const CLIP_PACKAGES: MixPackage[] = [
   {
     id: "clip-single",
     category: "video",
-    name: "Short-Form Clip",
-    price: 80,
+    name: "Single Video Clip",
+    price: 10,
     days: 3,
-    rush: INTERMEDIATE_RUSH_FEE,
-    summary: "One vertical short-form cut with captions and a platform-ready export.",
-    includes: ["Captions / text overlays", "Platform-ready export", "2–3 revisions"],
+    rush: 15,
+    summary: "One vertical video clip with captions and a platform-ready export.",
+    includes: ["Captions / text overlays", "Platform-ready export", "1 revision"],
   },
   {
     id: "clip-6",
@@ -358,9 +358,9 @@ export const CLIP_PACKAGES: MixPackage[] = [
     name: "Buy 5, Get 1 Free (6 Clips)",
     price: 50,
     days: 5,
-    rush: INTERMEDIATE_RUSH_FEE,
-    summary: "Six 9:16 short-form clips — pay for five, get the sixth free.",
-    includes: ["6 short-form cuts", "Captions / text overlays", "Platform-ready exports", "2–3 revisions"],
+    rush: 15,
+    summary: "Six 9:16 video clips — pay for five, get the sixth free.",
+    includes: ["6 video clip cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
   },
   {
     id: "clip-20",
@@ -368,9 +368,9 @@ export const CLIP_PACKAGES: MixPackage[] = [
     name: "20-Clip Pack",
     price: 175,
     days: 7,
-    rush: INTERMEDIATE_RUSH_FEE,
+    rush: 40,
     summary: "Twenty vertical clips cut from your track and footage for Reels, TikTok, and Shorts.",
-    includes: ["20 short-form cuts", "Captions / text overlays", "Platform-ready exports", "2–3 revisions"],
+    includes: ["20 video clip cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
   },
 ];
 /** Remote-only video services — no on-location filming or music video shoots. */
@@ -389,12 +389,12 @@ export const VIDEO_PACKAGES: MixPackage[] = [
   {
     id: "edit-grade",
     category: "video",
-    name: "Video Editing & Color Grade",
+    name: "Video Editing",
     price: 225,
     days: 7,
     rush: 60,
-    summary: "Remote edit and color grade using your client footage — no shoot included.",
-    includes: ["Assembly edit from your footage", "Color grade pass", "Audio sync to your mix", "Two revisions"],
+    summary: "Remote edit using your client footage — no shoot included.",
+    includes: ["Assembly edit from your footage", "Audio sync to your mix", "Two revisions"],
   },
 ];
 
@@ -408,12 +408,12 @@ export const BUNDLE_PACKAGES: MixPackage[] = [
     daysMax: 14,
     rush: 150,
     summary:
-      "Remote-only release pack: beat lease, mix & master, edit/grade of your footage, plus five short-form clips. No on-location filming.",
+      "Remote-only release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.",
     includes: [
       "1 Beat Lease (Basic)",
       "Mix & Master",
-      "Video Editing & Color Grade (client footage)",
-      "5 Short-Form Clips",
+      "Video Editing (client footage)",
+      "5 Video Clips",
     ],
   },
 ];
