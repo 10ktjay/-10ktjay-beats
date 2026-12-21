@@ -134,7 +134,7 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
     const mappedBeats: Beat[] = [];
     for (const row of rows) {
       const mapped = mapBeatRow(row);
-      const audio = row.preview_url?.trim() || "";
+      const audio = await resolveAudio(row.preview_url, null);
       if (!audio || audio.startsWith("/audio/")) continue;
       mappedBeats.push({
         ...mapped,

@@ -89,8 +89,24 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
+    audio.muted = false;
     audio.volume = volume;
   }, [volume]);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    /* Anonymous CORS so cross-origin R2 media can play; element output stays audible
+       (do not route through MediaElementSource unless CORS is confirmed). */
+    audio.crossOrigin = "anonymous";
+    audio.preload = "metadata";
+    audio.muted = false;
+    if (!("playsInline" in audio)) {
+      /* ignore */
+    } else {
+      (audio as HTMLAudioElement & { playsInline?: boolean }).playsInline = true;
+    }
+  }, []);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -102,9 +118,19 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (audio.dataset.track !== track.id) {
+    const src = (track.audio || "").trim();
+    if (!src || src.startsWith("/audio/")) {
+      setPlaying(false);
+      return;
+    }
+
+    if (audio.dataset.track !== track.id || audio.getAttribute("src") !== src) {
       audio.dataset.track = track.id;
-      audio.src = track.audio;
+      audio.crossOrigin = "anonymous";
+      audio.muted = false;
+      audio.volume = volume;
+      audio.src = src;
+      audio.load();
     }
 
     if (!playing) {
@@ -112,8 +138,10 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    audio.muted = false;
+    audio.volume = volume;
     void audio.play().catch(() => setPlaying(false));
-  }, [track, playing]);
+  }, [track, playing, volume]);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -304,7 +332,13 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       <LicenseModal />
       <ExitIntent />
       <AudioDock />
-      <audio ref={audioRef} preload="none" className="pointer-events-none absolute h-px w-px opacity-0" />
+      <audio
+        ref={audioRef}
+        preload="metadata"
+        crossOrigin="anonymous"
+        playsInline
+        className="pointer-events-none absolute h-px w-px opacity-0"
+      />
     </StudioContext.Provider>
   );
 }

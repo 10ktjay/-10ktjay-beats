@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { SECTIONS } from "@/lib/catalog";
 import { cx } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
@@ -43,13 +43,8 @@ export function AudioDock() {
   const [repeatTrack, setRepeatTrack] = useState(false);
   const [shuffle, setShuffle] = useState(false);
   const [eqPreset, setEqPreset] = useState<EqPreset>("flat");
-  const graphRef = useRef<{
-    ctx: AudioContext;
-    source: MediaElementAudioSourceNode;
-    low: BiquadFilterNode;
-    mid: BiquadFilterNode;
-    high: BiquadFilterNode;
-  } | null>(null);
+  /* EQ is volume-curve only — MediaElementSource + cross-origin R2 without CORS
+     produces silent playback while time still advances. Keep element output audible. */
 
   const queue = catalogBeats;
   const time = timeState.id === (track?.id ?? "") ? timeState.time : 0;
@@ -103,41 +98,12 @@ export function AudioDock() {
 
   useEffect(() => {
     const audio = audioRef.current;
-    if (!audio || graphRef.current) return;
-
-    try {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-      if (!Ctx) return;
-      const ctx = new Ctx();
-      const source = ctx.createMediaElementSource(audio);
-      const low = ctx.createBiquadFilter();
-      low.type = "lowshelf";
-      low.frequency.value = 120;
-      const mid = ctx.createBiquadFilter();
-      mid.type = "peaking";
-      mid.frequency.value = 1400;
-      mid.Q.value = 1;
-      const high = ctx.createBiquadFilter();
-      high.type = "highshelf";
-      high.frequency.value = 6500;
-      source.connect(low);
-      low.connect(mid);
-      mid.connect(high);
-      high.connect(ctx.destination);
-      graphRef.current = { ctx, source, low, mid, high };
-    } catch {
-      /* MediaElementSource already claimed or unsupported */
-    }
-  }, [audioRef]);
-
-  useEffect(() => {
-    const graph = graphRef.current;
-    if (!graph) return;
+    if (!audio) return;
     const gains = EQ_GAINS[eqPreset];
-    graph.low.gain.value = gains.low;
-    graph.mid.gain.value = gains.mid;
-    graph.high.gain.value = gains.high;
-  }, [eqPreset]);
+    /* Mild element-volume shaping — never hijacks MediaElementSource */
+    const boost = 1 + gains.low * 0.02 + gains.high * 0.015;
+    audio.volume = Math.min(1, Math.max(0.05, volume * boost));
+  }, [audioRef, eqPreset, volume]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -147,12 +113,6 @@ export function AudioDock() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [expanded]);
-
-  useEffect(() => {
-    const graph = graphRef.current;
-    if (!graph || !playing) return;
-    if (graph.ctx.state === "suspended") void graph.ctx.resume();
-  }, [playing]);
 
   function skip(delta: number) {
     if (!track || queue.length === 0) return;
