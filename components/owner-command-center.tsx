@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
+import { OwnerAssistant } from "@/components/owner-assistant";
+import { OwnerAuditLogs } from "@/components/owner-audit-logs";
 import { OwnerDonations } from "@/components/owner-donations";
 import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
 import {
@@ -147,6 +149,8 @@ const DEFAULT_SUB: Record<TabId, SubId> = {
   legal: "legal",
   newsletter: "compose",
   team: "members",
+  assistant: "chat",
+  audit: "log",
 };
 
 const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
@@ -159,6 +163,8 @@ const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
   legal: ["legal", "email"],
   newsletter: ["compose", "subscribers"],
   team: ["members"],
+  assistant: ["chat"],
+  audit: ["log"],
 };
 
 function isSubForTab(tab: TabId, value: string | null | undefined): value is SubId {
@@ -213,6 +219,8 @@ const TABS: Array<{ id: TabId; label: string; shortLabel?: string }> = [
   { id: "ops", label: "Promos & Orders", shortLabel: "Orders" },
   { id: "legal", label: "Legal & Email", shortLabel: "Legal" },
   { id: "team", label: "Team & Permissions", shortLabel: "Team" },
+  { id: "assistant", label: "AI Assistant", shortLabel: "Assistant" },
+  { id: "audit", label: "Audit Logs", shortLabel: "Audit" },
 ];
 
 const TAB_IDS = new Set<TabId>(TABS.map((item) => item.id));
@@ -487,7 +495,7 @@ export function OwnerCommandCenter() {
   const showTab = (id: TabId) =>
     !loading && visitedTabs.has(id) && canAccessOccTab(access, id);
 
-  const canEdit = (id: Exclude<TabId, "team">) => canEditOccTab(access, id);
+  const canEdit = (id: Exclude<TabId, "team" | "assistant" | "audit">) => canEditOccTab(access, id);
 
   const sortedPackages = useMemo(
     () => [...packages].sort((a, b) => a.sort_order - b.sort_order),
@@ -936,7 +944,11 @@ export function OwnerCommandCenter() {
         {loading && tab !== "team" ? (
           <p className="text-sm text-[#D1D5DB]">Loading command center…</p>
         ) : null}
-        {tab !== "team" && !canEdit(tab as Exclude<TabId, "team">) && canAccessOccTab(access, tab) ? (
+        {tab !== "team" &&
+        tab !== "assistant" &&
+        tab !== "audit" &&
+        !canEdit(tab) &&
+        canAccessOccTab(access, tab) ? (
           <Banner tone="ok">View only — edit actions are disabled for this section.</Banner>
         ) : null}
 
@@ -1835,6 +1847,18 @@ export function OwnerCommandCenter() {
         {showTab("team") || tab === "team" ? (
           <div hidden={tab !== "team"}>
             <TeamPermissionsPanel />
+          </div>
+        ) : null}
+
+        {showTab("assistant") ? (
+          <div hidden={tab !== "assistant"}>
+            <OwnerAssistant />
+          </div>
+        ) : null}
+
+        {showTab("audit") ? (
+          <div hidden={tab !== "audit"}>
+            <OwnerAuditLogs />
           </div>
         ) : null}
       </div>

@@ -1,3 +1,4 @@
+import { writeAuditLog } from "@/lib/audit-log";
 import { hasPermission, isOwnerAccount } from "@/lib/auth/permissions";
 import { requireAnyPermission } from "@/lib/auth/require-admin";
 import {
@@ -96,6 +97,21 @@ export async function PATCH(request: Request) {
     .from("site_settings")
     .upsert({ id: "main", settings: next, updated_at: new Date().toISOString() });
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (canPrice) {
+    await writeAuditLog({
+      actor: auth.profile,
+      action: "pricing.update",
+      targetType: "site_settings",
+      targetId: "main",
+      after: {
+        license_basic: next.license_basic,
+        license_premium: next.license_premium,
+        license_exclusive: next.license_exclusive,
+        master_sale: next.master_sale,
+      },
+      request,
+    });
+  }
   revalidateStorefront();
   return Response.json({ ok: true, settings: next });
 }

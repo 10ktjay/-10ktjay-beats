@@ -157,12 +157,16 @@ export type OccTabId =
   | "ops"
   | "newsletter"
   | "legal"
-  | "team";
+  | "team"
+  | "assistant"
+  | "audit";
 
 export function canAccessOccTab(input: AccessInput, tab: OccTabId) {
   if (isOwnerAccount(input)) return true;
   switch (tab) {
     case "team":
+    case "assistant":
+    case "audit":
       return false;
     case "pricing":
       return hasPermission(input, "pricing_view") || hasPermission(input, "pricing_edit");
@@ -185,7 +189,7 @@ export function canAccessOccTab(input: AccessInput, tab: OccTabId) {
   }
 }
 
-export function canEditOccTab(input: AccessInput, tab: Exclude<OccTabId, "team">) {
+export function canEditOccTab(input: AccessInput, tab: Exclude<OccTabId, "team" | "assistant" | "audit">) {
   if (isOwnerAccount(input)) return true;
   switch (tab) {
     case "pricing":

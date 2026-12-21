@@ -7,8 +7,10 @@ import {
   normalizeRole,
 } from "@/lib/auth/permissions";
 import { isMasterOwnerEmail } from "@/lib/auth/master-owner";
+import { noteFailedAdminAuth } from "@/lib/owner-alerts";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
+import { headers } from "next/headers";
 
 export type AdminProfile = {
   id: string;
@@ -77,6 +79,18 @@ function accessOf(profile: AdminProfile) {
   };
 }
 
+async function deny(status: number, error: string): Promise<AdminAuthResult> {
+  if (status === 401 || status === 403) {
+    try {
+      const h = await headers();
+      void noteFailedAdminAuth(new Request("https://studio.local/", { headers: h }), error);
+    } catch {
+      void noteFailedAdminAuth(undefined, error);
+    }
+  }
+  return { ok: false, status, error };
+}
+
 export async function requireAdminSession(permission?: PermissionKey): Promise<AdminAuthResult> {
   const supabase = await createClientOrNull();
   if (!supabase) {
@@ -88,7 +102,7 @@ export async function requireAdminSession(permission?: PermissionKey): Promise<A
   } = await supabase.auth.getUser();
 
   if (!user) {
-    return { ok: false, status: 401, error: "Sign in required." };
+    return deny(401, "Sign in required.");
   }
 
   const profile = await loadProfile(user.id, user.email ?? "");
@@ -104,7 +118,7 @@ export async function requireAdminSession(permission?: PermissionKey): Promise<A
   }
 
   if (profile.isBanned && !isMasterOwnerEmail(authEmail)) {
-    return { ok: false, status: 403, error: profile.bannedReason || "This account is banned." };
+    return deny(403, profile.bannedReason || "This account is banned.");
   }
 
   const access = accessOf(profile);
@@ -116,10 +130,10 @@ export async function requireAdminSession(permission?: PermissionKey): Promise<A
 
   if (permission) {
     if (!hasPermission(access, permission)) {
-      return { ok: false, status: 403, error: "Missing permission." };
+      return deny(403, "Missing permission.");
     }
   } else if (!hasAnyAdminAccess(access)) {
-    return { ok: false, status: 403, error: "Admin access required." };
+    return deny(403, "Admin access required.");
   }
 
   return { ok: true, profile };
@@ -132,7 +146,7 @@ export async function requireAnyPermission(permissions: PermissionKey[]): Promis
   const access = accessOf(auth.profile);
   if (isOwnerAccount(access)) return auth;
   if (permissions.some((key) => hasPermission(access, key))) return auth;
-  return { ok: false, status: 403, error: "Missing permission." };
+  return deny(403, "Missing permission.");
 }
 
 /** Strict gate for owner-only actions (Team & Permissions, never grantable). */
@@ -140,7 +154,7 @@ export async function requireOwnerSession(): Promise<AdminAuthResult> {
   const auth = await requireAdminSession();
   if (!auth.ok) return auth;
   if (!isOwnerAccount({ role: auth.profile.role })) {
-    return { ok: false, status: 403, error: "Owner access required." };
+    return deny(403, "Owner access required.");
   }
   return auth;
 }

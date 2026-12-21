@@ -7,6 +7,8 @@ import {
   PERMISSION_KEYS,
 } from "@/lib/auth/permissions";
 import { isMasterOwnerEmail } from "@/lib/auth/master-owner";
+import { writeAuditLog } from "@/lib/audit-log";
+import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { requireOwnerSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -121,6 +123,20 @@ export async function PATCH(request: Request) {
       .select("id,email,display_name,role,permissions,membership_tier,is_banned,created_at")
       .single();
     if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    await writeAuditLog({
+      actor: auth.profile,
+      action: "team.promote",
+      targetType: "profiles",
+      targetId: userId,
+      before: { role: target.role },
+      after: { role: "admin" },
+      request,
+    });
+    await sendOwnerAlert({
+      kind: "role_change",
+      subject: "Team member promoted",
+      text: `${auth.profile.email} promoted ${target.email || userId} to admin.`,
+    });
     return Response.json({ ok: true, user: mapRow(data), message: "Promoted to Admin." });
   }
 
@@ -137,6 +153,20 @@ export async function PATCH(request: Request) {
       .select("id,email,display_name,role,permissions,membership_tier,is_banned,created_at")
       .single();
     if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    await writeAuditLog({
+      actor: auth.profile,
+      action: "team.revoke",
+      targetType: "profiles",
+      targetId: userId,
+      before: { role: target.role },
+      after: { role: "user" },
+      request,
+    });
+    await sendOwnerAlert({
+      kind: "role_change",
+      subject: "Admin access revoked",
+      text: `${auth.profile.email} revoked admin access for ${target.email || userId}.`,
+    });
     return Response.json({ ok: true, user: mapRow(data), message: "Admin revoked." });
   }
 
@@ -159,6 +189,15 @@ export async function PATCH(request: Request) {
       .select("id,email,display_name,role,permissions,membership_tier,is_banned,created_at")
       .single();
     if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+    await writeAuditLog({
+      actor: auth.profile,
+      action: "team.permissions",
+      targetType: "profiles",
+      targetId: userId,
+      before: { role: target.role },
+      after: { role: data.role, permissions: serialized },
+      request,
+    });
     return Response.json({ ok: true, user: mapRow(data), message: "Saved!" });
   }
 

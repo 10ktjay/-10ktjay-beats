@@ -1,4 +1,5 @@
 import { buildAttestation } from "@/lib/attestation";
+import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
@@ -179,6 +180,11 @@ export async function POST(request: Request) {
     });
     submissionId = String(row.id);
     persisted = true;
+    await sendOwnerAlert({
+      kind: "reaction",
+      subject: `New /react submission · ${trackTitle}`,
+      text: `${artistName} submitted ${trackTitle}. Consent: ${consentLabel}.`,
+    });
     queuePosition = await reactionQueuePosition(admin);
     if (userId && supabaseUser) {
       await insertActivity(supabaseUser, userId, {

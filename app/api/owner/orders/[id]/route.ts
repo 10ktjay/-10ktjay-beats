@@ -1,3 +1,4 @@
+import { writeAuditLog } from "@/lib/audit-log";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -16,5 +17,15 @@ export async function PATCH(request: Request, context: Ctx) {
 
   const { data, error } = await admin.from("orders").update({ status }).eq("id", id).select("id,status").single();
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (status === "refunded") {
+    await writeAuditLog({
+      actor: auth.profile,
+      action: "order.refund",
+      targetType: "orders",
+      targetId: id,
+      after: { status },
+      request,
+    });
+  }
   return Response.json({ ok: true, order: data });
 }

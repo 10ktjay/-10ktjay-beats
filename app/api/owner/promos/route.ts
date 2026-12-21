@@ -1,3 +1,4 @@
+import { writeAuditLog } from "@/lib/audit-log";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { parseAppliesTo, mapStudioPromoRow } from "@/lib/studio-promo";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -87,5 +88,13 @@ export async function POST(request: Request) {
     .single();
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  await writeAuditLog({
+    actor: auth.profile,
+    action: "promo.upsert",
+    targetType: "promo_codes",
+    targetId: (data as { id?: string })?.id,
+    after: { code },
+    request,
+  });
   return Response.json({ ok: true, promo: serializePromo(data as Record<string, unknown>) });
 }

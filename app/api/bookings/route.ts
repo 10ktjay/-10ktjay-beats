@@ -1,5 +1,6 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
+import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   packageById,
@@ -194,6 +195,11 @@ export async function POST(request: Request) {
       });
       bookingId = row?.id ? String(row.id) : null;
       persisted = true;
+      await sendOwnerAlert({
+        kind: "booking",
+        subject: `New booking · ${projectTitle}`,
+        text: `${name} requested ${pack.name} for ${projectTitle}. Due today $${dueToday.toFixed(2)}. Status: ${needsPayment ? "pending payment" : "awaiting stems"}.`,
+      });
       if (userId) {
         await insertActivity(writer, userId, {
           kind: "booking",

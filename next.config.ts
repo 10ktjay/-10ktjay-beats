@@ -51,7 +51,7 @@ const nextConfig: NextConfig = {
               "media-src 'self' blob: https:",
               "font-src 'self' data:",
               "connect-src 'self' https: wss:",
-              "frame-src https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://www.youtube.com https://www.youtube-nocookie.com https://w.soundcloud.com https://open.spotify.com",
+              "frame-src https://js.stripe.com https://hooks.stripe.com https://checkout.stripe.com https://www.youtube.com https://www.youtube-nocookie.com https://www.instagram.com https://w.soundcloud.com https://open.spotify.com",
               "upgrade-insecure-requests",
             ].join("; "),
           },

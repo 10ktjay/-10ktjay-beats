@@ -9,6 +9,7 @@ import {
 import { sendEmail } from "@/lib/resend";
 import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
+import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { markNewsletterPromoUsed } from "@/lib/newsletter-promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { incrementStudioPromoUses, releaseStudioPromoUse } from "@/lib/studio-promo";
@@ -94,7 +95,13 @@ export async function POST(request: Request) {
     if (recordedEvent && admin) {
       await admin.from("stripe_events").delete().eq("id", event.id);
     }
-    console.error("[stripe:webhook:handler]", err instanceof Error ? err.message : err);
+    const message = err instanceof Error ? err.message : "Webhook handler failed.";
+    console.error("[stripe:webhook:handler]", message);
+    await sendOwnerAlert({
+      kind: "stripe_webhook_failed",
+      subject: "Stripe webhook failed",
+      text: `Event ${event.type} (${event.id}) failed before it could be fulfilled.\n\n${message}`,
+    });
     return Response.json({ ok: false, error: "Webhook handler failed." }, { status: 500 });
   }
 
@@ -259,6 +266,11 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       });
       orderCreated = inserted.created;
       if (inserted.created) {
+        await sendOwnerAlert({
+          kind: "order",
+          subject: `New order ${orderNumber}`,
+          text: `Order ${orderNumber} paid $${total.toFixed(2)}.\nBuyer: ${buyerEmail || "—"}\nItems: ${labels.join(", ") || "—"}`,
+        });
         await insertActivity(admin, userId, {
           kind: "order",
           title: `Order ${orderNumber} paid`,
@@ -408,6 +420,12 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
         );
       }
     }
+
+    await sendOwnerAlert({
+      kind: "tip",
+      subject: `New tip · ${paid}`,
+      text: `Tip ${paid} from ${donorName}.\nEmail: ${buyerEmail || "—"}\nShoutout: ${shoutout ? "yes" : "no"}`,
+    });
 
     await sendOwnerCopy({
       replyTo: buyerEmail || undefined,

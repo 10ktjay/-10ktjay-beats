@@ -1,3 +1,4 @@
+import { writeAuditLog } from "@/lib/audit-log";
 import { isOwnerAccount } from "@/lib/auth/permissions";
 import { isMasterOwnerEmail } from "@/lib/auth/master-owner";
 import { requireAdminSession } from "@/lib/auth/require-admin";
@@ -46,5 +47,13 @@ export async function POST(request: Request) {
     .eq("id", userId);
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  await writeAuditLog({
+    actor: auth.profile,
+    action: ban ? "user.ban" : "user.unban",
+    targetType: "profiles",
+    targetId: userId,
+    after: { banned: ban },
+    request,
+  });
   return Response.json({ ok: true, banned: ban });
 }
