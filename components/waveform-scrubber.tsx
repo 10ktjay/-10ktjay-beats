@@ -108,9 +108,11 @@ export function WaveformScrubber({
     }
   }
 
+  // tall = dock ScrubBar slot; compact = accent/glass catalog row; default = full player.
   const heightClass = tall ? "h-3" : compact ? "h-8" : "h-12";
   const barScale = tall ? 55 : compact ? 70 : 82;
   const barFloor = tall ? 35 : 18;
+  const accentGlass = Boolean(compact) && !tall;
 
   return (
     <div className={cx("relative", className)}>
@@ -124,7 +126,10 @@ export function WaveformScrubber({
         aria-valuenow={Math.max(0, Math.floor(time))}
         aria-valuetext={padClock(time)}
         className={cx(
-          "relative flex w-full cursor-pointer touch-none items-center gap-px overflow-hidden rounded-full outline-none focus-visible:ring-2 focus-visible:ring-[#e11d48]/55",
+          "relative flex w-full cursor-pointer touch-none gap-px overflow-hidden outline-none focus-visible:ring-2",
+          accentGlass
+            ? "items-end rounded-md focus-visible:ring-[#E11D2E]/55"
+            : "items-center rounded-full focus-visible:ring-[#e11d48]/55",
           heightClass,
         )}
         onPointerDown={onPointerDown}
@@ -145,21 +150,38 @@ export function WaveformScrubber({
               key={`${trackId}-${index}`}
               className={cx(
                 "min-w-0 flex-1 rounded-[1px] transition-colors duration-75",
-                active ? "bg-studio" : "bg-[#262626]",
+                accentGlass
+                  ? active
+                    ? "bg-[#E11D2E]"
+                    : "bg-white/18"
+                  : active
+                    ? "bg-studio"
+                    : "bg-[#262626]",
               )}
               style={{ height }}
             />
           );
         })}
-        <span
-          className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow"
-          style={{ left: `${progress * 100}%` }}
-          aria-hidden
-        />
+        {accentGlass ? (
+          <span
+            className="pointer-events-none absolute inset-y-0 w-px bg-white/80"
+            style={{ left: `${progress * 100}%` }}
+            aria-hidden
+          />
+        ) : (
+          <span
+            className="pointer-events-none absolute top-1/2 h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow"
+            style={{ left: `${progress * 100}%` }}
+            aria-hidden
+          />
+        )}
       </div>
       {hoverTime != null ? (
         <span
-          className="pointer-events-none absolute -top-6 z-10 -translate-x-1/2 rounded-md border border-white/15 bg-black/90 px-1.5 py-0.5 text-[10px] tabular-nums text-white shadow-lg"
+          className={cx(
+            "pointer-events-none absolute -top-6 z-10 -translate-x-1/2 rounded-md border border-white/15 px-1.5 py-0.5 text-[10px] tabular-nums text-white shadow-lg",
+            accentGlass ? "bg-[#0D0D0D]/95" : "bg-black/90",
+          )}
           style={{ left: `${(hoverRatio ?? 0) * 100}%` }}
         >
           {padClock(hoverTime)}
