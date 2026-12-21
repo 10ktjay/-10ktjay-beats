@@ -13,6 +13,7 @@ import {
 import { money } from "@/lib/format";
 import { DEFAULT_TIP_JAR, type TipJarSettings, type TipSource } from "@/lib/tip-jar";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
+import { Portal } from "@/components/portal";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { cx } from "@/lib/format";
 
@@ -178,6 +179,7 @@ function TipJarModal({
   }
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-[85] flex items-end justify-center p-4 sm:items-center">
       <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-md" aria-label="Close tip jar" onClick={onClose} />
       <div
@@ -283,10 +285,12 @@ function TipJarModal({
           {note ? <Banner tone="ok">{note}</Banner> : null}
 
           <div className="flex flex-wrap gap-2 pt-1">
-            <button type="submit" className={cx(primaryButton, "flex-1")} disabled={pending}>
-              {pending
-                ? "Starting…"
-                : `Tip · ${money(amountMode === "custom" ? Number(custom) || 0 : preset)}`}
+            <button type="submit" className={cx(primaryButton, "cta-sheen flex-1")} disabled={pending}>
+              <span className="cta-sheen-label">
+                {pending
+                  ? "Starting…"
+                  : `Tip · ${money(amountMode === "custom" ? Number(custom) || 0 : preset)}`}
+              </span>
             </button>
             <button type="button" className={cx(ghostButton, "flex-1")} disabled={pending} onClick={onClose}>
               Cancel
@@ -295,5 +299,6 @@ function TipJarModal({
         </form>
       </div>
     </div>
+    </Portal>
   );
 }

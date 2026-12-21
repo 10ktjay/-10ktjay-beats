@@ -46,13 +46,18 @@ Do not introduce a second brand color. Gold / studio CSS aliases map to crimson 
 
 | Pattern | Spec |
 | --- | --- |
-| Scroll hero | CSS vars `--hero-y`, `--hero-scale`, `--hero-opacity`, `--hero-copy-y`; GPU `translate3d` / `scale`; studio BG scales & fades into copy |
-| Reveal | One-shot IntersectionObserver; stagger **40–90ms** between siblings |
+| Stack | `framer-motion` + GPU CSS; `MotionConfig reducedMotion="user"` (`components/motion-provider.tsx`) |
+| Scroll progress | 2px crimson top bar — `useScroll` + `useSpring` (`components/scroll-progress.tsx`) |
+| Scroll hero | Imagery-only parallax/scale via framer springs; soft `.hero-ambient-glow`; copy never parallaxes |
+| Reveal | Framer `whileInView` fade/slide; stagger **40–90ms** (`components/reveal.tsx`) |
 | Card hover | 1px lift + stronger hairline; **no bounce**; no layout shift |
-| Red glint | Pointer-following radial on `.glass-glint` panels; `pointer-events: none` layer |
-| Reduced motion | Disable hero parallax, reveals, glint tracking, card lift, wave animation |
+| Spotlight | Desktop cursor radial on `.glass-glint` (`pointer: fine`); `pointer-events: none` layer |
+| CTA | `.cta-sheen` sweep + `whileTap` / `active:scale-[0.98]` |
+| Tabs / filters / tiers | `layoutId` sliding active indicator (Book tabs, Beats genres, license/package/auth tiers) |
+| Drawers | Cart / Now Playing / FAQ — `AnimatePresence` springs; fixed overlays portal to `document.body` |
+| Reduced motion | Honor OS via MotionConfig; disable hero parallax, sheen, glint, ambient glow drift |
 
-**Hard rule:** motion and glint must never capture events from **audio dock**, **cart drawer**, or **TV / video preview** controls. Glint layers are always non-interactive; do not wrap media controls in glint hosts.
+**Hard rule:** motion and glint must never capture events from **audio dock**, **cart drawer**, or **TV / video preview** controls. Glint layers are always non-interactive; do not wrap media controls in glint hosts. Fixed modals/drawers must not sit under ancestors with `transform` / `filter` — use `components/portal.tsx`. Photos / owner portrait stay **Contact-only**.
 
 ## Layout rhythm
 
@@ -75,9 +80,11 @@ Do not introduce a second brand color. Gold / studio CSS aliases map to crimson 
 | Tokens + glass + motion | `app/globals.css` |
 | Fonts | `app/layout.tsx` (Plus Jakarta Sans, Inter, JetBrains Mono) |
 | Shared controls | `components/ui.tsx` (`.input-control`, `.btn-crimson`, `.card-surface`) |
+| Motion config / progress | `components/motion-provider.tsx`, `components/scroll-progress.tsx` |
 | Scroll hero | `components/hero-scroll.tsx` |
 | Reveals | `components/reveal.tsx` |
 | Pointer glint | `components/glass-glint.tsx` |
+| Portal overlays | `components/portal.tsx` |
 | Lease compare | `components/license-comparison.tsx` |
 | Mix/clip compare | `components/package-comparison.tsx` |
 | Studio showcase | `components/studio-showcase.tsx` |

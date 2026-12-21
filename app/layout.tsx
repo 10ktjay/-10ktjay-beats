@@ -4,7 +4,9 @@ import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider } from "@/components/auth-provider";
 import { ContactSection } from "@/components/contact-section";
 import { SiteJsonLd } from "@/components/json-ld";
+import { MotionProvider } from "@/components/motion-provider";
 import { NewsletterModal } from "@/components/newsletter-modal";
+import { ScrollProgress } from "@/components/scroll-progress";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { AmbientBedProvider } from "@/components/ambient-bed-provider";
@@ -111,35 +113,39 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="relative min-h-full max-w-[100%] overflow-x-clip bg-background font-sans text-foreground">
         <SiteJsonLd />
-        <div className="ambient-glow pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-          <div className="ambient-orb ambient-orb-a" />
-          <div className="ambient-orb ambient-orb-b" />
-          <div className="ambient-orb ambient-orb-c" />
-        </div>
-        <AuthProvider>
-          <StudioProvider>
-            <AmbientBedProvider>
-              <TipJarProvider>
-                <div className="relative z-10 flex min-h-full min-w-0 max-w-[100%] flex-col">
-                  <a
-                    href="#content"
-                    className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-white"
-                  >
-                    Skip to content
-                  </a>
-                  <SiteHeader />
-                  <main id="content" className="flex-1">
-                    {children}
-                  </main>
-                  <ContactSection />
-                  <SiteFooter />
-                </div>
-                <AuthModal />
-                <NewsletterModal />
-              </TipJarProvider>
-            </AmbientBedProvider>
-          </StudioProvider>
-        </AuthProvider>
+        <MotionProvider>
+          <ScrollProgress />
+          <div className="ambient-glow pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+            <div className="ambient-orb ambient-orb-a" />
+            <div className="ambient-orb ambient-orb-b" />
+            <div className="ambient-orb ambient-orb-c" />
+          </div>
+          <AuthProvider>
+            <StudioProvider>
+              <AmbientBedProvider>
+                <TipJarProvider>
+                  {/* No transform/filter on this shell — fixed modals portal to body. */}
+                  <div className="relative z-10 flex min-h-full min-w-0 max-w-[100%] flex-col">
+                    <a
+                      href="#content"
+                      className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-white"
+                    >
+                      Skip to content
+                    </a>
+                    <SiteHeader />
+                    <main id="content" className="flex-1">
+                      {children}
+                    </main>
+                    <ContactSection />
+                    <SiteFooter />
+                  </div>
+                  <AuthModal />
+                  <NewsletterModal />
+                </TipJarProvider>
+              </AmbientBedProvider>
+            </StudioProvider>
+          </AuthProvider>
+        </MotionProvider>
       </body>
     </html>
   );

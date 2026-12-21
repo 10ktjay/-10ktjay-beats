@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { isEmail } from "@/lib/format";
+import { Portal } from "@/components/portal";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { cx } from "@/lib/format";
 
@@ -66,6 +67,7 @@ export function FreebieModal({
   }
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-[85] flex items-end justify-center p-4 sm:items-center">
       <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-md" aria-label="Close" onClick={onClose} />
       <div
@@ -127,5 +129,6 @@ export function FreebieModal({
         )}
       </div>
     </div>
+    </Portal>
   );
 }

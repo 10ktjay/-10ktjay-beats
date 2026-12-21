@@ -4,9 +4,9 @@ import { useRef, type CSSProperties, type PointerEvent, type ReactNode } from "r
 import { cx } from "@/lib/format";
 
 /**
- * Hairline glass panel with a subtle pointer-following red glint.
+ * Hairline glass panel with a subtle pointer-following red spotlight (desktop).
  * Glint layer is pointer-events: none — never wraps audio/cart/TV controls.
- * Disabled under prefers-reduced-motion and when `interactive` is false.
+ * Disabled under prefers-reduced-motion, coarse pointers, and when `interactive` is false.
  */
 export function GlassGlint({
   children,
@@ -23,9 +23,11 @@ export function GlassGlint({
 
   function onPointerMove(event: PointerEvent<HTMLDivElement>) {
     if (!interactive) return;
-    if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      return;
-    }
+    if (typeof window === "undefined") return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    if (window.matchMedia("(pointer: coarse)").matches) return;
+    if (window.matchMedia("(hover: none)").matches) return;
+
     const node = ref.current;
     if (!node) return;
     const rect = node.getBoundingClientRect();
@@ -33,6 +35,7 @@ export function GlassGlint({
     const y = ((event.clientY - rect.top) / rect.height) * 100;
     node.style.setProperty("--glint-x", `${x.toFixed(2)}%`);
     node.style.setProperty("--glint-y", `${y.toFixed(2)}%`);
+    node.dataset.glintActive = "1";
   }
 
   function onPointerLeave() {
@@ -40,6 +43,7 @@ export function GlassGlint({
     if (!node) return;
     node.style.setProperty("--glint-x", "50%");
     node.style.setProperty("--glint-y", "0%");
+    delete node.dataset.glintActive;
   }
 
   return (

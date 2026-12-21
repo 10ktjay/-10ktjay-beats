@@ -1,5 +1,6 @@
 "use client";
 
+import { LayoutGroup, motion } from "framer-motion";
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
 import { ACCOUNT_TIERS, type AccountTierId } from "@/lib/account-data";
@@ -7,6 +8,7 @@ import { EmailConfirmRequiredError, formatAuthError } from "@/lib/auth/errors";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, isEmail, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
+import { Portal } from "@/components/portal";
 import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
 import { createClientOrNull } from "@/utils/supabase/client";
 
@@ -189,6 +191,7 @@ export function AuthModal() {
   }
 
   return (
+    <Portal>
     <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
       <div
         className="absolute inset-0 bg-black/70 backdrop-blur-md"
@@ -240,34 +243,43 @@ export function AuthModal() {
                 <legend className="mb-2 text-xs font-semibold tracking-wide text-secondary uppercase">
                   Starting membership
                 </legend>
-                <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
-                  {ACCOUNT_TIERS.map((tier) => {
-                    const active = signupTier === tier.id;
-                    return (
-                      <button
-                        key={tier.id}
-                        type="button"
-                        onClick={() => setSignupTier(tier.id)}
-                        aria-pressed={active}
-                        className={cx(
-                          "rounded-xl border px-3 py-3 text-left transition",
-                          active
-                            ? "border-[#C81D48] bg-white/[0.04] shadow-[0_0_16px_rgba(158,16,50,0.25)]"
-                            : "border-white/12 bg-black/30 hover:border-[#C81D48]/40",
-                        )}
-                      >
-                        <span className="flex items-center justify-between gap-1">
-                          <span className="text-sm font-semibold text-white">{tier.name}</span>
-                          {tier.best ? <PopularBadge /> : null}
-                        </span>
-                        <span className="mt-1 block text-xs font-semibold text-[#C81D48]">
-                          {tier.price === 0 ? "$0/mo" : money(tier.price) + "/mo"}
-                        </span>
-                        <span className="mt-1 block text-[11px] leading-4 text-[#D1D5DB]">{tier.tagline}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <LayoutGroup id="auth-signup-tiers">
+                  <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
+                    {ACCOUNT_TIERS.map((tier) => {
+                      const active = signupTier === tier.id;
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          onClick={() => setSignupTier(tier.id)}
+                          aria-pressed={active}
+                          className={cx(
+                            "relative rounded-xl border px-3 py-3 text-left transition",
+                            active
+                              ? "border-transparent"
+                              : "border-white/12 bg-black/30 hover:border-[#C81D48]/40",
+                          )}
+                        >
+                          {active ? (
+                            <motion.span
+                              layoutId="auth-tier-active"
+                              className="absolute inset-0 rounded-xl border border-[#C81D48] bg-white/[0.04] shadow-[0_0_16px_rgba(158,16,50,0.25)]"
+                              transition={{ type: "spring", stiffness: 420, damping: 36 }}
+                            />
+                          ) : null}
+                          <span className="relative z-[1] flex items-center justify-between gap-1">
+                            <span className="text-sm font-semibold text-white">{tier.name}</span>
+                            {tier.best ? <PopularBadge /> : null}
+                          </span>
+                          <span className="relative z-[1] mt-1 block text-xs font-semibold text-[#C81D48]">
+                            {tier.price === 0 ? "$0/mo" : money(tier.price) + "/mo"}
+                          </span>
+                          <span className="relative z-[1] mt-1 block text-[11px] leading-4 text-[#D1D5DB]">{tier.tagline}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </LayoutGroup>
                 {signupTier !== "free" ? (
                   <p className="mt-2 rounded-xl border border-[#C81D48]/30 bg-black/30 px-3 py-2 text-xs leading-5 text-[#D1D5DB]">
                     After your account is created, you’ll continue to Stripe Checkout for{" "}
@@ -381,6 +393,7 @@ export function AuthModal() {
         </p>
       </div>
     </div>
+    </Portal>
   );
 }
 

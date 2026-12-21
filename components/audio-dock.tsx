@@ -1,11 +1,14 @@
 "use client";
 
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { resolveBeatSections, sectionForTime } from "@/lib/audio-sections";
 import { cx } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
+import { Portal } from "@/components/portal";
 import { useStudio } from "@/components/studio-provider";
 import { WaveformScrubber } from "@/components/waveform-scrubber";
+import { drawerSpring, fadeTransition } from "@/lib/motion";
 
 type EqPreset = "flat" | "club" | "vocal";
 
@@ -58,6 +61,7 @@ export function AudioDock() {
       : `00 / ${String(Math.max(queue.length, 1)).padStart(2, "0")}`;
   const favorited = track ? favorites.includes(track.id) : false;
   const sections = useMemo(() => resolveBeatSections(track, duration), [track, duration]);
+  const reduce = useReducedMotion();
 
   useEffect(() => {
     if (!track) setExpanded(false);
@@ -168,31 +172,40 @@ export function AudioDock() {
   if (!track) return null;
 
   return (
-    <>
-      {expanded ? (
-        <button
-          type="button"
-          className="fixed inset-0 z-[39] cursor-default bg-black/45 backdrop-blur-[1px] transition-opacity duration-200"
-          aria-label="Collapse player"
-          onClick={() => setExpanded(false)}
-        />
-      ) : null}
+    <Portal>
+      <AnimatePresence>
+        {expanded ? (
+          <motion.button
+            key="now-playing-backdrop"
+            type="button"
+            initial={reduce ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={reduce ? undefined : { opacity: 0 }}
+            transition={fadeTransition}
+            className="fixed inset-0 z-[39] cursor-default bg-black/45 backdrop-blur-[1px]"
+            aria-label="Collapse player"
+            onClick={() => setExpanded(false)}
+          />
+        ) : null}
+      </AnimatePresence>
 
-      <div
-        className={cx(
-          "pointer-events-none fixed inset-x-3 bottom-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-stretch gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:items-end",
-          "animate-[headline-rise_0.28s_ease-out]",
-        )}
+      <motion.div
+        initial={reduce ? false : { opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={fadeTransition}
+        className="pointer-events-none fixed inset-x-3 bottom-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-stretch gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:items-end"
       >
-      <div
-        className={cx(
-          "pointer-events-auto w-full max-w-[22rem] origin-bottom sm:origin-bottom-right overflow-hidden rounded-2xl border border-[#e11d48]/55 bg-black/70 shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(225,29,72,0.18)] backdrop-blur-2xl transition duration-300 ease-out sm:ml-auto",
-          expanded
-            ? "translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none absolute bottom-0 max-h-0 translate-y-2 scale-95 overflow-hidden opacity-0",
-        )}
-        aria-hidden={!expanded}
-      >
+      <AnimatePresence initial={false}>
+        {expanded ? (
+          <motion.div
+            key="now-playing-sheet"
+            initial={reduce ? false : { opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={reduce ? undefined : { opacity: 0, y: 12, scale: 0.97 }}
+            transition={reduce ? { duration: 0 } : drawerSpring}
+            className="pointer-events-auto w-full max-w-[22rem] origin-bottom overflow-hidden rounded-2xl border border-[#e11d48]/55 bg-black/70 shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(225,29,72,0.18)] backdrop-blur-2xl sm:origin-bottom-right sm:ml-auto"
+            aria-hidden={false}
+          >
         <div className="flex items-center justify-between border-b border-[#262626] px-3 py-2">
           <span className="text-[10px] font-semibold tracking-[0.16em] text-gold uppercase">Now playing</span>
           <div className="flex items-center gap-1">
@@ -350,13 +363,15 @@ export function AudioDock() {
           </div>
           <button
             type="button"
-            className="btn-crimson w-full rounded-full py-2.5 text-sm font-semibold"
+            className="btn-crimson cta-sheen w-full rounded-full py-2.5 text-sm font-semibold"
             onClick={() => openLicense(track)}
           >
-            Add to cart
+            <span className="cta-sheen-label">Add to cart</span>
           </button>
         </div>
-      </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
 
       <div
         className={cx(
@@ -408,8 +423,8 @@ export function AudioDock() {
           {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
         </button>
       </div>
-      </div>
-    </>
+      </motion.div>
+    </Portal>
   );
 }
 
