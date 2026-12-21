@@ -315,7 +315,7 @@ function BookStudioInner() {
       <div id="book-packages" className="scroll-mt-24" />
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)] lg:items-start">
-        <Reveal>
+        <Reveal delayMs={40}>
           <PackageComparison
             mixItems={(mixPackages.length ? mixPackages : PACKAGES).slice(0, 3)}
             clipItems={clipPackages.length ? clipPackages : CLIP_PACKAGES}
@@ -328,7 +328,7 @@ function BookStudioInner() {
             }}
           />
         </Reveal>
-        <Reveal delayMs={80}>
+        <Reveal delayMs={90}>
           <StudioShowcase />
         </Reveal>
       </div>

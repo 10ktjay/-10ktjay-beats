@@ -14,7 +14,7 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <p className="text-xs font-semibold tracking-[0.16em] text-[#E11D2E] uppercase">Members</p>
+      <p className="micro-label">Members</p>
       <h1 className="mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold tracking-[-0.035em] text-white">
         Member vault
       </h1>

@@ -151,7 +151,7 @@ export function HomeStore() {
       <HeroScroll className="relative overflow-hidden border-b border-white/[0.08]">
         <div className="ambient-red absolute inset-0" aria-hidden="true" />
         <div
-          className="hero-scroll-layer pointer-events-none absolute inset-x-0 bottom-0 h-[48%] px-2 sm:px-8"
+          className="hero-scroll-layer pointer-events-none absolute inset-x-0 bottom-0 hidden h-[48%] px-2 sm:block sm:px-8"
           aria-hidden="true"
         >
           <div className="hero-wave mx-auto max-w-5xl">
@@ -166,31 +166,29 @@ export function HomeStore() {
             ))}
           </div>
         </div>
-        <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-10 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
-          <p className="text-xs font-semibold tracking-[0.18em] text-[#E11D2E] uppercase sm:text-sm">
-            Leases · Mix &amp; Master · Remote Clips
-          </p>
-          <h1 className="mt-3 max-w-4xl font-display text-[clamp(2.2rem,7.5vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white">
+        <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
+          <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
+          <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
             {settings.hero_headline || BRAND_NAME}
           </h1>
-          <p className="mt-4 max-w-lg text-sm leading-7 text-[#CBD5E1] sm:text-base sm:leading-7">
+          <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
             {settings.hero_subheadline}
           </p>
-          <div className="mt-7 flex flex-wrap items-center gap-3">
+          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
             <Link
               href="/book"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
             >
               Book Me
             </Link>
             <a
               href="#catalog"
-              className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E] sm:px-5"
             >
               {settings.hero_cta || "Shop leases"}
             </a>
           </div>
-          <p className="mt-5 max-w-2xl text-[12px] leading-5 text-[#94A3B8] sm:text-xs sm:leading-6">
+          <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] sm:mt-5 sm:text-xs sm:leading-6">
             <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
             {money(premium.price)} · Exclusive {money(exclusive.price)}
             <span className="mx-2 text-white/20" aria-hidden="true">
@@ -205,7 +203,7 @@ export function HomeStore() {
 
       {sectionVisible("catalog") ? (
         <div className="editorial-section ambient-red relative">
-          <Reveal>
+          <Reveal delayMs={40}>
             <LicenseComparison
               prices={{
                 basic: basic.price,
@@ -221,24 +219,27 @@ export function HomeStore() {
       <section id="catalog" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
         <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
-            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-              <div>
-                <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-                  Build your order
-                </h2>
-                <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
-                  Pick Basic, Premium, or Exclusive — then filter the rack and add beats.
-                </p>
+            <Reveal delayMs={60}>
+              <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <p className="micro-label">Catalog</p>
+                  <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+                    Build your order
+                  </h2>
+                  <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+                    Pick Basic, Premium, or Exclusive — then filter the rack and add beats.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
+                  <PriceChip label="Basic" price={basic.price} />
+                  <PriceChip label="Premium" price={premium.price} />
+                  <PriceChip label="Exclusive" price={exclusive.price} />
+                  <a href="#compare-licenses" className="text-[#E11D2E] hover:underline">
+                    Compare
+                  </a>
+                </div>
               </div>
-              <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
-                <PriceChip label="Basic" price={basic.price} />
-                <PriceChip label="Premium" price={premium.price} />
-                <PriceChip label="Exclusive" price={exclusive.price} />
-                <a href="#compare-licenses" className="text-[#E11D2E] hover:underline">
-                  Compare
-                </a>
-              </div>
-            </div>
+            </Reveal>
 
             <input
               value={catalogQuery}
@@ -476,8 +477,17 @@ export function HomeStore() {
 
       {packs.length > 0 ? (
         <section id="packs" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
-          <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Packs &amp; Kits</h2>
-          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">Published drum kits and sample packs from the Upload Center.</p>
+          <Reveal delayMs={50}>
+            <div>
+              <p className="micro-label">Downloads</p>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+                Packs &amp; Kits
+              </h2>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+                Published drum kits and sample packs from the Upload Center.
+              </p>
+            </div>
+          </Reveal>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {packs.map((pack) => (
               <li

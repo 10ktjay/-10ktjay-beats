@@ -373,7 +373,8 @@ function AccountShell({ welcome }: { welcome: boolean }) {
 
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h1 className="truncate font-display text-2xl font-semibold text-white sm:text-3xl">
+              <p className="micro-label mb-1.5">Account</p>
+              <h1 className="truncate font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                 {user.displayName}
               </h1>
               <span

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { GlassGlint } from "@/components/glass-glint";
 import { LICENSES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import type { LicenseId } from "@/lib/types";
@@ -46,7 +47,7 @@ export function LicenseComparison({ variant = "store", prices }: Props) {
       {!legal ? (
         <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold tracking-[0.16em] text-[#E11D2E] uppercase">Licenses</p>
+            <p className="micro-label">Licenses</p>
             <h2
               id="license-compare-heading"
               className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
@@ -73,21 +74,19 @@ export function LicenseComparison({ variant = "store", prices }: Props) {
             const price = prices?.[license.id] ?? license.price;
             const featured = license.id === "premium";
             return (
-              <div
+              <GlassGlint
                 key={license.id}
                 className={cx(
-                  "editorial-card rounded-2xl border bg-[#0D0D0D]/92 p-4 backdrop-blur-xl sm:p-5",
-                  featured ? "border-[#E11D2E]/45 shadow-[0_0_28px_rgba(225,29,46,0.16)]" : "border-white/[0.1]",
+                  "editorial-card rounded-2xl p-4 sm:p-5",
+                  featured && "shadow-[0_0_28px_rgba(225,29,46,0.16)]",
                 )}
               >
-                <p className="text-[11px] font-semibold tracking-[0.14em] text-[#E11D2E] uppercase">
-                  {featured ? "Most booked" : `Tier ${index + 1}`}
-                </p>
+                <p className="micro-label">{featured ? "Most booked" : `Tier ${index + 1}`}</p>
                 <p className="mt-2 font-display text-xl font-bold tracking-[-0.03em] text-white">{license.name}</p>
                 <p className="mt-1 font-display text-2xl font-bold tracking-tight text-[#E11D2E]">{money(price)}</p>
                 <p className="mt-3 text-sm leading-6 text-[#94A3B8]">{license.blurb}</p>
                 <p className="mt-3 text-xs font-semibold text-[#E5E7EB]">{license.detail}</p>
-              </div>
+              </GlassGlint>
             );
           })}
         </div>
@@ -97,13 +96,15 @@ export function LicenseComparison({ variant = "store", prices }: Props) {
         className={
           legal
             ? "min-w-[36rem]"
-            : "overflow-x-auto rounded-2xl border border-white/[0.1] bg-[#0D0D0D]/92 backdrop-blur-xl"
+            : "glass-hairline overflow-x-auto rounded-2xl bg-[#0D0D0D]/92"
         }
       >
         <table className="min-w-full border-collapse text-left text-sm">
           <thead className="border-b border-white/[0.08] text-xs tracking-wide text-muted uppercase">
             <tr>
-              <th className="px-3 py-3 font-semibold sm:px-4">Feature</th>
+              <th className="px-3 py-3 font-semibold sm:px-4">
+                <span className="micro-label text-[#94A3B8]">Feature</span>
+              </th>
               {LICENSES.map((license) => (
                 <th key={license.id} className="px-3 py-3 font-semibold sm:px-4">
                   <span className="block text-foreground normal-case">{license.name}</span>

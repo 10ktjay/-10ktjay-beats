@@ -1,5 +1,6 @@
 "use client";
 
+import { GlassGlint } from "@/components/glass-glint";
 import { CLIP_PACKAGES, PACKAGES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import type { MixPackage } from "@/lib/types";
@@ -21,7 +22,7 @@ export function PackageComparison({
   return (
     <section id="compare-packages" className="scroll-mt-24" aria-labelledby="package-compare-heading">
       <div className="mb-5">
-        <p className="text-xs font-semibold tracking-[0.16em] text-[#E11D2E] uppercase">Compare</p>
+        <p className="micro-label">Compare</p>
         <h2
           id="package-compare-heading"
           className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
@@ -66,13 +67,13 @@ function CompareColumn({
   accent?: boolean;
 }) {
   return (
-    <div
+    <GlassGlint
       className={cx(
-        "editorial-card rounded-2xl border border-white/[0.1] bg-[#0D0D0D]/92 p-4 backdrop-blur-xl sm:p-5",
-        accent && "border-[#E11D2E]/35 shadow-[0_0_32px_rgba(225,29,46,0.12)]",
+        "editorial-card rounded-2xl p-4 sm:p-5",
+        accent && "shadow-[0_0_32px_rgba(225,29,46,0.12)]",
       )}
     >
-      <p className="text-[11px] font-semibold tracking-[0.14em] text-[#E11D2E] uppercase">{eyebrow}</p>
+      <p className="micro-label">{eyebrow}</p>
       <ul className="mt-4 space-y-2">
         {items.map((item) => {
           const active = item.id === selectedId;
@@ -100,6 +101,6 @@ function CompareColumn({
           );
         })}
       </ul>
-    </div>
+    </GlassGlint>
   );
 }

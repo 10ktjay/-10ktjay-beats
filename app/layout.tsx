@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope, Syne } from "next/font/google";
+import { JetBrains_Mono, Manrope, Syne } from "next/font/google";
 import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider } from "@/components/auth-provider";
 import { ContactSection } from "@/components/contact-section";
@@ -24,6 +24,12 @@ const manrope = Manrope({
   subsets: ["latin"],
   variable: "--font-manrope",
   weight: ["400", "500", "600", "700"],
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  weight: ["500", "600", "700"],
 });
 
 export const viewport: Viewport = {
@@ -91,7 +97,10 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${syne.variable} ${manrope.variable} h-full max-w-[100%] overflow-x-clip antialiased`}>
+    <html
+      lang="en"
+      className={`${syne.variable} ${manrope.variable} ${jetbrainsMono.variable} h-full max-w-[100%] overflow-x-clip antialiased`}
+    >
       <body className="relative min-h-full max-w-[100%] overflow-x-clip bg-background font-sans text-foreground">
         <SiteJsonLd />
         <div className="ambient-glow pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">

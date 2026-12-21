@@ -33,12 +33,13 @@ export function HeroScroll({
     let ticking = false;
     const update = () => {
       ticking = false;
-      const y = Math.min(Math.max(window.scrollY, 0), 420);
-      const t = y / 420;
-      node.style.setProperty("--hero-y", `${(y * 0.28).toFixed(1)}px`);
-      node.style.setProperty("--hero-scale", `${(1.08 - t * 0.1).toFixed(4)}`);
-      node.style.setProperty("--hero-opacity", `${Math.max(0.28, 1 - t * 0.85).toFixed(3)}`);
-      node.style.setProperty("--hero-copy-y", `${(y * 0.08).toFixed(1)}px`);
+      const y = Math.min(Math.max(window.scrollY, 0), 380);
+      const t = y / 380;
+      /* GPU-friendly CSS vars only — no layout thrash */
+      node.style.setProperty("--hero-y", `${(y * 0.26).toFixed(1)}px`);
+      node.style.setProperty("--hero-scale", `${(1.07 - t * 0.09).toFixed(4)}`);
+      node.style.setProperty("--hero-opacity", `${Math.max(0.32, 1 - t * 0.78).toFixed(3)}`);
+      node.style.setProperty("--hero-copy-y", `${(y * 0.06).toFixed(1)}px`);
     };
 
     const onScroll = () => {
