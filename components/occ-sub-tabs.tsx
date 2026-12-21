@@ -52,7 +52,7 @@ export function OccSubTabBar({
             className={
               active
                 ? `shrink-0 rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] ${pad} font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]`
-                : `shrink-0 rounded-full border border-white/12 bg-[#0D0D0D]/55 ${pad} font-semibold whitespace-nowrap text-[#D1D5DB] hover:border-[#E11D2E]/40`
+                : `shrink-0 rounded-full border border-white/[0.08] bg-white/[0.03] ${pad} font-semibold whitespace-nowrap text-secondary transition hover:border-white/[0.12] hover:bg-white/[0.055] hover:text-white`
             }
           >
             <span className="sm:hidden">{item.shortLabel ?? item.label}</span>

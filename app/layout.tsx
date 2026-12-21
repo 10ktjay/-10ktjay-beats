@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { JetBrains_Mono, Manrope, Syne } from "next/font/google";
+import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider } from "@/components/auth-provider";
 import { ContactSection } from "@/components/contact-section";
@@ -16,15 +16,15 @@ import "./globals.css";
 
 const siteUrl = getConfiguredSiteUrl();
 
-const syne = Syne({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  variable: "--font-syne",
+  variable: "--font-plus-jakarta",
   weight: ["500", "600", "700", "800"],
 });
 
-const manrope = Manrope({
+const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-manrope",
+  variable: "--font-inter",
   weight: ["400", "500", "600", "700"],
 });
 
@@ -39,8 +39,8 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#050507" },
-    { media: "(prefers-color-scheme: light)", color: "#050507" },
+    { media: "(prefers-color-scheme: dark)", color: "#070709" },
+    { media: "(prefers-color-scheme: light)", color: "#070709" },
   ],
   colorScheme: "dark",
 };
@@ -107,7 +107,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
       lang="en"
-      className={`${syne.variable} ${manrope.variable} ${jetbrainsMono.variable} h-full max-w-[100%] overflow-x-clip antialiased`}
+      className={`${plusJakarta.variable} ${inter.variable} ${jetbrainsMono.variable} h-full max-w-[100%] overflow-x-clip antialiased`}
     >
       <body className="relative min-h-full max-w-[100%] overflow-x-clip bg-background font-sans text-foreground">
         <SiteJsonLd />

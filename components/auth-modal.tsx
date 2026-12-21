@@ -199,7 +199,7 @@ export function AuthModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="auth-title"
-        className="relative z-10 max-h-[min(90dvh,100%)] w-full max-w-md min-w-0 overflow-y-auto overscroll-contain rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
+        className="panel-modal relative z-10 max-h-[min(90dvh,100%)] w-full max-w-md min-w-0 overflow-y-auto overscroll-contain rounded-2xl p-5 sm:p-6"
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-center justify-between gap-3">
@@ -252,7 +252,7 @@ export function AuthModal() {
                         className={cx(
                           "rounded-xl border px-3 py-3 text-left transition",
                           active
-                            ? "border-[#C81D48] bg-[#0f0f13] shadow-[0_0_16px_rgba(158,16,50,0.25)]"
+                            ? "border-[#C81D48] bg-white/[0.04] shadow-[0_0_16px_rgba(158,16,50,0.25)]"
                             : "border-white/12 bg-black/30 hover:border-[#C81D48]/40",
                         )}
                       >

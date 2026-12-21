@@ -96,7 +96,7 @@ export function LicenseComparison({ variant = "store", prices }: Props) {
         className={
           legal
             ? "min-w-[36rem]"
-            : "glass-hairline overflow-x-auto rounded-2xl bg-[#0D0D0D]/92"
+            : "glass-hairline overflow-x-auto rounded-2xl"
         }
       >
         <table className="min-w-full border-collapse text-left text-sm">

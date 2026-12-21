@@ -527,7 +527,7 @@ function TurntableDeck({
   onPointerUp: (event: ReactPointerEvent<HTMLDivElement>) => void;
 }) {
   return (
-    <div className="rounded-2xl border border-white/15 bg-[#0d0d11]/88 p-3 backdrop-blur-xl sm:p-4">
+    <div className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-3 backdrop-blur-xl sm:p-4">
       <div className="mb-3 flex items-center justify-between gap-2">
         <p className="text-xs font-semibold tracking-wide text-secondary uppercase">{title}</p>
         <span className="h-2 w-2 rounded-full" style={{ background: accent, boxShadow: `0 0 12px ${accent}` }} />

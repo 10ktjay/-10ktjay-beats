@@ -82,7 +82,7 @@ export function LocationAutocomplete({
         <ul
           id={listId}
           role="listbox"
-          className="absolute z-40 mt-1 max-h-56 w-full overflow-auto rounded-xl border border-white/12 bg-[#0f0f13]/95 py-1 shadow-xl backdrop-blur-xl"
+          className="panel-modal absolute z-40 mt-1 max-h-56 w-full overflow-auto rounded-xl py-1 shadow-xl"
         >
           {suggestions.map((item) => (
             <li key={`${item.label}-${item.lat}-${item.lng}`}>

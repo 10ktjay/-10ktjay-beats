@@ -40,7 +40,7 @@ export function MediaStage({
 
   if (!items.length) {
     return (
-      <p className="rounded-xl border border-dashed border-white/12 bg-[#0f0f13]/60 px-3 py-6 text-sm text-[#D1D5DB]">
+      <p className="rounded-xl border border-dashed border-white/[0.08] bg-white/[0.03] px-3 py-6 text-sm text-secondary">
         No media attached.
       </p>
     );
@@ -57,7 +57,7 @@ export function MediaStage({
             /^https?:\/\//i.test(item.url) &&
             !item.url.startsWith("r2://");
           return (
-            <div key={key} className="rounded-xl border border-white/12 bg-[#0f0f13]/80 p-2 backdrop-blur-xl">
+            <div key={key} className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2 backdrop-blur-xl">
               {playable ? (
                 <audio
                   controls
@@ -126,7 +126,7 @@ function FeedLinkCard({ url, name }: { url: string; name?: string | null }) {
         href={url}
         target="_blank"
         rel="noopener noreferrer"
-        className="flex items-center justify-between gap-3 rounded-xl border border-white/12 bg-[#0f0f13]/80 px-3 py-3 text-sm font-semibold text-[#C81D48]"
+        className="flex items-center justify-between gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-3 text-sm font-semibold text-[#C81D48]"
       >
         <span className="truncate">{name || "Open link"}</span>
         <span aria-hidden="true">↗</span>
@@ -135,7 +135,7 @@ function FeedLinkCard({ url, name }: { url: string; name?: string | null }) {
   }
 
   return (
-    <div className="overflow-hidden rounded-xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
+    <div className="overflow-hidden rounded-xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl">
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <span className="rounded-full bg-[#C81D48]/15 px-2 py-0.5 text-[10px] font-bold tracking-wide text-[#C81D48] uppercase">
           {preview.platform}
@@ -154,7 +154,7 @@ function FeedLinkCard({ url, name }: { url: string; name?: string | null }) {
       {open && preview.embedUrl ? (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <button type="button" className="absolute inset-0 bg-black/75 backdrop-blur-md" aria-label="Close" onClick={() => setOpen(false)} />
-          <div className="relative z-10 w-full max-w-3xl overflow-hidden rounded-2xl border border-white/12 bg-[#08080d]/95 backdrop-blur-2xl">
+          <div className="panel-modal relative z-10 w-full max-w-3xl overflow-hidden rounded-2xl">
             <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
               <p className="text-sm font-semibold text-[#F3F4F6]">{preview.platform}</p>
               <div className="flex gap-2">

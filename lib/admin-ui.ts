@@ -1,7 +1,7 @@
 /** Shared Admin Control Center dark-glass tokens (match /account WEB-6). */
 export const ADMIN_ACCENT = "#E11D2E";
 export const ADMIN_GLASS =
-  "rounded-2xl border border-white/[0.08] bg-[#0D0D0D]/90 shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl";
+  "rounded-2xl border border-white/[0.08] bg-white/[0.03] shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl";
 
 export const ADMIN_TABS = [
   { id: "overview", label: "Overview" },

@@ -107,7 +107,7 @@ export function VideoPreviewShowcase({
 
   if (loaded && previews.length === 0) {
     return (
-      <section className="mt-6 rounded-2xl border border-white/15 bg-[#0D0D0D]/90 p-5 backdrop-blur-xl">
+      <section className="mt-6 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 backdrop-blur-xl">
         <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">Video &amp; Clips Preview</p>
         <h3 className="mt-1 font-display text-xl font-semibold text-foreground">Showcase coming soon</h3>
         <p className="mt-2 text-sm text-secondary">
@@ -140,7 +140,7 @@ export function VideoPreviewShowcase({
                 "shrink-0 rounded-full border px-3 py-1.5 text-xs font-semibold transition",
                 filter === item.id
                   ? "border-[#E11D2E] bg-[#E11D2E]/20 text-[#FF5C7C] shadow-[0_0_16px_rgba(225,29,46,0.28)]"
-                  : "border-white/15 bg-[#0D0D0D]/88 text-secondary backdrop-blur-xl hover:border-[#E11D2E]/40 hover:text-foreground",
+                  : "border-white/[0.08] bg-white/[0.03] text-secondary backdrop-blur-xl hover:border-white/[0.12] hover:text-foreground",
               )}
             >
               <span className="sm:hidden">{item.short}</span>
@@ -162,7 +162,7 @@ export function VideoPreviewShowcase({
         >
           {/* Flat-screen TV frame */}
           <div className="mx-auto w-full max-w-4xl min-w-0">
-            <div className="relative rounded-[1.15rem] border border-white/12 bg-[#0D0D0D] p-2 shadow-[0_0_0_1px_rgba(225,29,46,0.18),0_0_40px_rgba(225,29,46,0.16),0_24px_64px_rgba(0,0,0,0.65)] sm:rounded-[1.35rem] sm:p-3">
+            <div className="relative rounded-[1.15rem] border border-white/[0.08] bg-[var(--liquid-panel-solid)] p-2 shadow-[0_0_0_1px_rgba(225,29,46,0.18),0_0_40px_rgba(225,29,46,0.16),0_24px_64px_rgba(0,0,0,0.65)] sm:rounded-[1.35rem] sm:p-3">
               <div className="absolute inset-x-6 top-1 h-px bg-gradient-to-r from-transparent via-[#E11D2E]/50 to-transparent sm:inset-x-10" />
               <div className="overflow-hidden rounded-[0.85rem] border border-white/10 bg-black sm:rounded-[0.95rem]">
                 <div className="relative aspect-video w-full min-h-[12rem] bg-[#080808]">
@@ -296,14 +296,14 @@ export function VideoPreviewShowcase({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary transition hover:border-[#E11D2E]/40 hover:text-foreground"
+                className="h-9 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-semibold text-secondary transition hover:border-white/[0.12] hover:text-foreground"
                 onClick={() => go(-1)}
               >
                 Prev
               </button>
               <button
                 type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary transition hover:border-[#E11D2E]/40 hover:text-foreground"
+                className="h-9 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-semibold text-secondary transition hover:border-white/[0.12] hover:text-foreground"
                 onClick={() => {
                   setPausedByUser(false);
                   setPlaying((value) => !value);
@@ -313,14 +313,14 @@ export function VideoPreviewShowcase({
               </button>
               <button
                 type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary transition hover:border-[#E11D2E]/40 hover:text-foreground"
+                className="h-9 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-semibold text-secondary transition hover:border-white/[0.12] hover:text-foreground"
                 onClick={() => setMuted((value) => !value)}
               >
                 {muted ? "Unmute" : "Mute"}
               </button>
               <button
                 type="button"
-                className="h-9 rounded-full border border-white/15 bg-[#0D0D0D]/90 px-3 text-xs font-semibold text-secondary transition hover:border-[#E11D2E]/40 hover:text-foreground"
+                className="h-9 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 text-xs font-semibold text-secondary transition hover:border-white/[0.12] hover:text-foreground"
                 onClick={() => go(1)}
               >
                 Next

@@ -99,7 +99,7 @@ export function NewsletterModal() {
         role="dialog"
         aria-modal="true"
         aria-labelledby="newsletter-title"
-        className="relative z-10 mx-auto w-full max-w-md overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/95 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.65)] backdrop-blur-xl sm:p-6"
+        className="panel-modal relative z-10 mx-auto w-full max-w-md overflow-hidden rounded-2xl p-5 sm:p-6"
       >
         <button
           type="button"

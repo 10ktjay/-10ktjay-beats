@@ -273,7 +273,7 @@ export function UsersPanel() {
             aria-label="Close activity"
             onClick={() => setActivityUser(null)}
           />
-          <aside className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-white/[0.08] bg-[#0D0D0D]">
+          <aside className="panel-modal relative z-10 flex h-full w-full max-w-md flex-col border-l">
             <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-3">
               <div>
                 <p className="text-xs font-semibold tracking-wide uppercase" style={{ color: ADMIN_ACCENT }}>

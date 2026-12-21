@@ -1005,7 +1005,7 @@ export function OwnerCommandCenter() {
   }
 
   return (
-    <section className="card-surface overflow-hidden rounded-2xl border border-white/12 bg-[#0D0D0D]/92 backdrop-blur-xl">
+    <section className="card-surface overflow-hidden rounded-2xl">
       <div className="border-b border-white/10 px-4 py-4 sm:px-5">
         <p className="text-[10px] font-bold tracking-[0.2em] text-[#E11D2E] uppercase">
           {owner ? "Owner Command Center" : "Command Center"}

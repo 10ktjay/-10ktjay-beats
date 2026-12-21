@@ -65,7 +65,7 @@ export function StudioShowcase() {
     >
       <span className="glass-glint-layer" aria-hidden="true" />
       <div
-        className="relative aspect-[16/10] w-full bg-[#0D0D0D] sm:aspect-[5/3]"
+        className="relative aspect-[16/10] w-full bg-[var(--liquid-panel-solid)] sm:aspect-[5/3]"
         style={
           interactive
             ? {

@@ -117,7 +117,7 @@ export function BeatsCatalog() {
 
   return (
     <div>
-      <div className="relative z-30 border-b border-white/[0.08] bg-[#07070b]/45 backdrop-blur-xl">
+      <div className="relative z-30 border-b border-white/[0.08] bg-[#070709]/45 backdrop-blur-xl">
         <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-3 py-2 md:px-4">
           <span className="shrink-0 rounded-full border border-[#C81D48]/50 bg-[#C81D48] px-3 py-1 text-xs font-medium text-white shadow-[0_0_16px_rgba(158,16,50,0.3)]">
             Beats Catalog
@@ -198,7 +198,7 @@ export function BeatsCatalog() {
             </div>
 
             {catalogLoaded && results.length === 0 ? (
-              <div className="rounded-2xl border border-dashed border-white/15 bg-[#0f0f13]/88 px-4 py-10 text-center backdrop-blur-xl">
+              <div className="rounded-2xl border border-dashed border-white/[0.08] bg-white/[0.03] px-4 py-10 text-center backdrop-blur-xl">
                 <p className="font-display text-lg font-semibold text-foreground">No beats available right now</p>
                 <p className="mx-auto mt-2 max-w-md text-sm text-secondary">
                   New drops are on the way. Check back soon or join the newsletter for early alerts.
@@ -215,7 +215,7 @@ export function BeatsCatalog() {
                   <li
                     key={beat.id}
                     className={cx(
-                      "editorial-card rounded-2xl border bg-[#0D0D0D]/92 p-4 backdrop-blur-xl",
+                      "editorial-card rounded-2xl border p-4",
                       active ? "border-[#E11D2E]/60 shadow-[0_0_24px_rgba(225,29,46,0.22)]" : "border-white/[0.1]",
                     )}
                   >
@@ -310,7 +310,7 @@ export function BeatsCatalog() {
 
             <div
               className={cx(
-                "hidden overflow-x-auto rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl md:block",
+                "hidden overflow-x-auto rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl md:block",
                 results.length === 0 && "md:hidden",
               )}
             >
@@ -434,7 +434,7 @@ export function BeatsCatalog() {
             </div>
           </div>
 
-          <aside className="h-fit min-w-0 rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-5 backdrop-blur-xl lg:sticky lg:top-20">
+          <aside className="h-fit min-w-0 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 backdrop-blur-xl lg:sticky lg:top-20">
             <div className="flex items-center justify-between gap-3">
               <h3 className="font-display text-xl font-semibold text-foreground">Your cart</h3>
               <button

@@ -464,7 +464,7 @@ export function OwnerMediaPreviews({
       className={
         compact
           ? "space-y-4"
-          : "rounded-2xl border border-white/15 bg-[#0d0d11]/88 p-5 backdrop-blur-xl"
+          : "rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 backdrop-blur-xl"
       }
     >
       {!compact ? (
@@ -804,7 +804,7 @@ export function OwnerMediaPreviews({
             aria-label="Close"
             onClick={() => setEditingPreview(null)}
           />
-          <div className="relative z-10 w-full max-w-lg space-y-3 rounded-2xl border border-white/12 bg-[#0D0D0D] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+          <div className="panel-modal relative z-10 w-full max-w-lg space-y-3 rounded-2xl p-4">
             <h3 className="font-display text-lg font-semibold text-foreground">Edit video preview</h3>
             <Field label="Title" htmlFor="edit-vp-title">
               <input id="edit-vp-title" className={inputClass} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />

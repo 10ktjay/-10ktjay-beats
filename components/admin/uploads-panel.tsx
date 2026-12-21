@@ -812,7 +812,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     {editing ? (
       <div className="fixed inset-0 z-[80] flex items-end justify-center p-4 sm:items-center">
         <button type="button" className="absolute inset-0 bg-black/70 backdrop-blur-sm" aria-label="Close" onClick={() => setEditing(null)} />
-        <div className="relative z-10 w-full max-w-lg space-y-3 rounded-2xl border border-white/12 bg-[#0D0D0D] p-4 shadow-[0_24px_80px_rgba(0,0,0,0.65)]">
+        <div className="panel-modal relative z-10 w-full max-w-lg space-y-3 rounded-2xl p-4">
           <h3 className="font-display text-lg font-semibold text-foreground">Edit upload</h3>
           <Field label="Title" htmlFor="edit-title">
             <input id="edit-title" className={inputClass} value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />

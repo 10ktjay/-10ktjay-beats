@@ -79,7 +79,7 @@ export function DeleteAccountZone() {
   const canConfirm = typed.trim() === "DELETE" && !pending;
 
   return (
-    <section className="mt-5 rounded-2xl border border-[#C81D48]/35 bg-[#0f0f13]/90 p-5 shadow-[0_0_28px_rgba(158,16,50,0.12)] backdrop-blur-xl">
+    <section className="card-surface mt-5 rounded-2xl border border-[#C81D48]/35 p-5 shadow-[0_0_28px_rgba(158,16,50,0.12)]">
       <p className="text-xs font-semibold tracking-[0.16em] text-[#C81D48] uppercase">Danger zone</p>
       <h2 className="mt-2 font-display text-xl font-semibold text-foreground">Delete account</h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-secondary">
@@ -123,7 +123,7 @@ export function DeleteAccountZone() {
             role="dialog"
             aria-modal="true"
             aria-labelledby={titleId}
-            className="relative z-10 w-full max-w-md overflow-y-auto rounded-2xl border border-[#C81D48]/40 bg-[#0f0f13]/98 p-5 shadow-[0_24px_80px_rgba(0,0,0,0.7)] backdrop-blur-xl sm:p-6"
+            className="panel-modal relative z-10 w-full max-w-md overflow-y-auto rounded-2xl border border-[#C81D48]/40 p-5 sm:p-6"
             onClick={(event) => event.stopPropagation()}
           >
             <h3 id={titleId} className="font-display text-2xl font-semibold text-white">

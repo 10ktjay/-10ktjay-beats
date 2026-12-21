@@ -60,7 +60,7 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; icon: strin
 ];
 
 const glass =
-  "rounded-2xl border border-white/[0.08] bg-[#0D0D0D]/90 shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl";
+  "rounded-2xl border border-white/[0.08] bg-white/[0.03] shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl";
 const accent = "#E11D2E";
 
 function tierLabel(tier: AccountTierId) {
@@ -916,7 +916,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                             "flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left text-sm disabled:opacity-80",
                             current
                               ? "border-[#E11D2E]/50 bg-white/[0.04]"
-                              : "border-white/[0.08] bg-[#0D0D0D] hover:border-[#E11D2E]/40",
+                              : "border-white/[0.08] bg-white/[0.03] transition hover:border-white/[0.12] hover:bg-white/[0.055]",
                           )}
                         >
                           <span>
@@ -926,7 +926,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                                 Best Value
                               </span>
                             ) : null}
-                            <span className="mt-0.5 block text-xs text-[#71717A]">{tier.tagline}</span>
+                            <span className="mt-0.5 block text-xs text-muted">{tier.tagline}</span>
                           </span>
                           <span className="text-right">
                             <span className="block font-semibold" style={{ color: accent }}>
