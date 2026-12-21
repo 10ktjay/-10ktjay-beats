@@ -6,6 +6,8 @@ type Props = {
   children: ReactNode;
   fallback?: ReactNode;
   label?: string;
+  /** When this changes after a crash, clear the error so children remount once — without remounting on every change while healthy. */
+  resetKey?: string | number;
 };
 
 type State = {
@@ -22,6 +24,16 @@ export class SoftErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error) {
     console.error(`[soft-boundary${this.props.label ? `:${this.props.label}` : ""}]`, error);
+  }
+
+  componentDidUpdate(prevProps: Props) {
+    if (
+      this.state.error &&
+      this.props.resetKey !== undefined &&
+      prevProps.resetKey !== this.props.resetKey
+    ) {
+      this.setState({ error: null });
+    }
   }
 
   render() {

@@ -188,9 +188,10 @@ function CommunityHubInner() {
         </div>
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="h-[22rem] lg:h-[28rem]">
-            <SoftErrorBoundary key={`map-${mapFilter}`} label="react-map">
+            {/* Keep map mounted across All/Reactions/Q&A/Stories — remounting MapContainer
+                re-triggers Leaflet "Map container is already initialized" and the soft boundary. */}
+            <SoftErrorBoundary label="react-map" resetKey={mapFilter}>
               <LiveMap
-                key={mapFilter}
                 artists={mapArtists}
                 selectedId={selectedId ?? mapArtists[0]?.id ?? null}
                 onSelect={setSelectedId}

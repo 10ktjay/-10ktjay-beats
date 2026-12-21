@@ -8,6 +8,8 @@ import type { MapArtist } from "@/lib/types";
 
 /** Free OpenStreetMap raster tiles — no API key. Dark styling via CSS filter. */
 const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+const DEFAULT_CENTER: [number, number] = [39.5, -96];
+const DEFAULT_ZOOM = 4;
 
 function isFiniteCoord(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -22,6 +24,10 @@ function hasPlottableCoords(artist: MapArtist) {
     artist.lng >= -180 &&
     artist.lng <= 180
   );
+}
+
+function pinsSignature(artists: MapArtist[]) {
+  return artists.map((artist) => `${artist.id}:${artist.lat},${artist.lng}`).join("|");
 }
 
 function usePinIcons() {
@@ -54,9 +60,57 @@ function FlyTo({
   const map = useMap();
   useEffect(() => {
     if (!artist || !hasPlottableCoords(artist)) return;
-    const zoom = focusZoom ?? Math.max(map.getZoom(), 5);
-    map.flyTo([artist.lat, artist.lng], zoom, { duration: 0.6 });
+    try {
+      const zoom = focusZoom ?? Math.max(map.getZoom(), 5);
+      map.flyTo([artist.lat, artist.lng], zoom, { duration: 0.6 });
+    } catch {
+      /* map may already be torn down */
+    }
   }, [artist, focusZoom, map]);
+  return null;
+}
+
+/**
+ * Reframe the map when the pin set changes.
+ * - 0 pins: leave the current view alone (fitBounds on empty bounds throws).
+ * - 1 pin: setView (fitBounds needs ≥2 points for a valid box).
+ * - 2+ pins: fitBounds when the box is valid.
+ */
+function FitToPins({ artists }: { artists: MapArtist[] }) {
+  const map = useMap();
+  const signature = pinsSignature(artists);
+
+  useEffect(() => {
+    if (artists.length === 0) return;
+
+    try {
+      if (artists.length === 1) {
+        const only = artists[0];
+        if (!hasPlottableCoords(only)) return;
+        map.setView([only.lat, only.lng], Math.max(map.getZoom(), 5), { animate: true });
+        return;
+      }
+
+      const points = artists
+        .filter(hasPlottableCoords)
+        .map((artist) => L.latLng(artist.lat, artist.lng));
+      if (points.length < 2) {
+        if (points.length === 1) {
+          map.setView(points[0], Math.max(map.getZoom(), 5), { animate: true });
+        }
+        return;
+      }
+
+      const bounds = L.latLngBounds(points);
+      if (!bounds.isValid()) return;
+      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 8, animate: true });
+    } catch {
+      /* invalid bounds or map already torn down */
+    }
+    // signature captures the pin set; artists is read for coords
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [signature, map]);
+
   return null;
 }
 
@@ -103,6 +157,7 @@ export default function LiveMap({
   focusZoom?: number;
 }) {
   // Client-only gate: avoids Leaflet touching window/document during SSR/hydration.
+  // Mount once — do not remount MapContainer when the filter/pin set changes.
   const [mounted, setMounted] = useState(false);
   useEffect(() => {
     setMounted(true);
@@ -126,8 +181,8 @@ export default function LiveMap({
 
   return (
     <MapContainer
-      center={initial ? [initial.lat, initial.lng] : [39.5, -96]}
-      zoom={focusZoom ?? 4}
+      center={initial ? [initial.lat, initial.lng] : DEFAULT_CENTER}
+      zoom={focusZoom ?? DEFAULT_ZOOM}
       scrollWheelZoom
       className="live-map h-full w-full"
       style={{ background: "#0d0d0d", height: "100%", width: "100%" }}
@@ -140,6 +195,7 @@ export default function LiveMap({
         errorTileUrl="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
       />
       <InvalidateOnMount />
+      <FitToPins artists={plottable} />
       <FlyTo artist={selected} focusZoom={focusZoom} />
       {plottable.map((artist) => (
         <Marker
