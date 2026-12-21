@@ -558,7 +558,7 @@ export function BeatsCatalog() {
 function PriceChip({ label, price }: { label: string; price: number }) {
   return (
     <span className="rounded-full border border-line bg-canvas px-3 py-1 text-secondary">
-      {label} <span className="text-gold">{money(price)}</span>
+      {label} <span className="tabular-nums text-gold">{money(price)}</span>
     </span>
   );
 }

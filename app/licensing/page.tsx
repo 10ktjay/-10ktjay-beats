@@ -17,10 +17,10 @@ export default function LicensingPage() {
       lede="Read the tier you are buying before you check the agreement in the cart. Each tier lists advance/lease fee, master royalty points, publishing split, and required credit. This is studio policy for the store, not legal advice. Last updated December 18, 2026."
     >
       <LicenseComparison variant="legal" />
-      <LegalBlock id="basic" title="Basic Lease — MP3 — $29.99">
+      <LegalBlock id="basic" title="Basic Lease — MP3 — $39.99">
         <p>You receive an untagged MP3 of one instrumental for one new song.</p>
         <p>
-          Advance / lease fee: $29.99. Master royalty / points: 0% on non-exclusive leases (producer retains the
+          Advance / lease fee: $39.99. Master royalty / points: 0% on non-exclusive leases (producer retains the
           instrumental master). Publishing split: 50% writer’s share to 10KTJay / 50% to artist, adjustable for
           co-producers. Required credit: “{PRODUCER_CREDIT}”.
         </p>
@@ -31,26 +31,26 @@ export default function LicensingPage() {
         </p>
         <p>The license lasts for that one song. 10K UNDERGROUNDMIX keeps the copyright in the instrumental and can keep selling leases.</p>
       </LegalBlock>
-      <LegalBlock id="premium" title="Premium Lease — WAV + Stems — $99.99">
+      <LegalBlock id="premium" title="Premium Lease — WAV + Stems — $129.99">
         <p>
           You receive an untagged 24-bit WAV, an untagged MP3, and tracked-out stems of one instrumental for one new
           song. WAV and stems import cleanly into Avid Pro Tools, FL Studio, Ableton Live, Logic Pro, Studio One, and
           Cubase. Site MP3 previews are for auditioning only.
         </p>
         <p>
-          Advance / lease fee: $99.99. Master royalty / points: 0% on non-exclusive leases. Publishing split: 50%
+          Advance / lease fee: $129.99. Master royalty / points: 0% on non-exclusive leases. Publishing split: 50%
           writer’s share to 10KTJay / 50% to artist (adjustable for co-producers). Required credit: “{PRODUCER_CREDIT}”.
         </p>
         <p>Stems are for mixing that one song. They are not a sample pack.</p>
       </LegalBlock>
-      <LegalBlock id="exclusive" title="Exclusive Rights — $499.00">
+      <LegalBlock id="exclusive" title="Exclusive Rights — $750.00">
         <p>
           You receive MP3, 24-bit WAV, and tracked-out stems, plus the exclusive right to use the instrumental on new
           recordings. Files are Pro Tools–ready. After payment clears, the beat is removed from the public store and no
           new leases are sold.
         </p>
         <p>
-          Advance / exclusive license fee: $499. Outright copyright buyouts are not the default. Master royalty / points
+          Advance / exclusive license fee: $750. Outright copyright buyouts are not the default. Master royalty / points
           and any share of net receipts are custom-negotiated in a signed producer agreement. Publishing split starts at
           50% writer’s share to 10KTJay / 50% to artist unless a separate agreement says otherwise. Required credit: “
           {PRODUCER_CREDIT}”.
@@ -66,7 +66,7 @@ export default function LicensingPage() {
       </LegalBlock>
       <LegalBlock title="Studio video add-ons">
         <p>
-          Remote studio video on the Book Me page: Single Clip 9:16 ($10), Buy 5 Get 1 Free / 6 Clips ($50), 20-Clip Pack
+          Remote studio video on the Book Me page: Short-Form Clip ($80), Buy 5 Get 1 Free / 6 Clips ($50), 20-Clip Pack
           ($175), Visualizer / Lyric Video ($175), and Video Editing &amp; Color Grade ($225). The Complete Remote Drop
           Bundle is $700 (7–14 days). They use client-supplied footage and links only. Beat licenses do not include
           on-location filming or music video shoots.
@@ -74,8 +74,9 @@ export default function LicensingPage() {
       </LegalBlock>
       <LegalBlock title="Mixing &amp; mastering packages">
         <p>
-          Stereo Mastering ($50), Vocal Mix &amp; Master ($120), Full Stem Mix &amp; Master ($220), and Full Album Mix
-          &amp; Master ($2,000) are booked on the Book Me page with optional rush and a 50% deposit or pay-in-full.
+          Intermediate Studio: Mastering ($65), Vocal Mix ($125), Full Mix+Master ($225), Queue Skip ($30), Full Review
+          ($150), and Full Album Mix &amp; Master ($2,000) book on /book. Packages include 2–3 revisions. Rush is +$50;
+          Extra revision is +$25. Deposit 50% or pay-in-full.
         </p>
       </LegalBlock>
       <LegalBlock title="Questions">

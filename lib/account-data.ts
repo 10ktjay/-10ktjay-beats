@@ -178,7 +178,7 @@ export const MOCK_MIX_BOOKINGS: MixBooking[] = [
   {
     id: "mx-1",
     projectTitle: "Violet Exit Mix",
-    packageName: "Vocal Mix & Master",
+    packageName: "Vocal Mix",
     rush: false,
     payment: "deposit",
     status: "In Progress",
@@ -187,7 +187,7 @@ export const MOCK_MIX_BOOKINGS: MixBooking[] = [
   {
     id: "mx-2",
     projectTitle: "Boardwalk Stem Session",
-    packageName: "Full Stem Mix & Master",
+    packageName: "Full Mix+Master",
     rush: true,
     payment: "full",
     status: "Awaiting Stems",
@@ -195,7 +195,7 @@ export const MOCK_MIX_BOOKINGS: MixBooking[] = [
   {
     id: "mx-3",
     projectTitle: "Quiet Money Master",
-    packageName: "Stereo Mastering",
+    packageName: "Mastering",
     rush: false,
     payment: "full",
     status: "Delivered",
@@ -222,7 +222,7 @@ export const MOCK_HISTORY: HistoryEvent[] = [
     id: "h3",
     kind: "order",
     title: "Order #10K-88421 paid",
-    detail: "Night Shift · Premium Lease · $99.99",
+    detail: "Night Shift · Premium Lease · $129.99",
     at: "2026-11-02T18:44:00",
   },
   {
@@ -250,7 +250,7 @@ export const MOCK_HISTORY: HistoryEvent[] = [
     id: "h7",
     kind: "order",
     title: "Order #10K-77104 paid",
-    detail: "Gold Hour · Basic Lease · $29.99",
+    detail: "Gold Hour · Basic Lease · $39.99",
     at: "2026-10-18T20:12:00",
   },
   {

@@ -158,14 +158,14 @@ export function HomeStore() {
                 </div>
               </Reveal>
               <Reveal delayMs={170}>
-                <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] sm:mt-5 sm:text-xs sm:leading-6">
+                <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] tabular-nums sm:mt-5 sm:text-xs sm:leading-6">
                   <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
                   {money(premium.price)} · Exclusive {money(exclusive.price)}
                   <span className="mx-2 text-white/20" aria-hidden="true">
                     |
                   </span>
                   <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
-                  {money(PACKAGES[0]?.price ?? 50)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 10)}
+                  {money(PACKAGES[0]?.price ?? 65)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 80)}
                 </p>
               </Reveal>
             </div>

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resolveBeatPreviewSource } from "@/lib/beat-preview";
+import { DEFAULT_LICENSE_PRICES } from "@/lib/catalog";
 import { normalizePreviewClipMeta } from "@/lib/previewClip";
 
 function isMissingPreviewClipColumn(message: string) {
@@ -49,9 +50,9 @@ export async function syncBeatFromUpload(
     mood: String(meta.mood ?? "Dark"),
     bpm: Number(meta.bpm) || 140,
     key: String(meta.key ?? "Am"),
-    price_basic: Number(meta.price_basic) || 29.99,
-    price_premium: Number(meta.price_premium) || 99.99,
-    price_exclusive: Number(meta.price_exclusive) || 499,
+    price_basic: Number(meta.price_basic) || DEFAULT_LICENSE_PRICES.basic,
+    price_premium: Number(meta.price_premium) || DEFAULT_LICENSE_PRICES.premium,
+    price_exclusive: Number(meta.price_exclusive) || DEFAULT_LICENSE_PRICES.exclusive,
     cover_url: row.cover_url ?? null,
     preview_url: preview.previewUrl,
     is_published: true,

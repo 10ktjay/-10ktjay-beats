@@ -83,7 +83,7 @@ export function LicenseComparison({ variant = "store", prices }: Props) {
               >
                 <p className="micro-label">{featured ? "Most booked" : `Tier ${index + 1}`}</p>
                 <p className="mt-2 font-display text-xl font-bold tracking-[-0.03em] text-white">{license.name}</p>
-                <p className="mt-1 font-display text-2xl font-bold tracking-tight text-[#E11D2E]">{money(price)}</p>
+                <p className="mt-1 font-display text-2xl font-bold tracking-tight text-[#E11D2E] tabular-nums">{money(price)}</p>
                 <p className="mt-3 text-sm leading-6 text-[#94A3B8]">{license.blurb}</p>
                 <p className="mt-3 text-xs font-semibold text-[#E5E7EB]">{license.detail}</p>
               </GlassGlint>
@@ -108,7 +108,7 @@ export function LicenseComparison({ variant = "store", prices }: Props) {
               {LICENSES.map((license) => (
                 <th key={license.id} className="px-3 py-3 font-semibold sm:px-4">
                   <span className="block text-foreground normal-case">{license.name}</span>
-                  <span className="mt-1 block font-display text-lg text-[#E11D2E] normal-case tracking-normal">
+                  <span className="mt-1 block font-display text-lg text-[#E11D2E] normal-case tracking-normal tabular-nums">
                     {money(prices?.[license.id] ?? license.price)}
                   </span>
                 </th>

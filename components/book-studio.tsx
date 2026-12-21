@@ -7,13 +7,15 @@ import {
   ALL_BOOK_PACKAGES,
   BUNDLE_PACKAGES,
   CLIP_PACKAGES,
+  EXTRA_REVISION_FEE,
   PACKAGES,
   STUDIO_EMAIL,
   VIDEO_PACKAGES,
   packageById,
+  packageNeedsStems,
   packageTurnaroundLabel,
 } from "@/lib/catalog";
-import { cx, isEmail, isHttpUrl, money } from "@/lib/format";
+import { cx, isEmail, isHttpUrl, money, moneyClassName } from "@/lib/format";
 import { resolvePackagePrice } from "@/lib/pricing";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { MixPackage } from "@/lib/types";
@@ -58,6 +60,7 @@ function BookStudioInner() {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [rush, setRush] = useState(false);
+  const [extraRevision, setExtraRevision] = useState(false);
   const [reference, setReference] = useState("");
   const [mixNotes, setMixNotes] = useState("");
   const [editingNotes, setEditingNotes] = useState("");
@@ -135,9 +138,11 @@ function BookStudioInner() {
   const selected =
     livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
   const isMix = selected.category === "mix";
+  const needsStems = packageNeedsStems(selected);
   const rushFee = rush ? selected.rush : 0;
+  const extraRevisionFee = extraRevision ? EXTRA_REVISION_FEE : 0;
   const selectedPriced = resolvePackagePrice(selected, siteSettings, nowMs);
-  const total = selectedPriced.amount + rushFee;
+  const total = selectedPriced.amount + rushFee + extraRevisionFee;
   const due = payment === "full" ? total : total / 2;
   const dateWarning = dateInsideWindow(date, selected.days, rush, nowMs);
 
@@ -169,14 +174,14 @@ function BookStudioInner() {
       return setError("Reference song/video links need to start with http:// or https://.");
     }
 
-    if (isMix) {
+    if (isMix && needsStems) {
       const link = stemLink.trim();
       if (!file && !link) return setError("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
       if (link && !isHttpUrl(link)) return setError("The stem link needs to start with http:// or https://.");
       if (file && file.size > 30 * 1024 * 1024) {
         return setError("That file is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.");
       }
-    } else {
+    } else if (!isMix) {
       if (!footageLink.trim()) {
         return setError("Add a footage link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
       }
@@ -194,7 +199,7 @@ function BookStudioInner() {
       let stemUrl: string | undefined;
       let stemName: string | undefined;
       let stemSize: number | undefined;
-      if (isMix && file) {
+      if (isMix && needsStems && file) {
         const uploaded = await uploadFileDirectToR2(file, "bookings");
         stemKey = uploaded.key;
         stemUrl = uploaded.url;
@@ -213,10 +218,11 @@ function BookStudioInner() {
           packageId: selected.id,
           date,
           rush,
+          extraRevision,
           referenceUrl: reference.trim(),
           mixNotes: isMix ? mixNotes.trim() : "",
           editingNotes: isMix ? "" : editingNotes.trim(),
-          stemLink: isMix ? stemLink.trim() : "",
+          stemLink: isMix && needsStems ? stemLink.trim() : "",
           footageLink: isMix ? "" : footageLink.trim(),
           payment,
           rightsCleared: true,
@@ -248,8 +254,8 @@ function BookStudioInner() {
     }
   }
 
-  const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 50;
-  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 10;
+  const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 65;
+  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 80;
   const bundleFrom = (bundlePackages[0] ?? BUNDLE_PACKAGES[0])?.price ?? 700;
 
   return (
@@ -400,8 +406,9 @@ function BookStudioInner() {
                 WeTransfer link.
               </li>
               <li>
-                Turnaround: Stereo Mastering 2 days (+$35 rush), Vocal Mix &amp; Master 4 days (+$50 rush), Full Stem Mix
-                &amp; Master 7 days (+$75 rush), Full Album Mix &amp; Master 21 days (+$350 rush).
+                Turnaround: Mastering 2 days, Vocal Mix 4 days, Full Mix+Master 7 days, Full Review 3 days, Full Album
+                Mix &amp; Master 21 days. Intermediate rush is +{money(50)}; Extra revision +{money(EXTRA_REVISION_FEE)}.
+                Packages include 2–3 revisions.
               </li>
             </ul>
           </div>
@@ -558,8 +565,20 @@ function BookStudioInner() {
             className="mt-1 h-4 w-4 accent-gold"
           />
           <span>
-            Rush this project. Adds {money(selected.rush)} on top of {selected.name}. Standard turnaround is{" "}
-            {packageTurnaroundLabel(selected)}.
+            Rush this project. Adds <span className={moneyClassName}>{money(selected.rush)}</span> on top of{" "}
+            {selected.name}. Standard turnaround is {packageTurnaroundLabel(selected)}.
+          </span>
+        </label>
+        <label className="mt-3 flex items-start gap-3 text-sm text-secondary">
+          <input
+            type="checkbox"
+            checked={extraRevision}
+            onChange={(event) => setExtraRevision(event.target.checked)}
+            className="mt-1 h-4 w-4 accent-gold"
+          />
+          <span>
+            Extra revision. Adds <span className={moneyClassName}>{money(EXTRA_REVISION_FEE)}</span> for one more pass
+            beyond the 2–3 rounds included with Intermediate Studio packages.
           </span>
         </label>
         {dateWarning ? <p className="mt-3 text-sm text-gold">{dateWarning}</p> : null}
@@ -588,7 +607,7 @@ function BookStudioInner() {
               />
             </Field>
           )}
-          {isMix ? (
+          {isMix && needsStems ? (
             <div className="space-y-4">
               <Field
                 label="Stem upload"
@@ -611,6 +630,13 @@ function BookStudioInner() {
                   className={inputClass}
                 />
               </Field>
+            </div>
+          ) : isMix ? (
+            <div className="rounded-xl border border-line bg-canvas p-4 text-sm leading-6 text-secondary">
+              <p className="font-semibold text-foreground">No stems required</p>
+              <p className="mt-2">
+                {selected.name} uses your reference link and notes. Add a reference URL above when you have one.
+              </p>
             </div>
           ) : (
             <div className="space-y-4">
@@ -671,11 +697,17 @@ function BookStudioInner() {
         </label>
 
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
-          <div className="text-sm text-secondary">
+          <div className={cx("text-sm text-secondary", moneyClassName)}>
             <div className="flex justify-between gap-6">
               <span>Total</span>
               <span className="font-semibold text-foreground">{money(total)}</span>
             </div>
+            {extraRevision ? (
+              <div className="mt-1 flex justify-between gap-6 text-xs">
+                <span>Includes extra revision</span>
+                <span>+{money(EXTRA_REVISION_FEE)}</span>
+              </div>
+            ) : null}
             <div className="mt-1 flex justify-between gap-6 font-semibold text-gold">
               <span>Due today</span>
               <span>{money(due)}</span>

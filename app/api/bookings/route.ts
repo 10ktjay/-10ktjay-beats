@@ -5,6 +5,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   packageById,
   packageDueTodayCents,
+  packageNeedsStems,
   packageQuotedPriceCents,
   packageTurnaroundLabel,
 } from "@/lib/catalog";
@@ -22,9 +23,9 @@ const MAX_FILE = 30 * 1024 * 1024;
 
 /**
  * JSON after optional direct R2 stem upload:
- * { name, dob, email, projectTitle, packageId, date, rush, referenceUrl,
- *   mixNotes, editingNotes, stemLink, footageLink, payment, rightsCleared,
- *   stemKey?, stemUrl?, stemName?, stemSize? }
+ * { name, dob, email, projectTitle, packageId, date, rush, extraRevision,
+ *   referenceUrl, mixNotes, editingNotes, stemLink, footageLink, payment,
+ *   rightsCleared, stemKey?, stemUrl?, stemName?, stemSize? }
  */
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "bookings", 8, 10 * 60 * 1000);
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
     packageId?: string;
     date?: string;
     rush?: boolean | string;
+    extraRevision?: boolean | string;
     referenceUrl?: string;
     mixNotes?: string;
     editingNotes?: string;
@@ -64,6 +66,7 @@ export async function POST(request: Request) {
   const packageId = String(body.packageId ?? "").trim();
   const date = String(body.date ?? "").trim();
   const rush = body.rush === true || body.rush === "true";
+  const extraRevision = body.extraRevision === true || body.extraRevision === "true";
   const referenceUrl = String(body.referenceUrl ?? "").trim();
   const mixNotes = String(body.mixNotes ?? body.notes ?? "").trim();
   const editingNotes = String(body.editingNotes ?? "").trim();
@@ -109,7 +112,8 @@ export async function POST(request: Request) {
   }
 
   const isMix = pack.category === "mix";
-  if (isMix) {
+  const needsStems = packageNeedsStems(pack);
+  if (isMix && needsStems) {
     if (!hasStemUpload && !stemLink) return error("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
     if (stemLink && !isHttpUrl(stemLink)) return error("The stem link needs to start with http:// or https://.");
     if (hasStemUpload && stemSize > MAX_FILE) {
@@ -118,7 +122,7 @@ export async function POST(request: Request) {
     if (hasStemUpload && stemKey && !stemKey.startsWith("bookings/")) {
       return error("stemKey must be under bookings/.");
     }
-  } else {
+  } else if (!isMix) {
     if (!footageLink) {
       return error("Add a footage link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
     }
@@ -132,7 +136,7 @@ export async function POST(request: Request) {
     const priced = resolvePackagePrice(pack, siteSettings);
     packForQuote = { ...pack, price: priced.amount };
   }
-  const quotedPriceCents = packageQuotedPriceCents(packForQuote!, rush);
+  const quotedPriceCents = packageQuotedPriceCents(packForQuote!, rush, { extraRevision });
   const dueTodayCents = packageDueTodayCents(quotedPriceCents, payment as "deposit" | "full");
   const total = quotedPriceCents / 100;
   const dueToday = dueTodayCents / 100;
@@ -227,6 +231,7 @@ export async function POST(request: Request) {
       `Turnaround: ${packageTurnaroundLabel(pack)}`,
       `Desired date: ${date}`,
       `Rush: ${rush ? "Yes" : "No"}`,
+      `Extra revision: ${extraRevision ? "Yes" : "No"}`,
       `Payment: ${paymentLabel}`,
       `Quoted price cents: ${quotedPriceCents}`,
       `Due today cents: ${dueTodayCents}`,

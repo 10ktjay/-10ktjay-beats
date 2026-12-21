@@ -70,14 +70,14 @@ values
   ),
   (
     'How long does mixing / mastering take?',
-    'Typical turnarounds (editable per package in OCC): Stereo Mastering ~2 days, Vocal Mix & Master ~4 days, Full Stem Mix & Master ~7 days, Full Album Mix & Master ~21 days. Rush add-ons are listed on /book. Video/clip packages usually land in about 3–7 days depending on the tier.',
+    'Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Short-Form Clip and other video usually land in about 3–7 days depending on the tier.',
     'mixing-bookings',
     true,
     5
   ),
   (
     'How many revisions are included?',
-    'Package cards on /book list revision rounds (commonly one or two). Extra rounds after the included count are quoted before work continues. Send consolidated notes in one pass when you can — it keeps turnaround tight.',
+    'Intermediate Studio packages include 2–3 revision rounds (listed on each /book card). Need another pass after that? Add Extra revision (+$25) at booking, or ask before work continues. Send consolidated notes in one pass when you can — it keeps turnaround tight.',
     'mixing-bookings',
     true,
     6
