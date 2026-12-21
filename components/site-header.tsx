@@ -149,15 +149,15 @@ export function SiteHeader() {
                       onClick={closeNav}
                       aria-current={active ? "page" : undefined}
                       className={cx(
-                        "flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-[15px] font-medium transition",
+                        "nav-link relative flex min-h-11 w-full items-center justify-between rounded-lg px-3 py-2.5 text-[15px] font-medium",
                         active
-                          ? "bg-[#C81D48]/12 text-[#F8FAFC] shadow-[inset_3px_0_0_0_#C81D48]"
+                          ? "nav-link-active bg-[#E11D2E]/12 text-[#F8FAFC] shadow-[inset_3px_0_0_0_#E11D2E]"
                           : "text-[#E5E7EB] hover:bg-white/[0.05] hover:text-[#F8FAFC]",
                       )}
                     >
-                      <span>{item.label}</span>
+                      <span className={cx(active && "nav-link-label")}>{item.label}</span>
                       {"pulse" in item && item.pulse ? (
-                        <span className="h-1.5 w-1.5 rounded-full bg-[#C81D48]" aria-hidden="true" />
+                        <span className="h-1.5 w-1.5 rounded-full bg-[#E11D2E]" aria-hidden="true" />
                       ) : null}
                     </Link>
                   );
@@ -281,13 +281,13 @@ export function SiteHeader() {
                   href={href}
                   aria-current={active ? "page" : undefined}
                   className={cx(
-                    "inline-flex items-center gap-1.5 whitespace-nowrap text-[13px] font-medium transition",
-                    active ? "text-[#F8FAFC]" : "text-[#CBD5E1] hover:text-[#F8FAFC]",
+                    "nav-link relative inline-flex items-center gap-1.5 whitespace-nowrap pb-0.5 text-[13px] font-medium",
+                    active ? "nav-link-active text-[#F8FAFC]" : "text-[#CBD5E1] hover:text-[#F8FAFC]",
                   )}
                 >
-                  {item.label}
+                  <span className={cx(active && "nav-link-label")}>{item.label}</span>
                   {"pulse" in item && item.pulse ? (
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#C81D48]" aria-hidden="true" />
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#E11D2E]" aria-hidden="true" />
                   ) : null}
                 </Link>
               );
