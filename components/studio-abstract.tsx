@@ -14,7 +14,14 @@ export function StudioAbstract({
   const waveId = compact ? "studio-wave-grad-card" : "studio-wave-grad-hero";
 
   return (
-    <div className={cx("studio-abstract pointer-events-none absolute inset-0 overflow-hidden", className)} aria-hidden="true">
+    <div
+      className={cx(
+        "studio-abstract pointer-events-none absolute inset-0",
+        compact && "overflow-hidden",
+        className,
+      )}
+      aria-hidden="true"
+    >
       <div className="studio-abstract-mesh absolute inset-0" />
       <div className="studio-abstract-glow studio-abstract-glow-a absolute" />
       <div className="studio-abstract-glow studio-abstract-glow-b absolute" />
@@ -55,8 +62,15 @@ export function StudioAbstract({
           </linearGradient>
         </defs>
       </svg>
-      <div className="absolute inset-0 bg-gradient-to-b from-[#050507]/40 via-transparent to-[#050507]/85" />
+      {/* Soft edge fades — bottom eases into page canvas so hero→services has no hard step */}
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0D0D0D]/40 via-transparent to-transparent" />
       <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/75 via-transparent to-[#0D0D0D]/55" />
+      {!compact ? (
+        <div
+          className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-b from-transparent via-[#0D0D0D]/45 to-[var(--background)]"
+          aria-hidden="true"
+        />
+      ) : null}
     </div>
   );
 }

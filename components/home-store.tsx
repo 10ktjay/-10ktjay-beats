@@ -102,7 +102,7 @@ export function HomeStore() {
   return (
     <div>
       {sectionVisible("hero") ? (
-        <HeroScroll className="relative overflow-hidden border-b border-white/[0.08]">
+        <HeroScroll className="relative">
           <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
             <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
             <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
@@ -138,7 +138,7 @@ export function HomeStore() {
         </HeroScroll>
       ) : null}
 
-      <section className="editorial-section ambient-red relative mx-auto max-w-7xl px-4">
+      <section className="editorial-section ambient-red relative mx-auto max-w-7xl px-4 pt-0">
         <Reveal delayMs={40}>
           <div className="mb-8 max-w-2xl">
             <p className="micro-label">Studio services</p>
@@ -296,8 +296,8 @@ export function HomeStore() {
       ) : null}
 
       {sectionVisible("faq") ? (
-        <section className="border-t border-white/10">
-          <div className="mx-auto max-w-7xl px-4 py-10">
+        <section className="editorial-section relative">
+          <div className="mx-auto max-w-7xl px-4">
             <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Questions</h2>
             <div className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
               {faqs.map((item, index) => {

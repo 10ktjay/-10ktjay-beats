@@ -278,6 +278,7 @@ input:-webkit-autofill {
   --hero-opacity: 1;
   --hero-copy-y: 0px;
   min-height: clamp(22rem, 72svh, 36rem);
+  isolation: isolate;
 }
 
 @media (max-width: 640px) {
@@ -287,6 +288,11 @@ input:-webkit-autofill {
 }
 
 .hero-studio {
+  /* Extend past hero bottom so red ambient can bleed into the next section */
+  top: 0;
+  right: 0;
+  bottom: -5rem;
+  left: 0;
   transform: translate3d(0, calc(var(--hero-y) * 0.35), 0) scale(var(--hero-scale));
   opacity: var(--hero-opacity);
   will-change: transform, opacity;
@@ -351,8 +357,8 @@ input:-webkit-autofill {
 
 .ambient-red {
   background:
-    radial-gradient(ellipse 70% 50% at 15% 0%, rgba(225, 29, 46, 0.16), transparent 55%),
-    radial-gradient(ellipse 55% 40% at 90% 20%, rgba(158, 16, 50, 0.12), transparent 50%);
+    radial-gradient(ellipse 80% 70% at 15% -10%, rgba(225, 29, 46, 0.14), transparent 62%),
+    radial-gradient(ellipse 60% 50% at 92% 18%, rgba(158, 16, 50, 0.1), transparent 55%);
   pointer-events: none;
 }
 
@@ -365,8 +371,8 @@ input:-webkit-autofill {
   background:
     radial-gradient(ellipse 80% 60% at 20% 30%, rgba(225, 29, 46, 0.22), transparent 58%),
     radial-gradient(ellipse 70% 50% at 85% 20%, rgba(158, 16, 50, 0.18), transparent 52%),
-    radial-gradient(ellipse 50% 40% at 55% 85%, rgba(225, 29, 46, 0.1), transparent 55%),
-    linear-gradient(160deg, #0d0d0d 0%, #121218 45%, #0a0a0c 100%);
+    radial-gradient(ellipse 55% 45% at 55% 100%, rgba(225, 29, 46, 0.12), transparent 60%),
+    linear-gradient(160deg, #0d0d0d 0%, #121218 45%, #0d0d0d 100%);
 }
 
 .studio-abstract-glow {
@@ -384,11 +390,11 @@ input:-webkit-autofill {
 }
 
 .studio-abstract-glow-b {
-  right: 8%;
-  bottom: 18%;
-  width: min(36vw, 220px);
-  height: min(36vw, 220px);
-  background: rgba(158, 16, 50, 0.28);
+  right: 6%;
+  bottom: -8%;
+  width: min(42vw, 260px);
+  height: min(42vw, 260px);
+  background: rgba(158, 16, 50, 0.26);
 }
 
 .studio-abstract-bar {
