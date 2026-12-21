@@ -28,7 +28,7 @@ export function StudioAbstract({
       <div
         className={cx(
           "studio-abstract-eq absolute inset-x-0 flex items-end justify-center gap-[0.3rem] px-4",
-          compact ? "bottom-[18%] h-[28%]" : "bottom-[12%] h-[36%]",
+          compact ? "bottom-[18%] h-[28%]" : "bottom-[22%] h-[34%]",
         )}
       >
         {Array.from({ length: compact ? 14 : 22 }, (_, index) => (
@@ -43,7 +43,10 @@ export function StudioAbstract({
         ))}
       </div>
       <svg
-        className="studio-abstract-wave absolute inset-x-[8%] bottom-[8%] h-16 w-[84%] opacity-40 sm:h-20"
+        className={cx(
+          "studio-abstract-wave absolute inset-x-[8%] h-16 w-[84%] opacity-40 sm:h-20",
+          compact ? "bottom-[8%]" : "bottom-[18%]",
+        )}
         viewBox="0 0 800 80"
         fill="none"
         preserveAspectRatio="none"
@@ -62,15 +65,8 @@ export function StudioAbstract({
           </linearGradient>
         </defs>
       </svg>
-      {/* Soft edge fades — bottom eases into page canvas so hero→services has no hard step */}
       <div className="absolute inset-0 bg-gradient-to-b from-[#0D0D0D]/40 via-transparent to-transparent" />
-      <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/75 via-transparent to-[#0D0D0D]/55" />
-      {!compact ? (
-        <div
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-44 bg-gradient-to-b from-transparent via-[#0D0D0D]/45 to-[var(--background)]"
-          aria-hidden="true"
-        />
-      ) : null}
+      <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/70 via-transparent to-[#0D0D0D]/50" />
     </div>
   );
 }

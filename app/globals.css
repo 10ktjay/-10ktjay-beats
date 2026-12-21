@@ -278,7 +278,7 @@ input:-webkit-autofill {
   --hero-opacity: 1;
   --hero-copy-y: 0px;
   min-height: clamp(22rem, 72svh, 36rem);
-  isolation: isolate;
+  overflow: visible;
 }
 
 @media (max-width: 640px) {
@@ -288,15 +288,34 @@ input:-webkit-autofill {
 }
 
 .hero-studio {
-  /* Extend past hero bottom so red ambient can bleed into the next section */
-  top: 0;
-  right: 0;
-  bottom: -5rem;
-  left: 0;
+  inset: 0;
+  overflow: visible;
   transform: translate3d(0, calc(var(--hero-y) * 0.35), 0) scale(var(--hero-scale));
   opacity: var(--hero-opacity);
   will-change: transform, opacity;
   backface-visibility: hidden;
+  /* Soft-fade the whole studio layer so glow/EQ never hard-clip at the seam */
+  mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 58%, rgba(0, 0, 0, 0.55) 78%, transparent 100%);
+}
+
+/* Homepage: one continuous dark plane under hero + studio services */
+.home-continuum {
+  position: relative;
+  background: linear-gradient(180deg, #0d0d0d 0%, #0d0d0d calc(100% - 5rem), var(--background) 100%);
+}
+
+.home-continuum-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 70% 45% at 78% 18%, rgba(225, 29, 46, 0.16), transparent 58%),
+    radial-gradient(ellipse 55% 40% at 12% 42%, rgba(158, 16, 50, 0.1), transparent 55%),
+    radial-gradient(ellipse 60% 35% at 40% 72%, rgba(225, 29, 46, 0.08), transparent 60%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 88%, transparent 100%);
 }
 
 .hero-scroll-layer {
@@ -356,9 +375,10 @@ input:-webkit-autofill {
 }
 
 .ambient-red {
+  /* Keep glow interior so section tops don't form a hard maroon edge */
   background:
-    radial-gradient(ellipse 80% 70% at 15% -10%, rgba(225, 29, 46, 0.14), transparent 62%),
-    radial-gradient(ellipse 60% 50% at 92% 18%, rgba(158, 16, 50, 0.1), transparent 55%);
+    radial-gradient(ellipse 75% 60% at 18% 40%, rgba(225, 29, 46, 0.12), transparent 65%),
+    radial-gradient(ellipse 55% 45% at 88% 55%, rgba(158, 16, 50, 0.08), transparent 58%);
   pointer-events: none;
 }
 
@@ -390,10 +410,10 @@ input:-webkit-autofill {
 }
 
 .studio-abstract-glow-b {
-  right: 6%;
-  bottom: -8%;
-  width: min(42vw, 260px);
-  height: min(42vw, 260px);
+  right: 8%;
+  bottom: 22%;
+  width: min(38vw, 240px);
+  height: min(38vw, 240px);
   background: rgba(158, 16, 50, 0.26);
 }
 
