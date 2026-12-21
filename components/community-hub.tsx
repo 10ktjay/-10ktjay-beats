@@ -29,7 +29,7 @@ import { MediaStage } from "@/components/media-stage";
 import { TipJarButton } from "@/components/tip-jar";
 import { SoftErrorBoundary } from "@/components/soft-error-boundary";
 
-const CYCLE_SECONDS = 45;
+const CYCLE_SECONDS = 12;
 
 const LiveMap = dynamic(() => import("@/components/live-map"), {
   ssr: false,
@@ -209,7 +209,7 @@ function CommunityHubInner() {
     }
   }, [visibleIds, selectedId]);
 
-  // 45s auto-cycle through filtered map pins.
+  // 12s auto-cycle through filtered map pins.
   useEffect(() => {
     if (!cyclePlaying || visibleIds.length < 2) return;
     const tick = window.setInterval(() => {
