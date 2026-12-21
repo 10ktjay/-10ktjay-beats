@@ -1,5 +1,6 @@
 import { requireAdminSession, requireAnyPermission } from "@/lib/auth/require-admin";
 import { writeAuditLog } from "@/lib/audit-log";
+import { applyPrimaryAsPreviewMetadata } from "@/lib/beat-preview";
 import { applyPreviewClipValidation } from "@/lib/preview-clip-validate";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { publicUrlForKey } from "@/lib/r2";
@@ -88,7 +89,7 @@ export async function POST(request: Request) {
   if (title.length < 2) return Response.json({ ok: false, error: "Title required." }, { status: 400 });
 
   const fileKey = String(body?.fileKey ?? "").trim();
-  const previewKey = String(body?.previewKey ?? "").trim();
+  let previewKey = String(body?.previewKey ?? "").trim();
   const layersPreviewKey = String(body?.layersPreviewKey ?? "").trim();
   const coverKey = String(body?.coverKey ?? "").trim();
 
@@ -96,10 +97,20 @@ export async function POST(request: Request) {
   let coverUrl = String(body?.coverUrl ?? "").trim() || null;
   let r2Key: string | null = fileKey || null;
 
-  if (previewKey) {
-    previewUrl =
-      String(body?.previewUrl ?? "").trim() || publicUrlForKey(previewKey) || `r2://${previewKey}`;
-    metadata.preview_r2_key = previewKey;
+  // Separate preview upload, or tag streamable primary audio as the preview (OCC copy).
+  const primaryAsPreview = applyPrimaryAsPreviewMetadata({
+    kind,
+    fileKey,
+    previewKey,
+    previewUrl,
+    metadata,
+  });
+  metadata = primaryAsPreview.metadata;
+  previewKey = primaryAsPreview.previewKey;
+  previewUrl = primaryAsPreview.previewUrl;
+
+  if (previewKey && !previewUrl) {
+    previewUrl = publicUrlForKey(previewKey) || `r2://${previewKey}`;
   }
   if (layersPreviewKey) {
     metadata.layers_preview_r2_key = layersPreviewKey;
@@ -151,6 +162,7 @@ export async function POST(request: Request) {
       status,
       cover_url: coverUrl,
       preview_url: previewUrl || String(body?.fileUrl ?? "").trim() || publicUrlForKey(fileKey) || null,
+      r2_key: r2Key,
       metadata,
     });
     if (!synced.ok) {

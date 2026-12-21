@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { resolveBeatPreviewSource } from "@/lib/beat-preview";
 import { normalizePreviewClipMeta } from "@/lib/previewClip";
 
 function isMissingPreviewClipColumn(message: string) {
@@ -22,6 +23,7 @@ export async function syncBeatFromUpload(
     status: string;
     cover_url?: string | null;
     preview_url?: string | null;
+    r2_key?: string | null;
     metadata?: Record<string, unknown> | null;
   },
 ): Promise<{ ok: true } | { ok: false; error: string }> {
@@ -34,6 +36,11 @@ export async function syncBeatFromUpload(
   const slug =
     title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `beat-${Date.now()}`;
   const clip = normalizePreviewClipMeta(meta);
+  const preview = resolveBeatPreviewSource({
+    preview_url: row.preview_url,
+    r2_key: row.r2_key,
+    metadata: meta,
+  });
 
   const corePayload = {
     title,
@@ -46,7 +53,7 @@ export async function syncBeatFromUpload(
     price_premium: Number(meta.price_premium) || 99.99,
     price_exclusive: Number(meta.price_exclusive) || 499,
     cover_url: row.cover_url ?? null,
-    preview_url: row.preview_url ?? null,
+    preview_url: preview.previewUrl,
     is_published: true,
     sort_order: Math.floor(Date.now() / 1000),
   };

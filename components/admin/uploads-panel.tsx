@@ -15,11 +15,20 @@ import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/compone
 
 type UploadKind = "beat" | "pack" | "vault" | "photo";
 
-function primaryFolder(kind: UploadKind): R2Folder {
+function primaryFolder(kind: UploadKind, opts?: { primaryIsPreview?: boolean }): R2Folder {
+  // When no separate Full Mix preview is attached, streamable beat primaries go under
+  // `previews/` so storefront can use `/api/media/...` (masters stay in `beats/`).
+  if (kind === "beat" && opts?.primaryIsPreview) return "previews";
   if (kind === "beat") return "beats";
   if (kind === "pack") return "packs";
   if (kind === "vault") return "vault";
   return "covers";
+}
+
+function isLikelyAudioFile(file: File) {
+  const name = file.name.toLowerCase();
+  if (/\.(mp3|wav|m4a|aac|ogg)$/.test(name)) return true;
+  return (file.type || "").toLowerCase().startsWith("audio/");
 }
 
 type UploadRow = {
@@ -194,12 +203,17 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       };
 
       if (file) {
-        const uploaded = await uploadFileDirectToR2(file, primaryFolder(kind), {
+        const primaryIsPreview = kind === "beat" && !preview && isLikelyAudioFile(file);
+        const uploaded = await uploadFileDirectToR2(file, primaryFolder(kind, { primaryIsPreview }), {
           signal: controller.signal,
           onProgress: track("Primary"),
         });
         fileKey = uploaded.key;
         fileUrl = uploaded.url;
+        if (primaryIsPreview) {
+          previewKey = uploaded.key;
+          previewUrl = uploaded.url;
+        }
         if (kind === "photo") {
           coverKey = uploaded.key;
           coverUrl = uploaded.url;

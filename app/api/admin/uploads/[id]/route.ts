@@ -1,6 +1,7 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
 import { writeAuditLog } from "@/lib/audit-log";
+import { applyPrimaryAsPreviewMetadata, resolveBeatPreviewSource } from "@/lib/beat-preview";
 import { applyPreviewClipValidation, previewClipChanged } from "@/lib/preview-clip-validate";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 import { syncBeatFromUpload } from "@/lib/sync-beat-from-upload";
@@ -80,6 +81,36 @@ export async function PATCH(request: Request, context: Ctx) {
     patch.sort_order = Math.trunc(body.sort_order);
   }
 
+  // Heal published beat rows that only have a streamable primary (no separate preview).
+  const kindForHeal = String(patch.kind ?? existing.kind ?? "");
+  const statusForHeal = String(patch.status ?? existing.status ?? "");
+  if (kindForHeal === "beat" && statusForHeal === "published") {
+    const metaForHeal =
+      (patch.metadata as Record<string, unknown> | undefined) ??
+      (existing.metadata && typeof existing.metadata === "object"
+        ? ({ ...(existing.metadata as Record<string, unknown>) } as Record<string, unknown>)
+        : {});
+    const healed = applyPrimaryAsPreviewMetadata({
+      kind: "beat",
+      fileKey: typeof existing.r2_key === "string" ? existing.r2_key : null,
+      previewKey: typeof metaForHeal.preview_r2_key === "string" ? metaForHeal.preview_r2_key : null,
+      previewUrl: typeof existing.preview_url === "string" ? existing.preview_url : null,
+      metadata: metaForHeal,
+    });
+    const preview = resolveBeatPreviewSource({
+      preview_url: healed.previewUrl ?? existing.preview_url,
+      r2_key: typeof existing.r2_key === "string" ? existing.r2_key : null,
+      metadata: healed.metadata,
+    });
+    if (preview.previewKey || preview.previewUrl) {
+      patch.metadata = healed.metadata;
+      afterMeta = healed.metadata;
+      if (preview.previewUrl && preview.previewUrl !== existing.preview_url) {
+        patch.preview_url = preview.previewUrl;
+      }
+    }
+  }
+
   if (Object.keys(patch).length === 0) {
     return Response.json({ ok: false, error: "No valid fields to update." }, { status: 400 });
   }
@@ -101,6 +132,7 @@ export async function PATCH(request: Request, context: Ctx) {
       status: String(data.status || "draft"),
       cover_url: data.cover_url,
       preview_url: data.preview_url,
+      r2_key: typeof data.r2_key === "string" ? data.r2_key : null,
       metadata: (data.metadata && typeof data.metadata === "object"
         ? data.metadata
         : {}) as Record<string, unknown>,

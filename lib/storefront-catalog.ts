@@ -1,5 +1,6 @@
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import { sectionSecsFromMeta } from "@/lib/audio-sections";
+import { resolveBeatPreviewSource } from "@/lib/beat-preview";
 import { normalizePreviewClipMeta } from "@/lib/previewClip";
 import { mapBeatRow } from "@/lib/supabase/mappers";
 import type { BeatRow } from "@/lib/supabase/types";
@@ -161,8 +162,8 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
   const beatsFromUploads: Beat[] = [];
   for (const row of beatUploads) {
     const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
-    // Public catalog: preview only — never fall back to master/pack r2_key.
-    const previewKey = typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null;
+    // Prefer explicit preview; streamable primary audio is allowed as preview (never zip masters).
+    const preview = resolveBeatPreviewSource(row);
     const layersKey =
       (typeof meta.layers_preview_r2_key === "string" && meta.layers_preview_r2_key) ||
       (typeof meta.isolated_preview_r2_key === "string" && meta.isolated_preview_r2_key) ||
@@ -187,7 +188,7 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       (typeof meta.vocal_preview_url === "string" && meta.vocal_preview_url) ||
       (typeof meta.stem_vocal_url === "string" && meta.stem_vocal_url) ||
       null;
-    const audio = await resolveAudio(row.preview_url, previewKey);
+    const audio = await resolveAudio(preview.previewUrl, preview.previewKey);
     const layersAudio = (await resolveAudio(layersUrl, layersKey)) || null;
     const clubAudio = (await resolveAudio(clubUrlRaw, clubKey)) || null;
     const vocalAudio = (await resolveAudio(vocalUrlRaw, vocalKey)) || null;
