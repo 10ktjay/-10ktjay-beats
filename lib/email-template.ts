@@ -32,16 +32,20 @@ export function textToEmailHtml(source: string) {
     .join("");
 }
 
-function logoHeaderHtml() {
+/** Thin accent bar at top of the card (no logo). */
+function accentHeaderHtml() {
   return `<tr>
-            <td style="padding:24px 24px 16px;background:#0D0D0D;border-bottom:3px solid #E11D2E;text-align:center;">
-              <img src="${EMAIL_LOGO_URL}" alt="${escapeEmailHtml(EMAIL_LOGO_ALT)}" width="220" style="max-width:220px;height:auto;display:block;margin:0 auto;border:0;outline:none;text-decoration:none;" />
-            </td>
+            <td style="padding:0;background:#0D0D0D;border-bottom:3px solid #E11D2E;font-size:0;line-height:0;height:3px;">&nbsp;</td>
           </tr>`;
 }
 
+/** Centered brand logo for the footer (below unsubscribe / notes). */
+export function logoFooterHtml() {
+  return `<img src="${EMAIL_LOGO_URL}" alt="${escapeEmailHtml(EMAIL_LOGO_ALT)}" width="200" style="max-width:200px;height:auto;display:block;margin:16px auto 0;border:0;outline:none;text-decoration:none;" />`;
+}
+
 /**
- * Shared Resend HTML shell: #0D0D0D card with centered brand logo header.
+ * Shared Resend HTML shell: #0D0D0D card with #E11D2E top accent and logo in the footer.
  * All customer and transactional HTML emails should go through this helper.
  */
 export function buildBrandedEmail(input: {
@@ -52,7 +56,8 @@ export function buildBrandedEmail(input: {
   footerHtml?: string;
 }) {
   const preview = (input.previewText || "").trim();
-  const footer = (input.footerHtml || "").trim();
+  const customFooter = (input.footerHtml || "").trim();
+  const footerBlock = `${customFooter}${customFooter ? "\n              " : ""}${logoFooterHtml()}`;
 
   const html = `<!DOCTYPE html>
 <html lang="en">
@@ -67,21 +72,17 @@ export function buildBrandedEmail(input: {
     <tr>
       <td align="center" style="padding:28px 16px;">
         <table role="presentation" width="100%" style="max-width:560px;background:#0D0D0D;border:1px solid #2A2A2A;">
-          ${logoHeaderHtml()}
+          ${accentHeaderHtml()}
           <tr>
             <td style="padding:24px;background:#0D0D0D;">
               ${input.bodyHtml}
             </td>
           </tr>
-          ${
-            footer
-              ? `<tr>
+          <tr>
             <td style="padding:16px 24px 24px;border-top:1px solid #2A2A2A;background:#0D0D0D;">
-              ${footer}
+              ${footerBlock}
             </td>
-          </tr>`
-              : ""
-          }
+          </tr>
         </table>
       </td>
     </tr>

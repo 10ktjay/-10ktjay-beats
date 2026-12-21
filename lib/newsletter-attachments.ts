@@ -29,6 +29,28 @@ export function formatAttachmentBytes(bytes: number) {
   return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
 }
 
+const IMAGE_EXT = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
+
+/** True for image/* mime or common image extensions (png/jpg/jpeg/webp/gif). */
+export function isInlineImageAttachment(file: {
+  filename: string;
+  contentType?: string;
+}) {
+  const mime = (file.contentType || "").toLowerCase().split(";")[0]?.trim() || "";
+  if (mime.startsWith("image/")) {
+    return (
+      mime === "image/png" ||
+      mime === "image/jpeg" ||
+      mime === "image/jpg" ||
+      mime === "image/webp" ||
+      mime === "image/gif"
+    );
+  }
+  const match = /\.[a-z0-9]+$/i.exec(file.filename.trim());
+  const ext = match ? match[0].toLowerCase() : "";
+  return IMAGE_EXT.has(ext);
+}
+
 export function parseBroadcastAttachments(raw: unknown): BroadcastAttachmentInput[] {
   if (!Array.isArray(raw)) return [];
   const out: BroadcastAttachmentInput[] = [];
