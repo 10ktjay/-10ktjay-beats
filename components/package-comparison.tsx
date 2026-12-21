@@ -2,9 +2,10 @@
 
 import { LayoutGroup, motion } from "framer-motion";
 import { GlassGlint } from "@/components/glass-glint";
-import { CLIP_PACKAGES, PACKAGES } from "@/lib/catalog";
+import { CLIP_PACKAGES, PACKAGES, clipPackSaveVsSingles } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import type { MixPackage } from "@/lib/types";
+import { SavingsBadge } from "@/components/ui";
 
 type Props = {
   mixItems?: MixPackage[];
@@ -99,7 +100,13 @@ function CompareColumn({
                     />
                   ) : null}
                   <span className="relative z-[1] min-w-0">
-                    <span className="block text-sm font-semibold text-white">{item.name}</span>
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="block text-sm font-semibold text-white">{item.name}</span>
+                      {(() => {
+                        const save = clipPackSaveVsSingles(item);
+                        return save != null ? <SavingsBadge amount={save} /> : null;
+                      })()}
+                    </span>
                     <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">{item.summary}</span>
                   </span>
                   <span className="relative z-[1] shrink-0 font-display text-base font-bold tracking-tight text-[#E11D2E] tabular-nums">

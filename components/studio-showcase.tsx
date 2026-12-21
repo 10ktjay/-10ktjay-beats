@@ -78,14 +78,14 @@ export function StudioShowcase() {
       >
         <StudioAbstract compact />
         <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
-          <p className="micro-label">Remote studio</p>
+          <p className="micro-label">Studio desk</p>
           <p className="mt-1 font-display text-lg font-bold tracking-[-0.02em] text-white">
-            Mix desk · stems · clip edits
+            Mix desk · stems · video clips
           </p>
           <p className="mt-1 max-w-sm text-xs leading-5 text-[#CBD5E1]">
             {interactive
-              ? "Hover for a light desk tilt — bookings stay flat-rate and remote."
-              : "Flat-rate remote mix, master, and video clip delivery."}
+              ? "Hover for a light desk tilt — flat-rate mix, master, and video clips."
+              : "Flat-rate mix, master, and video clip delivery."}
           </p>
         </div>
       </div>

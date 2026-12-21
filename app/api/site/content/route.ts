@@ -65,7 +65,7 @@ export async function GET() {
     return Response.json({
       ok: true,
       packages: packagesFromStatic().map(toMixPackage),
-      popularIds: ["remote-drop"],
+      popularIds: ["clip-6", "clip-20", "remote-drop"],
       faqs: DEFAULT_FAQS.map((faq, index) => ({
         id: `fallback-${index}`,
         question: faq.question,

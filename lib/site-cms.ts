@@ -235,7 +235,7 @@ export const DEFAULT_FAQS: Array<{
     category: "mixing-bookings",
     question: "How long does mixing / mastering take?",
     answer:
-      "Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips and other video packages usually land in about 3–7 days depending on the tier.",
+      "Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips: Single $14, 6-Clip Pack $60, 20-Clip Pack $200 (rush +$15 / +$15 / +$40) — usually 3–7 days depending on the tier.",
     sort_order: 5,
   },
   {
@@ -282,10 +282,12 @@ export const DEFAULT_FAQS: Array<{
   },
 ];
 
+const POPULAR_PACKAGE_IDS = new Set(["clip-6", "clip-20", "remote-drop"]);
+
 export function packagesFromStatic(): ServicePackageRow[] {
   return ALL_BOOK_PACKAGES.map((pkg, index) => ({
     ...pkg,
-    is_popular: pkg.id === "remote-drop",
+    is_popular: POPULAR_PACKAGE_IDS.has(pkg.id),
     is_active: true,
     sort_order: index,
   }));

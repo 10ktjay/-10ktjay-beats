@@ -113,7 +113,7 @@ export function ContactSection() {
               />
             </div>
             <figcaption className="mt-2.5 text-sm text-[#E5E7EB]">
-              10KTJay · Mixing, Mastering &amp; Remote Edits
+              10KTJay · Mixing, Mastering &amp; Video Clips
             </figcaption>
           </figure>
         </div>

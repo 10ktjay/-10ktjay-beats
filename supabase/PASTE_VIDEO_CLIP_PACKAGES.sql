@@ -1,10 +1,13 @@
 -- Paste into Supabase → SQL Editor → Run (idempotent).
--- WEB-82: Video clip packages + Video Editing rename (no color grade).
--- Upserts clip-single / clip-6 / clip-20 / edit-grade / remote-drop copy by id.
--- Removes the duplicate $80 "Short-Form Clip" pricing on clip-single.
--- Does NOT touch: orders, Stripe sessions, mix packages, sale_price_override /
--- is_active / is_popular on upserted rows, or unrelated custom packages.
--- Paste twin: supabase/migrations/20270102_video_clip_packages.sql
+-- WEB-83: Video clip price refresh + Bundle & Save copy.
+-- Upserts clip-single / clip-6 / clip-20 / edit-grade / remote-drop by id.
+-- Prices: Single $14, 6-Clip Pack $60 (save $24 vs $14 singles), 20-Clip Pack $200 (save $80).
+-- Rush kept +15 / +15 / +40. Removes duplicate $80 Short-Form Clip on clip-single.
+-- Video Editing stays (no color grade). Visible "Remote Drop" → Video Clip Drop Bundle.
+-- Does NOT touch: orders, Stripe sessions, mix packages, PKs, custom_beat_prices,
+-- sale_price_override on upserted rows, or unrelated custom packages.
+-- Sets is_popular for clip-6 / clip-20 / remote-drop after upsert.
+-- Paste twin: supabase/migrations/20270103_video_clip_price_refresh.sql
 
 create table if not exists public.service_packages (
   id text primary key,
@@ -45,7 +48,7 @@ values
     'Single Video Clip',
     'One vertical video clip with captions and a platform-ready export.',
     '["Captions / text overlays","Platform-ready export","1 revision"]'::jsonb,
-    10,
+    14,
     3,
     null,
     15,
@@ -55,10 +58,10 @@ values
   (
     'clip-6',
     'video',
-    'Buy 5, Get 1 Free (6 Clips)',
-    'Six 9:16 video clips — pay for five, get the sixth free.',
+    '6-Clip Pack',
+    'Six 9:16 video clips — save $24 vs buying singles at $14 each.',
     '["6 video clip cuts","Captions / text overlays","Platform-ready exports","1 revision"]'::jsonb,
-    50,
+    60,
     5,
     null,
     15,
@@ -69,9 +72,9 @@ values
     'clip-20',
     'video',
     '20-Clip Pack',
-    'Twenty vertical clips cut from your track and footage for Reels, TikTok, and Shorts.',
+    'Twenty vertical clips for Reels, TikTok, and Shorts — save $80 vs $14 singles.',
     '["20 video clip cuts","Captions / text overlays","Platform-ready exports","1 revision"]'::jsonb,
-    175,
+    200,
     7,
     null,
     40,
@@ -95,7 +98,7 @@ values
     'edit-grade',
     'video',
     'Video Editing',
-    'Remote edit using your client footage — no shoot included.',
+    'Edit using your client footage — no shoot included.',
     '["Assembly edit from your footage","Audio sync to your mix","Two revisions"]'::jsonb,
     225,
     7,
@@ -107,8 +110,8 @@ values
   (
     'remote-drop',
     'bundle',
-    'Complete Remote Drop Bundle',
-    'Remote-only release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.',
+    'Complete Video Clip Drop Bundle',
+    'Release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.',
     '["1 Beat Lease (Basic)","Mix & Master","Video Editing (client footage)","5 Video Clips"]'::jsonb,
     700,
     7,
@@ -128,12 +131,17 @@ on conflict (id) do update set
   rush = excluded.rush,
   sort_order = excluded.sort_order,
   updated_at = now();
-  -- Preserves: is_active, is_popular, sale_price_override, and any non-listed package rows.
+  -- Preserves: is_active, sale_price_override, and any non-listed package rows.
+
+-- Feature Bundle & Save packs (does not clear sale_price_override / is_active)
+update public.service_packages
+set is_popular = true, updated_at = now()
+where id in ('clip-6', 'clip-20', 'remote-drop');
 
 -- FAQ turnaround copy (match by question; leave custom FAQs alone)
 update public.faqs
 set
-  answer = 'Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips and other video packages usually land in about 3–7 days depending on the tier.',
+  answer = 'Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips: Single $14, 6-Clip Pack $60, 20-Clip Pack $200 (rush +$15 / +$15 / +$40) — usually 3–7 days depending on the tier.',
   updated_at = now()
 where lower(trim(question)) = lower(trim('How long does mixing / mastering take?'));
 

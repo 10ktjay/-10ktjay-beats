@@ -9,19 +9,19 @@ values
     'clip-single', 'video', 'Single Video Clip',
     'One vertical video clip with captions and a platform-ready export.',
     '["Captions / text overlays","Platform-ready export","1 revision"]'::jsonb,
-    10, 3, null, 15, 5, now()
+    14, 3, null, 15, 5, now()
   ),
   (
-    'clip-6', 'video', 'Buy 5, Get 1 Free (6 Clips)',
-    'Six 9:16 video clips — pay for five, get the sixth free.',
+    'clip-6', 'video', '6-Clip Pack',
+    'Six 9:16 video clips — save $24 vs buying singles at $14 each.',
     '["6 video clip cuts","Captions / text overlays","Platform-ready exports","1 revision"]'::jsonb,
-    50, 5, null, 15, 6, now()
+    60, 5, null, 15, 6, now()
   ),
   (
     'clip-20', 'video', '20-Clip Pack',
-    'Twenty vertical clips cut from your track and footage for Reels, TikTok, and Shorts.',
+    'Twenty vertical clips for Reels, TikTok, and Shorts — save $80 vs $14 singles.',
     '["20 video clip cuts","Captions / text overlays","Platform-ready exports","1 revision"]'::jsonb,
-    175, 7, null, 40, 7, now()
+    200, 7, null, 40, 7, now()
   ),
   (
     'visualizer', 'video', 'Visualizer / Lyric Video',
@@ -31,13 +31,13 @@ values
   ),
   (
     'edit-grade', 'video', 'Video Editing',
-    'Remote edit using your client footage — no shoot included.',
+    'Edit using your client footage — no shoot included.',
     '["Assembly edit from your footage","Audio sync to your mix","Two revisions"]'::jsonb,
     225, 7, null, 60, 9, now()
   ),
   (
-    'remote-drop', 'bundle', 'Complete Remote Drop Bundle',
-    'Remote-only release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.',
+    'remote-drop', 'bundle', 'Complete Video Clip Drop Bundle',
+    'Release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.',
     '["1 Beat Lease (Basic)","Mix & Master","Video Editing (client footage)","5 Video Clips"]'::jsonb,
     700, 7, 14, 150, 10, now()
   )
@@ -55,6 +55,6 @@ on conflict (id) do update set
 
 update public.faqs
 set
-  answer = 'Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips and other video packages usually land in about 3–7 days depending on the tier.',
+  answer = 'Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips: Single $14, 6-Clip Pack $60, 20-Clip Pack $200 (rush +$15 / +$15 / +$40) — usually 3–7 days depending on the tier.',
   updated_at = now()
 where lower(trim(question)) = lower(trim('How long does mixing / mastering take?'));
