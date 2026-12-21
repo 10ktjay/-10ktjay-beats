@@ -69,13 +69,15 @@ export async function POST(request: Request) {
   const hasStemUpload = Boolean(stemKey);
 
   let pack = packageById(packageId);
+  let siteSettings: import("@/lib/site-cms").SiteSettings | null = null;
   try {
     const { createAdminClient } = await import("@/lib/supabase/admin");
-    const { loadPackages } = await import("@/lib/owner-cms-server");
+    const { loadPackages, loadSettings } = await import("@/lib/owner-cms-server");
     const { toMixPackage } = await import("@/lib/site-cms");
     const admin = createAdminClient();
     if (admin) {
-      const rows = await loadPackages(admin, true);
+      const [rows, settings] = await Promise.all([loadPackages(admin, true), loadSettings(admin)]);
+      siteSettings = settings;
       const match = rows.find((row) => row.id === packageId);
       if (match) pack = toMixPackage(match);
     }
@@ -116,7 +118,13 @@ export async function POST(request: Request) {
     if (hasStemUpload) return error("Video bookings are remote-only — send a footage link instead of uploading a shoot file.");
   }
 
-  const quotedPriceCents = packageQuotedPriceCents(pack, rush);
+  let packForQuote = pack;
+  if (pack && siteSettings) {
+    const { resolvePackagePrice } = await import("@/lib/pricing");
+    const priced = resolvePackagePrice(pack, siteSettings);
+    packForQuote = { ...pack, price: priced.amount };
+  }
+  const quotedPriceCents = packageQuotedPriceCents(packForQuote!, rush);
   const dueTodayCents = packageDueTodayCents(quotedPriceCents, payment as "deposit" | "full");
   const total = quotedPriceCents / 100;
   const dueToday = dueTodayCents / 100;

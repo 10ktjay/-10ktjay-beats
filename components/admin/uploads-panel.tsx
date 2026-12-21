@@ -40,6 +40,10 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [key, setKey] = useState("Am");
   const [genre, setGenre] = useState("Trap");
   const [priceBasic, setPriceBasic] = useState("29.99");
+  const [pricePremium, setPricePremium] = useState("99.99");
+  const [priceExclusive, setPriceExclusive] = useState("499");
+  const [itemPrice, setItemPrice] = useState("");
+  const [salePrice, setSalePrice] = useState("");
   const [releaseType, setReleaseType] = useState("beat_tape");
   const [minTier, setMinTier] = useState("free");
   const [file, setFile] = useState<File | null>(null);
@@ -59,7 +63,11 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [editBpm, setEditBpm] = useState("140");
   const [editKey, setEditKey] = useState("Am");
   const [editGenre, setEditGenre] = useState("Trap");
-  const [editPrice, setEditPrice] = useState("29.99");
+  const [editPriceBasic, setEditPriceBasic] = useState("29.99");
+  const [editPricePremium, setEditPricePremium] = useState("99.99");
+  const [editPriceExclusive, setEditPriceExclusive] = useState("499");
+  const [editItemPrice, setEditItemPrice] = useState("");
+  const [editSalePrice, setEditSalePrice] = useState("");
   const [editSaving, setEditSaving] = useState(false);
 
   const load = useCallback(async () => {
@@ -98,12 +106,19 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       metadata.key = key;
       metadata.genre = genre;
       metadata.price_basic = Number(priceBasic) || 29.99;
-      metadata.price_premium = 99.99;
-      metadata.price_exclusive = 499;
+      metadata.price_premium = Number(pricePremium) || 99.99;
+      metadata.price_exclusive = Number(priceExclusive) || 499;
+      if (salePrice.trim()) metadata.sale_price = Number(salePrice) || 0;
+    }
+    if (kind === "pack" || kind === "photo") {
+      if (itemPrice.trim()) metadata.price = Number(itemPrice) || 0;
+      if (salePrice.trim()) metadata.sale_price = Number(salePrice) || 0;
     }
     if (kind === "vault") {
       metadata.release_type = releaseType;
       metadata.min_tier = minTier;
+      if (itemPrice.trim()) metadata.price = Number(itemPrice) || 0;
+      if (salePrice.trim()) metadata.sale_price = Number(salePrice) || 0;
     }
 
     abortRef.current?.abort();
@@ -218,7 +233,11 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     setEditBpm(String(meta.bpm ?? "140"));
     setEditKey(String(meta.key ?? "Am"));
     setEditGenre(String(meta.genre ?? "Trap"));
-    setEditPrice(String(meta.price_basic ?? "29.99"));
+    setEditPriceBasic(String(meta.price_basic ?? "29.99"));
+    setEditPricePremium(String(meta.price_premium ?? "99.99"));
+    setEditPriceExclusive(String(meta.price_exclusive ?? "499"));
+    setEditItemPrice(String(meta.price ?? meta.price_basic ?? ""));
+    setEditSalePrice(meta.sale_price != null && meta.sale_price !== "" ? String(meta.sale_price) : "");
   }
 
   async function saveEdit() {
@@ -233,7 +252,16 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         metadata.bpm = Number(editBpm) || 140;
         metadata.key = editKey;
         metadata.genre = editGenre;
-        metadata.price_basic = Number(editPrice) || 29.99;
+        metadata.price_basic = Number(editPriceBasic) || 29.99;
+        metadata.price_premium = Number(editPricePremium) || 99.99;
+        metadata.price_exclusive = Number(editPriceExclusive) || 499;
+        if (editSalePrice.trim()) metadata.sale_price = Number(editSalePrice) || 0;
+        else delete metadata.sale_price;
+      } else {
+        if (editItemPrice.trim()) metadata.price = Number(editItemPrice) || 0;
+        else delete metadata.price;
+        if (editSalePrice.trim()) metadata.sale_price = Number(editSalePrice) || 0;
+        else delete metadata.sale_price;
       }
       const response = await fetch(`/api/admin/uploads/${editing.id}`, {
         method: "PATCH",
@@ -245,12 +273,16 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
           metadata,
         }),
       });
-      const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+        warning?: string;
+      } | null;
       if (!response.ok || !data?.ok) {
         setError(formatHttpError(response, data, "Could not update upload."));
         return;
       }
-      setNote("Upload updated.");
+      setNote(data.warning ? `Upload updated — ${data.warning}` : "Upload updated.");
       setEditing(null);
       await load();
     } catch (err) {
@@ -330,8 +362,72 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
               <Field label="Genre" htmlFor="genre">
                 <input id="genre" className={inputClass} value={genre} onChange={(e) => setGenre(e.target.value)} />
               </Field>
-              <Field label="Basic price" htmlFor="price">
-                <input id="price" className={inputClass} value={priceBasic} onChange={(e) => setPriceBasic(e.target.value)} />
+              <Field label="Basic price" htmlFor="price-basic">
+                <input
+                  id="price-basic"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={priceBasic}
+                  onChange={(e) => setPriceBasic(e.target.value)}
+                />
+              </Field>
+              <Field label="Premium price" htmlFor="price-premium">
+                <input
+                  id="price-premium"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={pricePremium}
+                  onChange={(e) => setPricePremium(e.target.value)}
+                />
+              </Field>
+              <Field label="Exclusive price" htmlFor="price-exclusive">
+                <input
+                  id="price-exclusive"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={priceExclusive}
+                  onChange={(e) => setPriceExclusive(e.target.value)}
+                />
+              </Field>
+              <Field label="Sale price override (optional)" htmlFor="sale-price">
+                <input
+                  id="sale-price"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={salePrice}
+                  onChange={(e) => setSalePrice(e.target.value)}
+                  placeholder="When on master sale"
+                />
+              </Field>
+            </div>
+          ) : null}
+
+          {kind === "pack" || kind === "photo" ? (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Price" htmlFor="item-price">
+                <input
+                  id="item-price"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={itemPrice}
+                  onChange={(e) => setItemPrice(e.target.value)}
+                  placeholder="0.00"
+                />
+              </Field>
+              <Field label="Sale price override (optional)" htmlFor="item-sale">
+                <input
+                  id="item-sale"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={salePrice}
+                  onChange={(e) => setSalePrice(e.target.value)}
+                />
               </Field>
             </div>
           ) : null}
@@ -352,6 +448,26 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
                   <option value="insider">Insider</option>
                   <option value="vip">VIP</option>
                 </select>
+              </Field>
+              <Field label="Price (optional)" htmlFor="vault-price">
+                <input
+                  id="vault-price"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={itemPrice}
+                  onChange={(e) => setItemPrice(e.target.value)}
+                />
+              </Field>
+              <Field label="Sale price override (optional)" htmlFor="vault-sale">
+                <input
+                  id="vault-sale"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={salePrice}
+                  onChange={(e) => setSalePrice(e.target.value)}
+                />
               </Field>
             </div>
           ) : null}
@@ -522,11 +638,72 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
               <Field label="Genre" htmlFor="edit-genre">
                 <input id="edit-genre" className={inputClass} value={editGenre} onChange={(e) => setEditGenre(e.target.value)} />
               </Field>
-              <Field label="Basic price" htmlFor="edit-price">
-                <input id="edit-price" className={inputClass} value={editPrice} onChange={(e) => setEditPrice(e.target.value)} />
+              <Field label="Basic price" htmlFor="edit-price-basic">
+                <input
+                  id="edit-price-basic"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={editPriceBasic}
+                  onChange={(e) => setEditPriceBasic(e.target.value)}
+                />
+              </Field>
+              <Field label="Premium price" htmlFor="edit-price-premium">
+                <input
+                  id="edit-price-premium"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={editPricePremium}
+                  onChange={(e) => setEditPricePremium(e.target.value)}
+                />
+              </Field>
+              <Field label="Exclusive price" htmlFor="edit-price-exclusive">
+                <input
+                  id="edit-price-exclusive"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={editPriceExclusive}
+                  onChange={(e) => setEditPriceExclusive(e.target.value)}
+                />
+              </Field>
+              <Field label="Sale price override" htmlFor="edit-sale-price">
+                <input
+                  id="edit-sale-price"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={editSalePrice}
+                  onChange={(e) => setEditSalePrice(e.target.value)}
+                  placeholder="Optional"
+                />
               </Field>
             </div>
-          ) : null}
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label="Price" htmlFor="edit-item-price">
+                <input
+                  id="edit-item-price"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={editItemPrice}
+                  onChange={(e) => setEditItemPrice(e.target.value)}
+                />
+              </Field>
+              <Field label="Sale price override" htmlFor="edit-item-sale">
+                <input
+                  id="edit-item-sale"
+                  className={inputClass}
+                  type="number"
+                  step="0.01"
+                  value={editSalePrice}
+                  onChange={(e) => setEditSalePrice(e.target.value)}
+                />
+              </Field>
+            </div>
+          )}
           <div className="flex flex-wrap gap-2 pt-1">
             <button type="button" className={primaryButton} disabled={editSaving} onClick={() => void saveEdit()}>
               {editSaving ? "Saving…" : "Save"}

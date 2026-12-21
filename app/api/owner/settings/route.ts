@@ -1,6 +1,7 @@
 import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
-import { DEFAULT_SITE_SETTINGS, mergeSettings } from "@/lib/site-cms";
+import { defaultMasterSale, DEFAULT_SITE_SETTINGS, mergeSettings } from "@/lib/site-cms";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
 export async function PATCH(request: Request) {
   const auth = await requireMasterOwnerSession();
@@ -10,11 +11,13 @@ export async function PATCH(request: Request) {
 
   const body = (await request.json().catch(() => null)) as { settings?: unknown; reset?: boolean } | null;
   if (body?.reset) {
+    const resetSettings = { ...DEFAULT_SITE_SETTINGS, master_sale: defaultMasterSale() };
     const { error } = await admin
       .from("site_settings")
-      .upsert({ id: "main", settings: DEFAULT_SITE_SETTINGS, updated_at: new Date().toISOString() });
+      .upsert({ id: "main", settings: resetSettings, updated_at: new Date().toISOString() });
     if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
-    return Response.json({ ok: true, settings: DEFAULT_SITE_SETTINGS });
+    revalidateStorefront();
+    return Response.json({ ok: true, settings: resetSettings });
   }
 
   const next = mergeSettings(body?.settings);
@@ -22,5 +25,6 @@ export async function PATCH(request: Request) {
     .from("site_settings")
     .upsert({ id: "main", settings: next, updated_at: new Date().toISOString() });
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  revalidateStorefront();
   return Response.json({ ok: true, settings: next });
 }

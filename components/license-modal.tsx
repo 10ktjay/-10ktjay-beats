@@ -5,7 +5,9 @@ import { LICENSES, STUDIO_EMAIL } from "@/lib/catalog";
 import { PRODUCER_CREDIT } from "@/lib/brand";
 import { formatPublishDate } from "@/lib/rights";
 import { cx, money } from "@/lib/format";
+import { resolveBeatTierPrice } from "@/lib/pricing";
 import type { Beat, LicenseId } from "@/lib/types";
+import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
 import { primaryButton } from "@/components/ui";
 
@@ -54,9 +56,21 @@ function LicenseDialog({
   onClose: () => void;
   onAdd: (beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => void;
 }) {
+  const { siteSettings } = useStudio();
   const [tier, setTier] = useState<LicenseId>("premium");
   const [agreed, setAgreed] = useState(false);
   const selected = LICENSES.find((item) => item.id === tier) ?? LICENSES[1];
+  const selectedPrice = resolveBeatTierPrice(
+    {
+      id: beat.id,
+      priceBasic: beat.priceBasic,
+      pricePremium: beat.pricePremium,
+      priceExclusive: beat.priceExclusive,
+      salePrice: beat.salePrice,
+    },
+    tier,
+    siteSettings,
+  );
   const exclusiveMailto = `mailto:${STUDIO_EMAIL}?subject=${encodeURIComponent(
     `Exclusive paper · ${beat.title}`,
   )}&body=${encodeURIComponent(
@@ -95,6 +109,17 @@ function LicenseDialog({
           {LICENSES.map((license) => {
             const active = license.id === tier;
             const exclusive = license.id === "exclusive";
+            const priced = resolveBeatTierPrice(
+              {
+                id: beat.id,
+                priceBasic: beat.priceBasic,
+                pricePremium: beat.pricePremium,
+                priceExclusive: beat.priceExclusive,
+                salePrice: beat.salePrice,
+              },
+              license.id,
+              siteSettings,
+            );
             return (
               <button
                 key={license.id}
@@ -111,7 +136,9 @@ function LicenseDialog({
               >
                 <span className="block text-xs font-semibold tracking-wide text-muted uppercase">{license.detail}</span>
                 <span className="mt-1 block text-sm font-semibold text-foreground">{license.name}</span>
-                <span className="mt-3 block font-display text-3xl text-gold">{money(license.price)}</span>
+                <span className="mt-3 block font-display text-3xl text-gold">
+                  <SalePrice priced={priced} amountClassName="font-display text-3xl text-gold" showLabel />
+                </span>
                 <p className="mt-2 text-xs leading-5 text-secondary">{license.blurb}</p>
 
                 <ul className="mt-4 space-y-2.5 border-t border-line pt-3 text-xs leading-5">
@@ -183,7 +210,7 @@ function LicenseDialog({
             disabled={!agreed}
             onClick={() => onAdd(beat, tier, { openCart: true })}
           >
-            Add to cart · {money(selected.price)}
+            Add to cart · {money(selectedPrice.amount)}
           </button>
         </div>
       </div>

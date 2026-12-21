@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { LICENSES, licenseById } from "@/lib/catalog";
 import { formatPublishDate } from "@/lib/rights";
+import { resolveBeatTierPrice } from "@/lib/pricing";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import type { Beat } from "@/lib/types";
@@ -11,6 +12,7 @@ import { CoverArt } from "@/components/cover-art";
 import { LicenseComparison } from "@/components/license-comparison";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { Reveal } from "@/components/reveal";
+import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
@@ -30,14 +32,16 @@ export function BeatsCatalog() {
     lastAddedId,
     promo,
     setCatalogBeats,
+    siteSettings,
   } = useStudio();
   const [genre, setGenre] = useState("All");
   const [catalog, setCatalog] = useState<Beat[]>([]);
   const [catalogLoaded, setCatalogLoaded] = useState(false);
-  const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const basic = { ...LICENSES[0], price: settings.license_basic };
-  const premium = { ...LICENSES[1], price: settings.license_premium };
-  const exclusive = { ...LICENSES[2], price: settings.license_exclusive };
+  const [settings, setSettings] = useState<SiteSettings>(siteSettings);
+  const liveSettings = { ...DEFAULT_SITE_SETTINGS, ...siteSettings, ...settings };
+  const basic = { ...LICENSES[0], price: liveSettings.license_basic };
+  const premium = { ...LICENSES[1], price: liveSettings.license_premium };
+  const exclusive = { ...LICENSES[2], price: liveSettings.license_exclusive };
 
   useEffect(() => {
     let active = true;
@@ -62,12 +66,16 @@ export function BeatsCatalog() {
   }, [setCatalogBeats]);
 
   useEffect(() => {
+    setSettings(siteSettings);
+  }, [siteSettings]);
+
+  useEffect(() => {
     let active = true;
     fetch("/api/site/content")
       .then((response) => response.json())
       .then((data: { ok?: boolean; settings?: SiteSettings }) => {
         if (!active || !data?.ok) return;
-        if (data.settings) setSettings(data.settings);
+        if (data.settings) setSettings({ ...DEFAULT_SITE_SETTINGS, ...data.settings });
       })
       .catch(() => {
         /* keep defaults */
@@ -225,7 +233,20 @@ export function BeatsCatalog() {
                       </button>
                     </div>
                     <div className="mt-3 flex items-center justify-between gap-3">
-                      <span className="text-sm font-semibold text-gold">{money(basic.price)}</span>
+                      <SalePrice
+                        priced={resolveBeatTierPrice(
+                          {
+                            id: beat.id,
+                            priceBasic: beat.priceBasic,
+                            pricePremium: beat.pricePremium,
+                            priceExclusive: beat.priceExclusive,
+                            salePrice: beat.salePrice,
+                          },
+                          "basic",
+                          liveSettings,
+                        )}
+                        amountClassName="text-sm font-semibold text-gold"
+                      />
                       <button
                         type="button"
                         className={cx(primaryButton, "h-9 px-3")}
@@ -302,7 +323,20 @@ export function BeatsCatalog() {
                         <td className="px-3 py-2 text-secondary">{beat.key}</td>
                         <td className="px-3 py-2">
                           <div className="flex flex-wrap items-center justify-end gap-2">
-                            <span className="text-sm font-semibold text-gold">{money(basic.price)}</span>
+                            <SalePrice
+                              priced={resolveBeatTierPrice(
+                                {
+                                  id: beat.id,
+                                  priceBasic: beat.priceBasic,
+                                  pricePremium: beat.pricePremium,
+                                  priceExclusive: beat.priceExclusive,
+                                  salePrice: beat.salePrice,
+                                },
+                                "basic",
+                                liveSettings,
+                              )}
+                              amountClassName="text-sm font-semibold text-gold"
+                            />
                             <button
                               type="button"
                               className={cx(primaryButton, "h-8 shrink-0 px-3")}

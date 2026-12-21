@@ -2,6 +2,20 @@ import { ALL_BOOK_PACKAGES, LICENSES } from "@/lib/catalog";
 import { PRODUCER_CREDIT, PRODUCER_NAME, STUDIO_EMAIL } from "@/lib/brand";
 import type { MixPackage } from "@/lib/types";
 
+export type SaleCategoryId = "packages" | "beats" | "packs" | "vault" | "photos";
+
+export type MasterSaleSettings = {
+  enabled: boolean;
+  /** percent = % off regular; fixed = absolute sale price for selected items */
+  mode: "percent" | "fixed";
+  percent_off: number;
+  fixed_price: number;
+  label: string;
+  /** ISO datetime local/UTC string; empty = no expiry */
+  expires_at: string;
+  selected: Record<SaleCategoryId, string[]>;
+};
+
 export type SiteSettings = {
   license_basic: number;
   license_premium: number;
@@ -18,7 +32,60 @@ export type SiteSettings = {
   notify_email: string;
   reply_email: string;
   terms_consent_copy: string;
+  master_sale: MasterSaleSettings;
 };
+
+export const SALE_CATEGORIES: Array<{ id: SaleCategoryId; label: string }> = [
+  { id: "packages", label: "Packages" },
+  { id: "beats", label: "Beats" },
+  { id: "packs", label: "Packs" },
+  { id: "vault", label: "Vault" },
+  { id: "photos", label: "Photos" },
+];
+
+export function defaultMasterSale(): MasterSaleSettings {
+  return {
+    enabled: false,
+    mode: "percent",
+    percent_off: 20,
+    fixed_price: 19.99,
+    label: "FLASH SALE",
+    expires_at: "",
+    selected: {
+      packages: [],
+      beats: [],
+      packs: [],
+      vault: [],
+      photos: [],
+    },
+  };
+}
+
+export function mergeMasterSale(raw: unknown): MasterSaleSettings {
+  const base = defaultMasterSale();
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
+  const record = raw as Record<string, unknown>;
+  if (typeof record.enabled === "boolean") base.enabled = record.enabled;
+  if (record.mode === "percent" || record.mode === "fixed") base.mode = record.mode;
+  const pct = Number(record.percent_off);
+  if (Number.isFinite(pct)) base.percent_off = Math.min(100, Math.max(0, pct));
+  const fixed = Number(record.fixed_price);
+  if (Number.isFinite(fixed)) base.fixed_price = Math.max(0, fixed);
+  if (typeof record.label === "string") base.label = record.label.trim().slice(0, 48);
+  if (typeof record.expires_at === "string") base.expires_at = record.expires_at.trim();
+  else if (record.expires_at == null) base.expires_at = "";
+  const selected = record.selected;
+  if (selected && typeof selected === "object" && !Array.isArray(selected)) {
+    const bag = selected as Record<string, unknown>;
+    for (const key of Object.keys(base.selected) as SaleCategoryId[]) {
+      const list = bag[key];
+      if (Array.isArray(list)) {
+        base.selected[key] = [...new Set(list.map((id) => String(id).trim()).filter(Boolean))];
+      }
+    }
+  }
+  return base;
+}
 
 export type SiteSection = {
   id: string;
@@ -67,6 +134,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   notify_email: "toryg54@gmail.com",
   reply_email: STUDIO_EMAIL,
   terms_consent_copy: `I confirm I own or have cleared rights to any music, footage, logos, and likenesses submitted, and will credit “${PRODUCER_CREDIT}” where required.`,
+  master_sale: defaultMasterSale(),
 };
 
 export const DEFAULT_SITE_SECTIONS: SiteSection[] = [
@@ -147,13 +215,22 @@ export function mapPackageRow(row: Record<string, unknown>): ServicePackageRow {
 }
 
 export function mergeSettings(raw: unknown): SiteSettings {
-  const base = { ...DEFAULT_SITE_SETTINGS };
+  const base: SiteSettings = {
+    ...DEFAULT_SITE_SETTINGS,
+    master_sale: defaultMasterSale(),
+  };
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return base;
   const record = raw as Record<string, unknown>;
-  for (const key of Object.keys(base) as Array<keyof SiteSettings>) {
+  for (const key of Object.keys(DEFAULT_SITE_SETTINGS) as Array<keyof SiteSettings>) {
+    if (key === "master_sale") {
+      if (record.master_sale !== undefined) {
+        base.master_sale = mergeMasterSale(record.master_sale);
+      }
+      continue;
+    }
     const value = record[key];
     if (value == null) continue;
-    if (typeof base[key] === "number") {
+    if (typeof DEFAULT_SITE_SETTINGS[key] === "number") {
       const num = Number(value);
       if (Number.isFinite(num)) (base[key] as number) = num;
     } else if (typeof value === "string") {

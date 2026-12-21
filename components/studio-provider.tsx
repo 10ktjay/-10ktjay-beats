@@ -13,8 +13,9 @@ import {
 } from "react";
 import { usePathname } from "next/navigation";
 import { AUDIO_EVENT, claimAudio, type AudioSource } from "@/lib/audio-bus";
-import { licenseById } from "@/lib/catalog";
+import { resolveBeatTierPrice } from "@/lib/pricing";
 import type { AppliedPromo } from "@/lib/promo";
+import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { Beat, BeatSection, CartItem, LicenseId } from "@/lib/types";
 import { AudioDock } from "@/components/audio-dock";
 import { CartDrawer } from "@/components/cart-drawer";
@@ -53,6 +54,8 @@ type StudioContextValue = {
   /** Live storefront queue for dock skip / shuffle (never hardcoded demos). */
   catalogBeats: Beat[];
   setCatalogBeats: (beats: Beat[]) => void;
+  /** Live OCC site settings (license sheet + master sale). */
+  siteSettings: SiteSettings;
 };
 
 const StudioContext = createContext<StudioContextValue | null>(null);
@@ -79,12 +82,31 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [catalogBeats, setCatalogBeats] = useState<Beat[]>([]);
   const [promo, setPromo] = useState<AppliedPromo | null>(null);
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
+  const settingsRef = useRef(siteSettings);
+  settingsRef.current = siteSettings;
 
   if (route !== pathname) {
     setRoute(pathname);
     setCartOpen(false);
     setLicenseBeat(null);
   }
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/site/content", { cache: "no-store" })
+      .then((res) => res.json())
+      .then((data: { ok?: boolean; settings?: SiteSettings }) => {
+        if (!active || !data?.settings) return;
+        setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...data.settings });
+      })
+      .catch(() => {
+        /* keep defaults */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const audio = audioRef.current;
@@ -238,7 +260,17 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const clearLoop = useCallback(() => setLoop(null), []);
 
   const addToCart = useCallback((beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => {
-    const tier = licenseById(license);
+    const priced = resolveBeatTierPrice(
+      {
+        id: beat.id,
+        priceBasic: beat.priceBasic,
+        pricePremium: beat.pricePremium,
+        priceExclusive: beat.priceExclusive,
+        salePrice: beat.salePrice,
+      },
+      license,
+      settingsRef.current,
+    );
     setItems((prev) => [
       ...prev.filter((item) => item.beatId !== beat.id),
       {
@@ -246,7 +278,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         title: beat.title,
         gradient: beat.gradient,
         license,
-        price: tier.price,
+        price: priced.amount,
       },
     ]);
     setLastAddedId(beat.id);
@@ -296,6 +328,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setCatalogQuery,
       catalogBeats,
       setCatalogBeats,
+      siteSettings,
     }),
     [
       track,
@@ -322,6 +355,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       closeLicense,
       catalogQuery,
       catalogBeats,
+      siteSettings,
     ],
   );
 

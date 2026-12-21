@@ -23,6 +23,12 @@ export type Beat = {
   /** ISO date (YYYY-MM-DD) when the beat was first published to the store. */
   publishedAt: string;
   sortOrder?: number;
+  /** Per-beat license overrides (USD). Null/undefined falls back to site license defaults. */
+  priceBasic?: number | null;
+  pricePremium?: number | null;
+  priceExclusive?: number | null;
+  /** Optional absolute sale override when this beat is included in an active master sale. */
+  salePrice?: number | null;
 };
 
 export type StorefrontPack = {
@@ -33,6 +39,8 @@ export type StorefrontPack = {
   fileUrl: string | null;
   createdAt: string;
   sortOrder: number;
+  price?: number | null;
+  salePrice?: number | null;
 };
 
 export type StorefrontPhoto = {
@@ -41,6 +49,8 @@ export type StorefrontPhoto = {
   imageUrl: string;
   createdAt: string;
   sortOrder: number;
+  price?: number | null;
+  salePrice?: number | null;
 };
 
 export type LicenseTerms = {

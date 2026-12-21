@@ -5,10 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BRAND_NAME, CLIP_PACKAGES, LICENSES, PACKAGES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
+import { resolveCatalogItemPrice } from "@/lib/pricing";
 import type { Beat, StorefrontPack, StorefrontPhoto } from "@/lib/types";
 import { HeroScroll } from "@/components/hero-scroll";
 import { PackageComparison } from "@/components/package-comparison";
 import { Reveal } from "@/components/reveal";
+import { SalePrice } from "@/components/sale-price";
 import { useStudio } from "@/components/studio-provider";
 import { playButton } from "@/components/ui";
 import {
@@ -226,6 +228,14 @@ export function HomeStore() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-foreground">{pack.title}</p>
                     <p className="text-[11px] text-muted">Sample pack</p>
+                    {pack.price != null && Number(pack.price) > 0 ? (
+                      <p className="mt-1 text-xs">
+                        <SalePrice
+                          priced={resolveCatalogItemPrice(pack, "packs", settings)}
+                          amountClassName="text-xs font-semibold text-gold"
+                        />
+                      </p>
+                    ) : null}
                   </div>
                   {pack.previewUrl ? (
                     <button
@@ -268,9 +278,17 @@ export function HomeStore() {
               <li key={photo.id} className="overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={photo.imageUrl} alt={photo.title} className="aspect-square w-full object-cover" />
-                <p className="truncate border-t border-white/10 px-3 py-2 text-xs font-semibold text-foreground">
-                  {photo.title}
-                </p>
+                <div className="border-t border-white/10 px-3 py-2">
+                  <p className="truncate text-xs font-semibold text-foreground">{photo.title}</p>
+                  {photo.price != null && Number(photo.price) > 0 ? (
+                    <p className="mt-0.5">
+                      <SalePrice
+                        priced={resolveCatalogItemPrice(photo, "photos", settings)}
+                        amountClassName="text-[11px] font-semibold text-gold"
+                      />
+                    </p>
+                  ) : null}
+                </div>
               </li>
             ))}
           </ul>

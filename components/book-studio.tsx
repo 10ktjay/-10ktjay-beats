@@ -13,10 +13,13 @@ import {
   packageTurnaroundLabel,
 } from "@/lib/catalog";
 import { cx, isEmail, isHttpUrl, money } from "@/lib/format";
+import { resolvePackagePrice } from "@/lib/pricing";
+import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { MixPackage } from "@/lib/types";
 import { ABPlayer } from "@/components/ab-player";
 import { PackageComparison } from "@/components/package-comparison";
 import { Reveal } from "@/components/reveal";
+import { SalePrice } from "@/components/sale-price";
 import { StudioShowcase } from "@/components/studio-showcase";
 import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
@@ -45,6 +48,7 @@ function BookStudioInner() {
   const [livePackages, setLivePackages] = useState<MixPackage[]>(ALL_BOOK_PACKAGES);
   const [popularIds, setPopularIds] = useState<string[]>(["remote-drop"]);
   const [consentCopy, setConsentCopy] = useState("");
+  const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [packageId, setPackageId] = useState<string>(tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id);
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
@@ -89,12 +93,15 @@ function BookStudioInner() {
         ok?: boolean;
         packages?: MixPackage[];
         popularIds?: string[];
-        settings?: { terms_consent_copy?: string };
+        settings?: SiteSettings;
       }) => {
         if (!active || !data?.ok) return;
         if (data.packages?.length) setLivePackages(data.packages);
         if (data.popularIds?.length) setPopularIds(data.popularIds);
-        if (data.settings?.terms_consent_copy) setConsentCopy(data.settings.terms_consent_copy);
+        if (data.settings) {
+          setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...data.settings });
+          if (data.settings.terms_consent_copy) setConsentCopy(data.settings.terms_consent_copy);
+        }
       })
       .catch(() => {
         /* keep static catalog */
@@ -119,7 +126,8 @@ function BookStudioInner() {
     livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
   const isMix = selected.category === "mix";
   const rushFee = rush ? selected.rush : 0;
-  const total = selected.price + rushFee;
+  const selectedPriced = resolvePackagePrice(selected, siteSettings);
+  const total = selectedPriced.amount + rushFee;
   const due = payment === "full" ? total : total / 2;
   const dateWarning = dateInsideWindow(date, selected.days, rush);
 
@@ -379,6 +387,7 @@ function BookStudioInner() {
               items={mixPackages.length ? mixPackages : PACKAGES}
               selectedId={packageId}
               onSelect={setPackageId}
+              settings={siteSettings}
             />
           </div>
         </>
@@ -394,6 +403,7 @@ function BookStudioInner() {
                   active={item.id === packageId}
                   onSelect={setPackageId}
                   featured={popularIds.includes(item.id)}
+                  settings={siteSettings}
                 />
               ))}
             </div>
@@ -409,6 +419,7 @@ function BookStudioInner() {
                     active={item.id === packageId}
                     onSelect={setPackageId}
                     featured={popularIds.includes(item.id)}
+                    settings={siteSettings}
                   />
                 ))}
             </div>
@@ -425,6 +436,7 @@ function BookStudioInner() {
                   active={item.id === packageId}
                   onSelect={setPackageId}
                   featured={popularIds.includes(item.id) || item.id === "remote-drop"}
+                  settings={siteSettings}
                 />
               ))}
             </div>
@@ -476,11 +488,14 @@ function BookStudioInner() {
               onChange={(event) => setPackageId(event.target.value)}
               className={inputClass}
             >
-              {catalog.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name} · {money(item.price)} · {packageTurnaroundLabel(item)}
-                </option>
-              ))}
+              {catalog.map((item) => {
+                const priced = resolvePackagePrice(item, siteSettings);
+                return (
+                  <option key={item.id} value={item.id}>
+                    {item.name} · {money(priced.amount)} · {packageTurnaroundLabel(item)}
+                  </option>
+                );
+              })}
             </select>
           </Field>
           <Field label="Desired delivery date" htmlFor="desired-date" hint="The date you want delivery.">
@@ -664,10 +679,12 @@ function PackageTable({
   items,
   selectedId,
   onSelect,
+  settings,
 }: {
   items: MixPackage[];
   selectedId: string;
   onSelect: (id: string) => void;
+  settings: SiteSettings;
 }) {
   return (
     <div className="border border-line bg-panel">
@@ -685,6 +702,7 @@ function PackageTable({
         <tbody>
           {items.map((item) => {
             const active = item.id === selectedId;
+            const priced = resolvePackagePrice(item, settings);
             return (
               <tr
                 key={item.id}
@@ -702,7 +720,9 @@ function PackageTable({
                   {packageTurnaroundLabel(item)}
                   <span className="block text-xs text-muted">rush +{money(item.rush)}</span>
                 </td>
-                <td className="px-4 py-3 text-right font-semibold text-gold">{money(item.price)}</td>
+                <td className="px-4 py-3 text-right font-semibold text-gold">
+                  <SalePrice priced={priced} amountClassName="font-semibold text-gold" />
+                </td>
               </tr>
             );
           })}
@@ -717,12 +737,15 @@ function PackageCard({
   active,
   onSelect,
   featured,
+  settings,
 }: {
   item: MixPackage;
   active: boolean;
   onSelect: (id: string) => void;
   featured?: boolean;
+  settings: SiteSettings;
 }) {
+  const priced = resolvePackagePrice(item, settings);
   return (
     <button
       type="button"
@@ -745,7 +768,9 @@ function PackageCard({
           </div>
           <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{item.summary}</p>
         </div>
-        <p className="shrink-0 font-display text-lg font-bold tracking-tight text-[#E11D2E]">{money(item.price)}</p>
+        <div className="shrink-0 text-right font-display text-lg font-bold tracking-tight text-[#E11D2E]">
+          <SalePrice priced={priced} amountClassName="font-display text-lg font-bold text-[#E11D2E]" />
+        </div>
       </div>
       <ul className="mt-4 space-y-2 text-sm text-[#D1D5DB]">
         {item.includes.map((line) => (

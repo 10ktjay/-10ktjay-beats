@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { licenseById } from "@/lib/catalog";
+import { multiBeatDiscountDollars, sheetFromSettings } from "@/lib/pricing";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
@@ -12,7 +13,7 @@ import { useStudio } from "@/components/studio-provider";
 import { Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 export function CartDrawer() {
-  const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering, promo } = useStudio();
+  const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering, promo, siteSettings } = useStudio();
   const { user } = useAuth();
   const [pending, setPending] = useState(false);
   const [note, setNote] = useState("");
@@ -20,9 +21,11 @@ export function CartDrawer() {
   const [legalName, setLegalName] = useState("");
   const [dob, setDob] = useState("");
   const hasItems = items.length > 0;
+  const sheet = sheetFromSettings(siteSettings);
   const beatTotal = items.reduce((sum, item) => sum + item.price, 0);
-  const upsell = mastering && hasItems ? 5 : 0;
-  const subtotal = beatTotal + upsell;
+  const multiBeatOff = multiBeatDiscountDollars(beatTotal, items.length, sheet.multiBeatDiscountPct);
+  const upsell = mastering && hasItems ? sheet.mastering : 0;
+  const subtotal = Math.max(0, beatTotal - multiBeatOff) + upsell;
   const discount = discountFromPromo(subtotal, promo);
   const total = Math.max(0, subtotal - discount);
 
@@ -178,7 +181,7 @@ export function CartDrawer() {
                 />
                 <span>
                   <span className="font-semibold text-foreground">Instant AI Mastering</span>
-                  <span className="text-gold"> · $5.00</span>
+                  <span className="text-gold"> · {money(sheet.mastering)}</span>
                   <span className="mt-1 block text-xs leading-5 text-muted">
                     Optional loudness pass on the leased files. Not a replacement for a studio mix.
                   </span>
@@ -205,6 +208,12 @@ export function CartDrawer() {
                 <div className="flex items-center justify-between text-sm text-secondary">
                   <span>AI mastering</span>
                   <span>{money(upsell)}</span>
+                </div>
+              ) : null}
+              {multiBeatOff > 0 ? (
+                <div className="flex items-center justify-between text-sm text-gold">
+                  <span>Multi-beat ({sheet.multiBeatDiscountPct}%)</span>
+                  <span>−{money(multiBeatOff)}</span>
                 </div>
               ) : null}
               {discount > 0 ? (

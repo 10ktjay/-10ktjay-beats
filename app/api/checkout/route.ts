@@ -1,7 +1,15 @@
 import { licenseById } from "@/lib/catalog";
 import { lookupValidNewsletterPromo } from "@/lib/newsletter-promo";
+import {
+  applySalePrice,
+  metaPrice,
+  multiBeatDiscountDollars,
+  roundMoney,
+  sheetFromSettings,
+  type LicensePriceSheet,
+} from "@/lib/pricing";
 import { normalizePromoCode } from "@/lib/promo";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
+import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import {
   dollarsToCents,
   getSiteUrl,
@@ -30,42 +38,30 @@ type ResolvedCartLine = {
   title: string;
   license: LicenseId;
   price: number;
+  regular: number;
 };
 
-async function loadLicensePriceSheet() {
-  const defaults = {
-    basic: DEFAULT_SITE_SETTINGS.license_basic,
-    premium: DEFAULT_SITE_SETTINGS.license_premium,
-    exclusive: DEFAULT_SITE_SETTINGS.license_exclusive,
-    mastering: DEFAULT_SITE_SETTINGS.mastering_addon,
-  };
+async function loadCheckoutSettings(): Promise<SiteSettings> {
   try {
     const { loadSettings } = await import("@/lib/owner-cms-server");
     const admin = createServiceRoleClient() ?? createAdminClient();
-    if (!admin) return defaults;
-    const settings = await loadSettings(admin);
-    return {
-      basic: Number(settings.license_basic) || defaults.basic,
-      premium: Number(settings.license_premium) || defaults.premium,
-      exclusive: Number(settings.license_exclusive) || defaults.exclusive,
-      mastering: Number(settings.mastering_addon) || defaults.mastering,
-    };
+    if (!admin) return DEFAULT_SITE_SETTINGS;
+    return await loadSettings(admin);
   } catch {
-    return defaults;
+    return DEFAULT_SITE_SETTINGS;
   }
 }
 
-async function resolveBeatLicensePrice(
+async function resolveBeatLicenseRegular(
   beatId: string,
   license: LicenseId,
-  sheet: Awaited<ReturnType<typeof loadLicensePriceSheet>>,
-) {
+  sheet: LicensePriceSheet,
+): Promise<{ regular: number; salePrice: number | null }> {
   const sheetPrice =
     license === "basic" ? sheet.basic : license === "premium" ? sheet.premium : sheet.exclusive;
 
-  // Prefer per-beat prices when present (uploads / beats table).
   const admin = createServiceRoleClient() ?? createAdminClient();
-  if (!admin) return sheetPrice;
+  if (!admin) return { regular: sheetPrice, salePrice: null };
 
   const bareId = beatId.startsWith("upload-") ? beatId.slice("upload-".length) : beatId;
 
@@ -76,12 +72,14 @@ async function resolveBeatLicensePrice(
       .eq("id", bareId)
       .eq("status", "published")
       .maybeSingle();
-    const meta = data?.metadata && typeof data.metadata === "object" ? (data.metadata as Record<string, unknown>) : {};
+    const meta =
+      data?.metadata && typeof data.metadata === "object"
+        ? (data.metadata as Record<string, unknown>)
+        : {};
     const key =
       license === "basic" ? "price_basic" : license === "premium" ? "price_premium" : "price_exclusive";
-    const n = Number(meta[key]);
-    if (Number.isFinite(n) && n > 0) return n;
-    return sheetPrice;
+    const n = metaPrice(meta, key);
+    return { regular: n ?? sheetPrice, salePrice: metaPrice(meta, "sale_price") };
   }
 
   const { data } = await admin
@@ -89,7 +87,7 @@ async function resolveBeatLicensePrice(
     .select("title,price_basic,price_premium,price_exclusive,is_published")
     .eq("id", bareId)
     .maybeSingle();
-  if (!data) return sheetPrice;
+  if (!data) return { regular: sheetPrice, salePrice: null };
   const col =
     license === "basic"
       ? data.price_basic
@@ -97,8 +95,10 @@ async function resolveBeatLicensePrice(
         ? data.price_premium
         : data.price_exclusive;
   const n = Number(col);
-  if (Number.isFinite(n) && n > 0) return n;
-  return sheetPrice;
+  return {
+    regular: Number.isFinite(n) && n > 0 ? roundMoney(n) : sheetPrice,
+    salePrice: null,
+  };
 }
 
 export async function POST(request: Request) {
@@ -151,18 +151,43 @@ export async function POST(request: Request) {
       }
     }
 
-    const priceSheet = await loadLicensePriceSheet();
+    const settings = await loadCheckoutSettings();
+    const priceSheet = sheetFromSettings(settings);
     const pricedItems: ResolvedCartLine[] = [];
     for (const item of items) {
-      const price = await resolveBeatLicensePrice(item.beatId, item.license, priceSheet);
-      if (!Number.isFinite(price) || price <= 0) {
+      const { regular, salePrice } = await resolveBeatLicenseRegular(item.beatId, item.license, priceSheet);
+      const priced = applySalePrice(regular, settings.master_sale, "beats", item.beatId, {
+        salePriceOverride: salePrice,
+      });
+      if (!Number.isFinite(priced.amount) || priced.amount <= 0) {
         return Response.json({ ok: false, error: "Cart prices are invalid." }, { status: 400 });
       }
       pricedItems.push({
         beatId: item.beatId,
         title: item.title.slice(0, 120),
         license: item.license,
-        price,
+        price: priced.amount,
+        regular: priced.regular,
+      });
+    }
+
+    // Apply multi-beat discount across lease lines (after per-item sale).
+    const beatSubtotal = pricedItems.reduce((sum, item) => sum + item.price, 0);
+    const multiDiscount = multiBeatDiscountDollars(
+      beatSubtotal,
+      pricedItems.length,
+      priceSheet.multiBeatDiscountPct,
+    );
+    if (multiDiscount > 0 && beatSubtotal > 0) {
+      let allocated = 0;
+      pricedItems.forEach((item, index) => {
+        if (index === pricedItems.length - 1) {
+          item.price = roundMoney(Math.max(0.5, item.price - (multiDiscount - allocated)));
+          return;
+        }
+        const share = roundMoney((item.price / beatSubtotal) * multiDiscount);
+        allocated = roundMoney(allocated + share);
+        item.price = roundMoney(Math.max(0.5, item.price - share));
       });
     }
 
