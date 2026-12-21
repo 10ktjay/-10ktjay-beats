@@ -1,6 +1,7 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
+import { syncBeatFromUpload } from "@/lib/sync-beat-from-upload";
 
 type Ctx = { params: Promise<{ id: string }> };
 const KINDS = ["beat", "pack", "vault", "photo"] as const;
@@ -65,8 +66,24 @@ export async function PATCH(request: Request, context: Ctx) {
     .single();
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+
+  let warning: string | undefined;
+  const kind = String(data.kind || "");
+  if (kind === "beat") {
+    const synced = await syncBeatFromUpload(admin, {
+      title: String(data.title || ""),
+      status: String(data.status || "draft"),
+      cover_url: data.cover_url,
+      preview_url: data.preview_url,
+      metadata: (data.metadata && typeof data.metadata === "object"
+        ? data.metadata
+        : {}) as Record<string, unknown>,
+    });
+    if (!synced.ok) warning = `Upload saved, but beats sync failed: ${synced.error}`;
+  }
+
   revalidateStorefront();
-  return Response.json({ ok: true, upload: data });
+  return Response.json({ ok: true, upload: data, warning });
 }
 
 export async function DELETE(_request: Request, context: Ctx) {

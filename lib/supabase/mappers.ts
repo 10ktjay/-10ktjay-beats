@@ -26,6 +26,9 @@ const DEFAULT_GRADIENT =
 export function mapBeatRow(row: BeatRow): Beat {
   const id = row.slug?.trim() || row.id;
   const coverUrl = row.cover_url?.trim() || null;
+  const priceBasic = row.price_basic != null ? Number(row.price_basic) : null;
+  const pricePremium = row.price_premium != null ? Number(row.price_premium) : null;
+  const priceExclusive = row.price_exclusive != null ? Number(row.price_exclusive) : null;
   return {
     id,
     title: row.title?.trim() || "Untitled Beat",
@@ -42,6 +45,10 @@ export function mapBeatRow(row: BeatRow): Beat {
         ? coverUrl
         : DEFAULT_GRADIENT,
     publishedAt: (row.created_at ?? "2026-01-01").slice(0, 10),
+    priceBasic: Number.isFinite(priceBasic) && (priceBasic as number) > 0 ? priceBasic : null,
+    pricePremium: Number.isFinite(pricePremium) && (pricePremium as number) > 0 ? pricePremium : null,
+    priceExclusive:
+      Number.isFinite(priceExclusive) && (priceExclusive as number) > 0 ? priceExclusive : null,
   };
 }
 

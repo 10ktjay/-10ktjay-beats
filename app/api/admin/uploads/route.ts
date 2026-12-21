@@ -2,6 +2,7 @@ import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { publicUrlForKey } from "@/lib/r2";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
+import { syncBeatFromUpload } from "@/lib/sync-beat-from-upload";
 
 const KINDS = ["beat", "pack", "vault", "photo"] as const;
 type UploadKind = (typeof KINDS)[number];
@@ -132,32 +133,19 @@ export async function POST(request: Request) {
   if (error) return Response.json({ ok: false, error: `Supabase uploads insert: ${error.message}` }, { status: 500 });
 
   if (kind === "beat" && status === "published") {
-    const slug =
-      title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `beat-${Date.now()}`;
-    const { error: beatError } = await admin.from("beats").upsert(
-      {
-        title,
-        slug,
-        genre: String(metadata.genre ?? "Trap"),
-        mood: String(metadata.mood ?? "Dark"),
-        bpm: Number(metadata.bpm) || 140,
-        key: String(metadata.key ?? "Am"),
-        price_basic: Number(metadata.price_basic) || 29.99,
-        price_premium: Number(metadata.price_premium) || 99.99,
-        price_exclusive: Number(metadata.price_exclusive) || 499,
-        cover_url: coverUrl,
-        preview_url: previewUrl || String(body?.fileUrl ?? "").trim() || publicUrlForKey(fileKey) || null,
-        is_published: true,
-        sort_order: Math.floor(Date.now() / 1000),
-      },
-      { onConflict: "slug" },
-    );
-    if (beatError) {
+    const synced = await syncBeatFromUpload(admin, {
+      title,
+      status,
+      cover_url: coverUrl,
+      preview_url: previewUrl || String(body?.fileUrl ?? "").trim() || publicUrlForKey(fileKey) || null,
+      metadata,
+    });
+    if (!synced.ok) {
       return Response.json(
         {
           ok: true,
           upload: data,
-          warning: `Upload saved, but beats upsert failed: ${beatError.message}`,
+          warning: `Upload saved, but beats upsert failed: ${synced.error}`,
         },
         { status: 200 },
       );

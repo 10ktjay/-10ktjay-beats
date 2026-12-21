@@ -43,6 +43,11 @@ async function resolveAudio(urlOrKey: string | null | undefined, r2Key?: string 
   return resolved || "";
 }
 
+function optionalMetaPrice(meta: Record<string, unknown>, key: string): number | null {
+  const n = metaNumber(meta, key, NaN);
+  return Number.isFinite(n) && n > 0 ? n : null;
+}
+
 function beatFromUpload(row: UploadRow, audio: string): Beat | null {
   if (!audio) return null;
   const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
@@ -68,6 +73,10 @@ function beatFromUpload(row: UploadRow, audio: string): Beat | null {
         : "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
     publishedAt: (row.created_at || new Date().toISOString()).slice(0, 10),
     sortOrder: typeof row.sort_order === "number" ? row.sort_order : 0,
+    priceBasic: optionalMetaPrice(meta, "price_basic"),
+    pricePremium: optionalMetaPrice(meta, "price_premium"),
+    priceExclusive: optionalMetaPrice(meta, "price_exclusive"),
+    salePrice: optionalMetaPrice(meta, "sale_price"),
   };
 }
 
@@ -171,6 +180,8 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       fileUrl: null,
       createdAt: row.created_at,
       sortOrder: typeof row.sort_order === "number" ? row.sort_order : 0,
+      price: optionalMetaPrice(meta, "price") ?? optionalMetaPrice(meta, "price_basic"),
+      salePrice: optionalMetaPrice(meta, "sale_price"),
     });
   }
 
@@ -192,6 +203,8 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       imageUrl,
       createdAt: row.created_at,
       sortOrder: typeof row.sort_order === "number" ? row.sort_order : 0,
+      price: optionalMetaPrice(meta, "price") ?? optionalMetaPrice(meta, "price_basic"),
+      salePrice: optionalMetaPrice(meta, "sale_price"),
     });
   }
 

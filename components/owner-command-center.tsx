@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
+import { OwnerMasterSale, type SaleCatalog } from "@/components/owner-master-sale";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
 import { OwnerNewsletterBroadcast } from "@/components/owner-newsletter-broadcast";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
@@ -14,7 +15,7 @@ import type {
   SiteSection,
   SiteSettings,
 } from "@/lib/site-cms";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
+import { DEFAULT_SITE_SETTINGS, defaultMasterSale } from "@/lib/site-cms";
 
 type TabId =
   | "pricing"
@@ -123,7 +124,16 @@ export function OwnerCommandCenter() {
   const [beats, setBeats] = useState<BeatRow[]>([]);
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [orders, setOrders] = useState<OrderRow[]>([]);
+  const [saleCatalog, setSaleCatalog] = useState<SaleCatalog>({
+    packages: [],
+    beats: [],
+    packs: [],
+    vault: [],
+    photos: [],
+  });
   const [pending, setPending] = useState(false);
+  const settingsRef = useRef(settings);
+  settingsRef.current = settings;
 
   const [newPkg, setNewPkg] = useState({
     id: "",
@@ -159,19 +169,32 @@ export function OwnerCommandCenter() {
         beats?: BeatRow[];
         bookings?: BookingRow[];
         orders?: OrderRow[];
+        saleCatalog?: SaleCatalog;
       } | null;
       if (!response.ok || !data?.ok) {
         flash("error", data?.error ?? "Could not load Owner Command Center.");
         return;
       }
       setPackages(data.packages ?? []);
-      setSettings(data.settings ?? DEFAULT_SITE_SETTINGS);
+      setSettings({
+        ...(data.settings ?? DEFAULT_SITE_SETTINGS),
+        master_sale: data.settings?.master_sale ?? defaultMasterSale(),
+      });
       setSections(data.sections ?? []);
       setFaqs(data.faqs ?? []);
       setPromos(data.promos ?? []);
       setBeats(data.beats ?? []);
       setBookings(data.bookings ?? []);
       setOrders(data.orders ?? []);
+      setSaleCatalog(
+        data.saleCatalog ?? {
+          packages: [],
+          beats: [],
+          packs: [],
+          vault: [],
+          photos: [],
+        },
+      );
     } catch {
       flash("error", "Owner CMS unreachable.");
     } finally {
@@ -217,8 +240,11 @@ export function OwnerCommandCenter() {
 
   async function saveSettings(next: SiteSettings, reset = false) {
     setPending(true);
-    const previous = settings;
-    if (!reset) setSettings(next);
+    const previous = settingsRef.current;
+    if (!reset) {
+      setSettings(next);
+      settingsRef.current = next;
+    }
     try {
       const response = await fetch("/api/owner/settings", {
         method: "PATCH",
@@ -232,13 +258,17 @@ export function OwnerCommandCenter() {
       } | null;
       if (!response.ok || !data?.ok) {
         setSettings(previous);
+        settingsRef.current = previous;
         flash("error", data?.error ?? "Could not save settings.");
         return;
       }
-      setSettings(data.settings ?? next);
+      const saved = data.settings ?? next;
+      setSettings(saved);
+      settingsRef.current = saved;
       flash("ok", reset ? "Settings reset to defaults." : "Settings saved.");
     } catch {
       setSettings(previous);
+      settingsRef.current = previous;
       flash("error", "Settings save failed.");
     } finally {
       setPending(false);
@@ -608,17 +638,38 @@ export function OwnerCommandCenter() {
                     type="number"
                     step="0.01"
                     value={settings[key]}
-                    onChange={(event) =>
-                      setSettings((prev) => ({ ...prev, [key]: Number(event.target.value) || 0 }))
-                    }
-                    onBlur={() => void saveSettings(settings)}
+                    onChange={(event) => {
+                      const value = Number(event.target.value) || 0;
+                      setSettings((prev) => {
+                        const next = { ...prev, [key]: value };
+                        settingsRef.current = next;
+                        return next;
+                      });
+                    }}
+                    onBlur={() => void saveSettings(settingsRef.current)}
                   />
                 </Field>
               ))}
             </div>
-            <button type="button" className={primaryButton} disabled={pending} onClick={() => void saveSettings(settings)}>
+            <button
+              type="button"
+              className={primaryButton}
+              disabled={pending}
+              onClick={() => void saveSettings(settingsRef.current)}
+            >
               Save license defaults
             </button>
+
+            <OwnerMasterSale
+              settings={settings}
+              saleCatalog={saleCatalog}
+              pending={pending}
+              onChange={(next) => {
+                setSettings(next);
+                settingsRef.current = next;
+              }}
+              onSave={(next) => void saveSettings(next)}
+            />
 
             <form onSubmit={createPackage} className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-3">
               <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Add package</p>
@@ -743,21 +794,66 @@ export function OwnerCommandCenter() {
               <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Catalog beats</p>
               <ul className="space-y-2">
                 {beats.map((beat) => (
-                  <li key={beat.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
-                    <div>
-                      <p className="font-medium text-[#F3F4F6]">{beat.title}</p>
-                      <p className="text-xs text-[#D1D5DB]">
-                        {beat.genre ?? "—"} · {beat.bpm ?? "—"} BPM · {beat.key ?? "—"} · Basic{" "}
-                        {money(Number(beat.price_basic ?? 0))}
-                      </p>
+                  <li key={beat.id} className="space-y-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="font-medium text-[#F3F4F6]">{beat.title}</p>
+                        <p className="text-xs text-[#D1D5DB]">
+                          {beat.genre ?? "—"} · {beat.bpm ?? "—"} BPM · {beat.key ?? "—"}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        className={ghostButton}
+                        onClick={() => void patchBeat(beat.id, { is_published: !beat.is_published })}
+                      >
+                        {beat.is_published ? "Published" : "Archived"}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className={ghostButton}
-                      onClick={() => void patchBeat(beat.id, { is_published: !beat.is_published })}
-                    >
-                      {beat.is_published ? "Published" : "Archived"}
-                    </button>
+                    <div className="grid gap-2 sm:grid-cols-3">
+                      <Field label="Basic">
+                        <input
+                          className={inputClass}
+                          type="number"
+                          step="0.01"
+                          defaultValue={Number(beat.price_basic ?? 0)}
+                          onBlur={(e) => {
+                            const value = Number(e.target.value) || 0;
+                            if (value !== Number(beat.price_basic ?? 0)) {
+                              void patchBeat(beat.id, { price_basic: value });
+                            }
+                          }}
+                        />
+                      </Field>
+                      <Field label="Premium">
+                        <input
+                          className={inputClass}
+                          type="number"
+                          step="0.01"
+                          defaultValue={Number(beat.price_premium ?? 0)}
+                          onBlur={(e) => {
+                            const value = Number(e.target.value) || 0;
+                            if (value !== Number(beat.price_premium ?? 0)) {
+                              void patchBeat(beat.id, { price_premium: value });
+                            }
+                          }}
+                        />
+                      </Field>
+                      <Field label="Exclusive">
+                        <input
+                          className={inputClass}
+                          type="number"
+                          step="0.01"
+                          defaultValue={Number(beat.price_exclusive ?? 0)}
+                          onBlur={(e) => {
+                            const value = Number(e.target.value) || 0;
+                            if (value !== Number(beat.price_exclusive ?? 0)) {
+                              void patchBeat(beat.id, { price_exclusive: value });
+                            }
+                          }}
+                        />
+                      </Field>
+                    </div>
                   </li>
                 ))}
                 {!beats.length ? <p className="text-sm text-[#D1D5DB]">No beats in Supabase yet — upload above.</p> : null}

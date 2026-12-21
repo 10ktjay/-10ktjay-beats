@@ -54,6 +54,87 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(60);
 
+    const { data: uploads } = await admin
+      .from("uploads")
+      .select("id,kind,title,status,metadata,created_at")
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false })
+      .limit(200);
+
+    const uploadRows = uploads ?? [];
+    const saleCatalog = {
+      packages: packages.map((pkg) => ({
+        id: pkg.id,
+        title: pkg.name,
+        price: pkg.price,
+        active: pkg.is_active,
+      })),
+      beats: [
+        ...uploadRows
+          .filter((row) => row.kind === "beat")
+          .map((row) => {
+            const meta =
+              row.metadata && typeof row.metadata === "object"
+                ? (row.metadata as Record<string, unknown>)
+                : {};
+            return {
+              id: `upload-${row.id}`,
+              title: String(row.title || "Untitled"),
+              price: Number(meta.price_basic) || null,
+              active: row.status === "published",
+            };
+          }),
+        ...(beats ?? []).map((beat) => ({
+          id: String(beat.id),
+          title: String(beat.title || "Untitled"),
+          price: beat.price_basic != null ? Number(beat.price_basic) : null,
+          active: beat.is_published !== false,
+        })),
+      ],
+      packs: uploadRows
+        .filter((row) => row.kind === "pack")
+        .map((row) => {
+          const meta =
+            row.metadata && typeof row.metadata === "object"
+              ? (row.metadata as Record<string, unknown>)
+              : {};
+          return {
+            id: String(row.id),
+            title: String(row.title || "Untitled"),
+            price: Number(meta.price ?? meta.price_basic) || null,
+            active: row.status === "published",
+          };
+        }),
+      vault: uploadRows
+        .filter((row) => row.kind === "vault")
+        .map((row) => {
+          const meta =
+            row.metadata && typeof row.metadata === "object"
+              ? (row.metadata as Record<string, unknown>)
+              : {};
+          return {
+            id: String(row.id),
+            title: String(row.title || "Untitled"),
+            price: Number(meta.price ?? meta.price_basic) || null,
+            active: row.status === "published",
+          };
+        }),
+      photos: uploadRows
+        .filter((row) => row.kind === "photo")
+        .map((row) => {
+          const meta =
+            row.metadata && typeof row.metadata === "object"
+              ? (row.metadata as Record<string, unknown>)
+              : {};
+          return {
+            id: String(row.id),
+            title: String(row.title || "Untitled"),
+            price: Number(meta.price ?? meta.price_basic) || null,
+            active: row.status === "published",
+          };
+        }),
+    };
+
     return Response.json({
       ok: true,
       packages,
@@ -64,6 +145,7 @@ export async function GET() {
       bookings: bookings ?? [],
       orders: orders ?? [],
       beats: beats ?? [],
+      saleCatalog,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Could not load owner CMS.";
