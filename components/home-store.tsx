@@ -11,6 +11,7 @@ import { CoverArt } from "@/components/cover-art";
 import { HeroScroll } from "@/components/hero-scroll";
 import { LicenseComparison } from "@/components/license-comparison";
 import { PromoCodeField } from "@/components/promo-code-field";
+import { Reveal } from "@/components/reveal";
 import { useStudio } from "@/components/studio-provider";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
 import {
@@ -147,17 +148,14 @@ export function HomeStore() {
       </div>
 
       {sectionVisible("hero") ? (
-      <HeroScroll className="relative overflow-hidden border-b border-white/12">
+      <HeroScroll className="relative overflow-hidden border-b border-white/[0.08]">
+        <div className="ambient-red absolute inset-0" aria-hidden="true" />
         <div
-          className="hero-scroll-layer pointer-events-none absolute inset-0 bg-gradient-to-b from-[#4A0516]/40 via-transparent to-[#050507]"
-          aria-hidden="true"
-        />
-        <div
-          className="hero-scroll-layer pointer-events-none absolute inset-x-0 bottom-0 h-[55%] px-2 sm:px-8"
+          className="hero-scroll-layer pointer-events-none absolute inset-x-0 bottom-0 h-[48%] px-2 sm:px-8"
           aria-hidden="true"
         >
           <div className="hero-wave mx-auto max-w-5xl">
-            {Array.from({ length: 22 }, (_, index) => (
+            {Array.from({ length: 18 }, (_, index) => (
               <span
                 key={index}
                 style={{
@@ -168,29 +166,29 @@ export function HomeStore() {
             ))}
           </div>
         </div>
-        <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:py-20">
-          <p className="text-xs font-semibold tracking-[0.16em] text-[#E11D2E] uppercase sm:text-sm sm:tracking-[0.2em]">
+        <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-10 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
+          <p className="text-xs font-semibold tracking-[0.18em] text-[#E11D2E] uppercase sm:text-sm">
             Leases · Mix &amp; Master · Remote Clips
           </p>
-          <h1 className="mt-3 max-w-4xl font-display text-[clamp(2.15rem,8vw,4.35rem)] leading-[0.94] font-bold tracking-tight break-words text-white">
+          <h1 className="mt-3 max-w-4xl font-display text-[clamp(2.2rem,7.5vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white">
             {settings.hero_headline || BRAND_NAME}
           </h1>
-          <p className="mt-4 max-w-xl text-base leading-7 text-[#E5E7EB] sm:text-lg">
+          <p className="mt-4 max-w-lg text-sm leading-7 text-[#CBD5E1] sm:text-base sm:leading-7">
             {settings.hero_subheadline}
           </p>
           <div className="mt-7 flex flex-wrap items-center gap-3">
+            <Link
+              href="/book"
+              className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98]"
+            >
+              Book Me
+            </Link>
             <a
               href="#catalog"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98]"
+              className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
             >
               {settings.hero_cta || "Shop leases"}
             </a>
-            <Link
-              href="/book"
-              className="inline-flex min-h-11 items-center justify-center rounded-full border border-white/15 bg-[#0D0D0D]/85 px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] backdrop-blur-xl transition hover:border-[#E11D2E]/50 hover:text-[#E11D2E]"
-            >
-              Book mix / clips
-            </Link>
           </div>
           <p className="mt-5 max-w-2xl text-[12px] leading-5 text-[#94A3B8] sm:text-xs sm:leading-6">
             <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
@@ -206,15 +204,29 @@ export function HomeStore() {
       ) : null}
 
       {sectionVisible("catalog") ? (
-      <section id="catalog" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-10">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+        <div className="editorial-section ambient-red relative">
+          <Reveal>
+            <LicenseComparison
+              prices={{
+                basic: basic.price,
+                premium: premium.price,
+                exclusive: exclusive.price,
+              }}
+            />
+          </Reveal>
+        </div>
+      ) : null}
+
+      {sectionVisible("catalog") ? (
+      <section id="catalog" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_340px]">
           <div className="min-w-0">
-            <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+            <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 className="font-display text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                   Build your order
                 </h2>
-                <p className="mt-1 text-sm text-muted">
+                <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
                   Pick Basic, Premium, or Exclusive — then filter the rack and add beats.
                 </p>
               </div>
@@ -222,7 +234,7 @@ export function HomeStore() {
                 <PriceChip label="Basic" price={basic.price} />
                 <PriceChip label="Premium" price={premium.price} />
                 <PriceChip label="Exclusive" price={exclusive.price} />
-                <a href="#compare-licenses" className="text-gold hover:underline">
+                <a href="#compare-licenses" className="text-[#E11D2E] hover:underline">
                   Compare
                 </a>
               </div>
@@ -268,7 +280,7 @@ export function HomeStore() {
                 const inCart = items.some((item) => item.beatId === beat.id);
                 const justAdded = lastAddedId === beat.id;
                 return (
-                  <li key={beat.id} className={cx("lift-card rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-4 backdrop-blur-xl", active && "border-[#C81D48]/60 shadow-[0_0_24px_rgba(158,16,50,0.25)]")}>
+                  <li key={beat.id} className={cx("editorial-card rounded-2xl border bg-[#0D0D0D]/92 p-4 backdrop-blur-xl", active ? "border-[#E11D2E]/60 shadow-[0_0_24px_rgba(225,29,46,0.22)]" : "border-white/[0.1]")}>
                     <div className="flex gap-3">
                       <CoverArt title={beat.title} gradient={beat.gradient} coverUrl={beat.coverUrl} className="h-14 w-14 shrink-0 rounded-xl" />
                       <div className="min-w-0 flex-1">
@@ -463,9 +475,9 @@ export function HomeStore() {
       ) : null}
 
       {packs.length > 0 ? (
-        <section id="packs" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-10">
-          <h2 className="font-display text-2xl font-semibold text-foreground">Packs &amp; Kits</h2>
-          <p className="mt-1 text-sm text-secondary">Published drum kits and sample packs from the Upload Center.</p>
+        <section id="packs" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
+          <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Packs &amp; Kits</h2>
+          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">Published drum kits and sample packs from the Upload Center.</p>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {packs.map((pack) => (
               <li
@@ -521,7 +533,7 @@ export function HomeStore() {
 
       {photos.length > 0 ? (
         <section id="gallery" className="mx-auto max-w-7xl scroll-mt-20 px-4 pb-12">
-          <h2 className="font-display text-2xl font-semibold text-foreground">Photo gallery</h2>
+          <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Photo gallery</h2>
           <p className="mt-1 text-sm text-secondary">Published studio stills and cover art drops.</p>
           <ul className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
             {photos.map((photo) => (
@@ -537,12 +549,11 @@ export function HomeStore() {
         </section>
       ) : null}
 
-      {sectionVisible("catalog") ? <LicenseComparison /> : null}
 
       {sectionVisible("faq") ? (
       <section className="border-t border-white/10">
         <div className="mx-auto max-w-7xl px-4 py-10">
-          <h2 className="font-display text-2xl font-semibold text-foreground">Questions</h2>
+          <h2 className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">Questions</h2>
           <div className="mt-4 divide-y divide-white/10 overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
             {faqs.map((item, index) => {
               const open = openFaq === index;

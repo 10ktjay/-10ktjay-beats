@@ -14,9 +14,11 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
-      <p className="text-xs font-semibold tracking-wide text-muted uppercase">Members</p>
-      <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Member vault</h1>
-      <p className="mt-2 text-sm text-secondary">
+      <p className="text-xs font-semibold tracking-[0.16em] text-[#E11D2E] uppercase">Members</p>
+      <h1 className="mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold tracking-[-0.035em] text-white">
+        Member vault
+      </h1>
+      <p className="mt-3 max-w-2xl text-sm leading-6 text-[#94A3B8]">
         Beat tapes, DJ mixes, and member downloads. Published releases respect your membership tier. Flip the preview
         to sample locked Insider / VIP files — that toggle does not start a subscription.
       </p>

@@ -15,6 +15,9 @@ import {
 import { cx, isEmail, isHttpUrl, money } from "@/lib/format";
 import type { MixPackage } from "@/lib/types";
 import { ABPlayer } from "@/components/ab-player";
+import { PackageComparison } from "@/components/package-comparison";
+import { Reveal } from "@/components/reveal";
+import { StudioShowcase } from "@/components/studio-showcase";
 import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
 
@@ -311,10 +314,29 @@ function BookStudioInner() {
 
       <div id="book-packages" className="scroll-mt-24" />
 
+      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)] lg:items-start">
+        <Reveal>
+          <PackageComparison
+            mixItems={(mixPackages.length ? mixPackages : PACKAGES).slice(0, 3)}
+            clipItems={clipPackages.length ? clipPackages : CLIP_PACKAGES}
+            selectedId={packageId}
+            onSelect={(id) => {
+              setPackageId(id);
+              const next = (livePackages.find((pkg) => pkg.id === id) ?? packageById(id))?.category;
+              if (next === "mix") setTab("mix");
+              else setTab("video");
+            }}
+          />
+        </Reveal>
+        <Reveal delayMs={80}>
+          <StudioShowcase />
+        </Reveal>
+      </div>
+
       {tab === "mix" ? (
         <>
-          <div className="mt-6 rounded-2xl border border-line bg-panel p-4 sm:p-5">
-            <h2 className="font-display text-lg font-semibold text-foreground">Prep checklist</h2>
+          <div className="mt-8 rounded-2xl border border-white/[0.1] bg-[#0D0D0D]/90 p-4 backdrop-blur-xl sm:p-5">
+            <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-white">Prep checklist</h2>
             <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
               <li>
                 Export tracked-out stems or a stereo bounce as 24-bit WAV (48 kHz preferred) from Avid Pro Tools, FL
@@ -699,22 +721,24 @@ function PackageCard({
       type="button"
       onClick={() => onSelect(item.id)}
       className={cx(
-        "rounded-2xl border border-white/12 bg-[#0f0f13]/88 p-5 text-left backdrop-blur-xl transition sm:p-6",
+        "editorial-card rounded-2xl border bg-[#0D0D0D]/92 p-5 text-left backdrop-blur-xl sm:p-6",
         active || featured
-          ? "border-[#C81D48] shadow-[0_0_24px_rgba(158,16,50,0.22)]"
-          : "hover:border-[#C81D48]/40",
+          ? "border-[#E11D2E] shadow-[0_0_24px_rgba(225,29,46,0.22)]"
+          : "border-white/[0.1]",
         featured && "sm:col-span-2",
       )}
     >
       <div className="flex items-start justify-between gap-3">
-        <div>
+        <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <p className={cx("font-semibold text-white", (active || featured) && "text-[#C81D48]")}>{item.name}</p>
+            <p className={cx("font-display text-base font-bold tracking-[-0.02em] text-white", (active || featured) && "text-[#E11D2E]")}>
+              {item.name}
+            </p>
             {featured ? <PopularBadge /> : null}
           </div>
-          <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">{item.summary}</p>
+          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{item.summary}</p>
         </div>
-        <p className="shrink-0 text-lg font-semibold text-[#C81D48]">{money(item.price)}</p>
+        <p className="shrink-0 font-display text-lg font-bold tracking-tight text-[#E11D2E]">{money(item.price)}</p>
       </div>
       <ul className="mt-4 space-y-2 text-sm text-[#D1D5DB]">
         {item.includes.map((line) => (
