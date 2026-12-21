@@ -7,6 +7,7 @@ import {
   sendOwnerCopy,
 } from "@/lib/owner-notify";
 import { sendEmail } from "@/lib/resend";
+import { buildPurchaseOrderEmail } from "@/lib/purchase-email";
 import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { sendOwnerAlert } from "@/lib/owner-alerts";
@@ -329,30 +330,35 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       ]),
     }).catch((err) => console.error("[owner-copy:cart]", err));
 
-    // Buyer confirmation — no DOB / legal name / split sheets (owner-only).
+    // Buyer confirmation — no DOB / legal name / split sheets / R2 signed URLs (owner-only / account-gated).
+    // Resend failures are logged only — never fail the Stripe webhook. Idempotent via stripe_events + Resend key.
     if (buyerEmail) {
-      await sendEmail({
-        to: buyerEmail,
-        subject: `${BRAND_NAME} order confirmed · ${orderNumber}`,
-        text: formatOwnerBlock([
-          `Thanks for your order from ${BRAND_NAME}.`,
-          "",
-          `Order: ${orderNumber}`,
-          `Total paid: ${paid}`,
-          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
-          "",
-          "Items:",
-          ...(labels.length ? labels.map((label, index) => `  ${index + 1}. ${label}`) : ["  (see Stripe receipt)"]),
-          "",
-          `License terms: ${siteUrl}/licensing`,
-          `Refunds: ${siteUrl}/refund-policy`,
-          `Studio account / downloads: ${siteUrl}/studio?tab=orders`,
-          "",
-          "If a file is corrupt or the wrong beat, reply within 24 hours with your order number.",
-          "",
-          `— ${BRAND_NAME}`,
-        ]),
-      }).catch((err) => console.error("[buyer-email:cart]", err));
+      const purchaseEmail = buildPurchaseOrderEmail({
+        orderNumber,
+        paidLabel: paid,
+        items: labels.map((label, index) => ({
+          label,
+          price: items[index]?.price,
+        })),
+        siteUrl,
+        receiptUrl,
+      });
+      try {
+        const result = await sendEmail({
+          to: buyerEmail,
+          subject: purchaseEmail.subject,
+          text: purchaseEmail.text,
+          html: purchaseEmail.html,
+          idempotencyKey: purchaseEmail.idempotencyKey,
+        });
+        if (!result.ok) {
+          console.error("[buyer-email:cart] Resend failed", result.error);
+        } else if (result.stubbed) {
+          console.info("[buyer-email:cart] Resend stubbed (missing API key)");
+        }
+      } catch (err) {
+        console.error("[buyer-email:cart]", err instanceof Error ? err.message : err);
+      }
     }
 
     return;

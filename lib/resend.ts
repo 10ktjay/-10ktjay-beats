@@ -9,6 +9,8 @@ export type SendEmailInput = {
   html?: string;
   replyTo?: string;
   headers?: Record<string, string>;
+  /** Resend idempotency key — safe on Stripe webhook retries. */
+  idempotencyKey?: string;
 };
 
 export type SendEmailResult =
@@ -72,15 +74,23 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
 
   try {
     const resend = new Resend(apiKey);
-    const { data, error } = await resend.emails.send({
-      from,
-      to: recipients,
-      subject: input.subject,
-      text: branded.text,
-      html: branded.html,
-      replyTo: input.replyTo,
-      headers: input.headers,
-    });
+    const headers = { ...(input.headers ?? {}) };
+    const idempotencyKey = input.idempotencyKey?.trim();
+    if (idempotencyKey && !headers["Idempotency-Key"]) {
+      headers["Idempotency-Key"] = idempotencyKey;
+    }
+    const { data, error } = await resend.emails.send(
+      {
+        from,
+        to: recipients,
+        subject: input.subject,
+        text: branded.text,
+        html: branded.html,
+        replyTo: input.replyTo,
+        headers: Object.keys(headers).length ? headers : undefined,
+      },
+      idempotencyKey ? { idempotencyKey } : undefined,
+    );
 
     if (error) {
       console.error("[resend:error]", error.message);

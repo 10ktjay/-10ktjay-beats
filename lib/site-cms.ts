@@ -271,7 +271,7 @@ export const DEFAULT_FAQS: Array<{
     category: "payments-support",
     question: "Where do my files go after checkout?",
     answer:
-      "After a successful payment, downloads unlock instantly in Your studio (/studio) under Library and Orders. Re-download anytime from those tabs. Promo codes apply at checkout when active; membership discounts appear when you are signed in.",
+      "Right after checkout, you'll get instant access to your files on the confirmation screen and inside your Account downloads anytime. We also email you a receipt with a direct Download Your Files link—no oversized email attachments to worry about.",
     sort_order: 10,
   },
   {
