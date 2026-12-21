@@ -10,6 +10,10 @@ export function revalidateStorefront() {
     revalidatePath("/book");
     revalidatePath("/api/catalog");
     revalidatePath("/api/video-previews");
+    // Layout-level bust so nested vault RSC trees drop stale release lists.
+    revalidatePath("/", "layout");
+    revalidatePath("/vault", "page");
+    revalidatePath("/members/vault", "page");
   } catch (err) {
     console.info("[revalidate:storefront]", err instanceof Error ? err.message : err);
   }

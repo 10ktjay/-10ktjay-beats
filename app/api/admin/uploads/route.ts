@@ -209,15 +209,19 @@ export async function POST(request: Request) {
   }
 
   if (kind === "vault" && status === "published") {
-    const { error: releaseError } = await admin.from("releases").insert({
-      creator_id: auth.profile.id,
-      title,
-      type: String(metadata.release_type ?? "beat_tape"),
-      cover_url: coverUrl,
-      release_date: new Date().toISOString().slice(0, 10),
-      min_tier: String(metadata.min_tier ?? "free"),
-      is_published: true,
-    });
+    const { data: releaseRow, error: releaseError } = await admin
+      .from("releases")
+      .insert({
+        creator_id: auth.profile.id,
+        title,
+        type: String(metadata.release_type ?? "beat_tape"),
+        cover_url: coverUrl,
+        release_date: new Date().toISOString().slice(0, 10),
+        min_tier: String(metadata.min_tier ?? "free"),
+        is_published: true,
+      })
+      .select("id")
+      .single();
     if (releaseError) {
       return Response.json(
         {
@@ -227,6 +231,19 @@ export async function POST(request: Request) {
         },
         { status: 200 },
       );
+    }
+    // Link upload ↔ release so Hide/Delete can update the row /vault reads.
+    if (releaseRow?.id) {
+      const linkedMeta = { ...metadata, release_id: releaseRow.id };
+      const { error: linkError } = await admin
+        .from("uploads")
+        .update({ metadata: linkedMeta })
+        .eq("id", data.id);
+      if (linkError) {
+        console.error("[uploads:vault] release_id link failed:", linkError.message);
+      } else {
+        metadata = linkedMeta;
+      }
     }
   }
 

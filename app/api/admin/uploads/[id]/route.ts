@@ -6,7 +6,21 @@ import { applyPreviewClipValidation, previewClipChanged } from "@/lib/preview-cl
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 import { syncBeatFromUpload } from "@/lib/sync-beat-from-upload";
 import { syncBeatVisibilityFromUpload } from "@/lib/sync-beat-visibility";
+import { syncReleaseVisibilityFromUpload } from "@/lib/sync-release-visibility";
 import { hidePatch, restorePatch, softDeleteUploadPatch } from "@/lib/visibility";
+
+function releaseMetaFromUpload(row: {
+  title?: string | null;
+  metadata?: Record<string, unknown> | null;
+}) {
+  const meta =
+    row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : {};
+  return {
+    title: String(row.title || ""),
+    releaseId: typeof meta.release_id === "string" ? meta.release_id : null,
+    releaseType: typeof meta.release_type === "string" ? meta.release_type : null,
+  };
+}
 
 type Ctx = { params: Promise<{ id: string }> };
 const KINDS = ["beat", "pack", "vault", "photo"] as const;
@@ -105,9 +119,21 @@ export async function PATCH(request: Request, context: Ctx) {
       return Response.json({ ok: false, error: `${error.message}${hint}` }, { status: 500 });
     }
 
-    if (String(data.kind || "") === "beat") {
+    const kind = String(data.kind || existing.kind || "");
+    if (kind === "beat") {
       await syncBeatVisibilityFromUpload(admin, {
         title: String(data.title || existing.title || ""),
+        action: hiding ? "hide" : "restore",
+      });
+    }
+    if (kind === "vault") {
+      const releaseMeta = releaseMetaFromUpload({
+        title: data.title || existing.title,
+        metadata:
+          (data.metadata as Record<string, unknown> | null | undefined) ?? existing.metadata ?? null,
+      });
+      await syncReleaseVisibilityFromUpload(admin, {
+        ...releaseMeta,
         action: hiding ? "hide" : "restore",
       });
     }
@@ -345,6 +371,12 @@ export async function DELETE(request: Request, context: Ctx) {
   if (String(row.kind || "") === "beat") {
     await syncBeatVisibilityFromUpload(admin, {
       title: String(row.title || ""),
+      action: "delete",
+    });
+  }
+  if (String(row.kind || "") === "vault") {
+    await syncReleaseVisibilityFromUpload(admin, {
+      ...releaseMetaFromUpload(row),
       action: "delete",
     });
   }
