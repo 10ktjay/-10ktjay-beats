@@ -1,9 +1,9 @@
 import type { Beat, BeatSection } from "@/lib/types";
+import { PREVIEW_CLIP_SECONDS, resolvePreviewWindow } from "@/lib/previewClip";
 
-function clampSeek(sec: number, duration: number) {
-  if (!Number.isFinite(sec) || sec < 0) return 0;
-  if (!Number.isFinite(duration) || duration <= 0) return sec;
-  return Math.min(sec, Math.max(0, duration - 1));
+function clampWithin(sec: number, min: number, max: number) {
+  if (!Number.isFinite(sec)) return min;
+  return Math.min(Math.max(min, sec), Math.max(min, max));
 }
 
 function metaSec(value: unknown): number | null {
@@ -27,37 +27,63 @@ export function sectionSecsFromMeta(meta: Record<string, unknown> | null | undef
 
 /**
  * Per-beat Intro / Hook / Verse starts.
- * Uses API markers when present; otherwise duration fallbacks 0 / ~18% / ~38%,
- * clamped to duration - 1.
+ * Uses API markers when present; otherwise window-relative fallbacks ~0 / ~18% / ~38%.
+ * Storefront unpaid previews (`clip` default true) keep markers inside the 45s window.
  */
 export function resolveBeatSections(
-  beat: Pick<Beat, "introSec" | "hookSec" | "verseSec"> | null | undefined,
+  beat: Pick<
+    Beat,
+    | "introSec"
+    | "hookSec"
+    | "verseSec"
+    | "previewStartSec"
+    | "previewWindowMode"
+    | "durationSec"
+  > | null | undefined,
   duration: number,
+  options?: { clip?: boolean },
 ): BeatSection[] {
   const d = Number.isFinite(duration) && duration > 0 ? duration : 0;
-  const introRaw = beat?.introSec != null && Number.isFinite(beat.introSec) ? beat.introSec : 0;
+  const useClip = options?.clip !== false;
+  const window = useClip
+    ? resolvePreviewWindow(
+        {
+          previewMode: beat?.previewWindowMode,
+          previewStartSec: beat?.previewStartSec,
+          durationSec: beat?.durationSec,
+        },
+        d,
+      )
+    : {
+        start: 0,
+        end: d > 0 ? d : PREVIEW_CLIP_SECONDS,
+        duration: d,
+      };
+
+  const rangeStart = window.start;
+  const rangeEnd = window.end;
+  const rangeLen = Math.max(0.5, rangeEnd - rangeStart);
+
+  const introRaw =
+    beat?.introSec != null && Number.isFinite(beat.introSec) ? beat.introSec : rangeStart;
   const hookRaw =
     beat?.hookSec != null && Number.isFinite(beat.hookSec)
       ? beat.hookSec
-      : d > 0
-        ? d * 0.18
-        : 3.5;
+      : rangeStart + rangeLen * 0.18;
   const verseRaw =
     beat?.verseSec != null && Number.isFinite(beat.verseSec)
       ? beat.verseSec
-      : d > 0
-        ? d * 0.38
-        : 8;
+      : rangeStart + rangeLen * 0.38;
 
-  const intro = clampSeek(introRaw, d);
-  const hook = clampSeek(hookRaw, d);
-  const verse = clampSeek(verseRaw, d);
-  const end = d > 0 ? d : Math.max(verse, hook, intro) + 1;
+  const maxMark = Math.max(rangeStart, rangeEnd - 1);
+  const intro = clampWithin(introRaw, rangeStart, maxMark);
+  const hook = clampWithin(hookRaw, rangeStart, maxMark);
+  const verse = clampWithin(verseRaw, rangeStart, maxMark);
 
   return [
     { id: "intro", label: "Intro", start: intro, end: Math.max(hook, intro + 0.5) },
     { id: "hook", label: "Hook", start: hook, end: Math.max(verse, hook + 0.5) },
-    { id: "verse", label: "Verse", start: verse, end },
+    { id: "verse", label: "Verse", start: verse, end: rangeEnd },
   ];
 }
 

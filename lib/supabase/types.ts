@@ -45,6 +45,22 @@ export type BeatRow = {
   is_published?: boolean | null;
   sort_order?: number | null;
   is_featured?: boolean | null;
+  preview_start_sec?: number | null;
+  preview_mode?: "first45" | "manual" | "auto" | string | null;
+};
+
+export type TrackRow = {
+  id: string;
+  release_id: string;
+  track_number: number;
+  title: string;
+  duration_sec: number | null;
+  r2_audio_key: string | null;
+  waveform_json: unknown;
+  allow_offline_download: boolean;
+  created_at: string | null;
+  preview_start_sec?: number | null;
+  preview_mode?: "first45" | "manual" | "auto" | string | null;
 };
 
 export type OrderRow = {

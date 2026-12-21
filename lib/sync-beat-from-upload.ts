@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { normalizePreviewClipMeta } from "@/lib/previewClip";
 
 /** Upsert the `beats` catalog row from an uploads beat so checkout/table IDs stay in sync. */
 export async function syncBeatFromUpload(
@@ -19,6 +20,7 @@ export async function syncBeatFromUpload(
   const title = row.title.trim() || "Untitled Beat";
   const slug =
     title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || `beat-${Date.now()}`;
+  const clip = normalizePreviewClipMeta(meta);
 
   const { error } = await admin.from("beats").upsert(
     {
@@ -35,6 +37,8 @@ export async function syncBeatFromUpload(
       preview_url: row.preview_url ?? null,
       is_published: true,
       sort_order: Math.floor(Date.now() / 1000),
+      preview_start_sec: clip.preview_start_sec,
+      preview_mode: clip.preview_mode,
     },
     { onConflict: "slug" },
   );

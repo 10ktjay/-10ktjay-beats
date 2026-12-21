@@ -1,11 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { isOwnerAccount } from "@/lib/auth/permissions";
 import { formatHttpError, uploadFileDirectToR2 } from "@/lib/admin-upload-client";
 import type { R2Folder } from "@/lib/r2";
 import { useAuth } from "@/components/auth-provider";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
+import {
+  PreviewClipControls,
+  previewClipFromMeta,
+  type PreviewClipValue,
+} from "@/components/preview-clip-controls";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 type UploadKind = "beat" | "pack" | "vault" | "photo";
@@ -51,6 +56,11 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [preview, setPreview] = useState<File | null>(null);
   const [layersPreview, setLayersPreview] = useState<File | null>(null);
   const [previewModeEnabled, setPreviewModeEnabled] = useState(false);
+  const [previewClip, setPreviewClip] = useState<PreviewClipValue>({
+    mode: "first45",
+    startSec: 0,
+    durationSec: null,
+  });
   const [isFreebie, setIsFreebie] = useState(false);
   const [uploads, setUploads] = useState<UploadRow[]>([]);
   const [error, setError] = useState("");
@@ -72,6 +82,11 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [editItemPrice, setEditItemPrice] = useState("");
   const [editSalePrice, setEditSalePrice] = useState("");
   const [editPreviewModeEnabled, setEditPreviewModeEnabled] = useState(false);
+  const [editPreviewClip, setEditPreviewClip] = useState<PreviewClipValue>({
+    mode: "first45",
+    startSec: 0,
+    durationSec: null,
+  });
   const [editIsFreebie, setEditIsFreebie] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
 
@@ -96,6 +111,18 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   useEffect(() => {
     void load();
   }, [load]);
+
+  const uploadPreviewAudioUrl = useMemo(() => {
+    const source = preview ?? (file && file.type.startsWith("audio/") ? file : null);
+    if (!source) return null;
+    return URL.createObjectURL(source);
+  }, [preview, file]);
+
+  useEffect(() => {
+    return () => {
+      if (uploadPreviewAudioUrl) URL.revokeObjectURL(uploadPreviewAudioUrl);
+    };
+  }, [uploadPreviewAudioUrl]);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -134,6 +161,11 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     }
     if (kind === "beat") {
       metadata.preview_mode_enabled = previewModeEnabled;
+    }
+    if (kind === "beat" || kind === "pack" || kind === "vault") {
+      metadata.preview_mode = previewClip.mode;
+      metadata.preview_start_sec = previewClip.startSec;
+      if (previewClip.durationSec != null) metadata.duration_sec = previewClip.durationSec;
     }
 
     abortRef.current?.abort();
@@ -237,6 +269,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       setPreview(null);
       setLayersPreview(null);
       setPreviewModeEnabled(false);
+      setPreviewClip({ mode: "first45", startSec: 0, durationSec: null });
       setIsFreebie(false);
       setProgressPct(100);
       setProgressLabel("");
@@ -272,6 +305,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     setEditItemPrice(String(meta.price ?? meta.price_basic ?? ""));
     setEditSalePrice(meta.sale_price != null && meta.sale_price !== "" ? String(meta.sale_price) : "");
     setEditPreviewModeEnabled(meta.preview_mode_enabled === true || meta.preview_mode === true);
+    setEditPreviewClip(previewClipFromMeta(meta));
     setEditIsFreebie(meta.is_freebie === true || meta.freebie === true);
   }
 
@@ -293,6 +327,10 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         if (editSalePrice.trim()) metadata.sale_price = Number(editSalePrice) || 0;
         else delete metadata.sale_price;
         metadata.preview_mode_enabled = editPreviewModeEnabled;
+        metadata.preview_mode = editPreviewClip.mode;
+        metadata.preview_start_sec = editPreviewClip.startSec;
+        if (editPreviewClip.durationSec != null) metadata.duration_sec = editPreviewClip.durationSec;
+        else delete metadata.duration_sec;
       } else {
         if (editItemPrice.trim()) metadata.price = Number(editItemPrice) || 0;
         else delete metadata.price;
@@ -304,6 +342,10 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
           metadata.genre = editGenre;
           metadata.is_freebie = editIsFreebie;
           metadata.preview_mode_enabled = editPreviewModeEnabled;
+          metadata.preview_mode = editPreviewClip.mode;
+          metadata.preview_start_sec = editPreviewClip.startSec;
+          if (editPreviewClip.durationSec != null) metadata.duration_sec = editPreviewClip.durationSec;
+          else delete metadata.duration_sec;
         }
       }
       const response = await fetch(`/api/admin/uploads/${editing.id}`, {
@@ -570,6 +612,12 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
                 />
                 Enable Preview Mode toggle (Full Mix / Isolated Layers)
               </label>
+              <PreviewClipControls
+                value={previewClip}
+                onChange={setPreviewClip}
+                audioUrl={uploadPreviewAudioUrl}
+                disabled={pending}
+              />
             </>
           ) : null}
 
@@ -810,15 +858,23 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
             </div>
           )}
           {editKind === "beat" || editKind === "pack" || editKind === "vault" ? (
-            <label className="flex items-center gap-2 text-sm text-secondary">
-              <input
-                type="checkbox"
-                className="h-4 w-4 accent-gold"
-                checked={editPreviewModeEnabled}
-                onChange={(e) => setEditPreviewModeEnabled(e.target.checked)}
+            <>
+              <label className="flex items-center gap-2 text-sm text-secondary">
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-gold"
+                  checked={editPreviewModeEnabled}
+                  onChange={(e) => setEditPreviewModeEnabled(e.target.checked)}
+                />
+                Preview Mode enabled (Full Mix / Isolated Layers)
+              </label>
+              <PreviewClipControls
+                value={editPreviewClip}
+                onChange={setEditPreviewClip}
+                audioUrl={editing?.preview_url ?? null}
+                disabled={editSaving}
               />
-              Preview Mode enabled (Full Mix / Isolated Layers)
-            </label>
+            </>
           ) : null}
           {editKind === "pack" || editKind === "vault" ? (
             <label className="flex items-center gap-2 text-sm text-secondary">

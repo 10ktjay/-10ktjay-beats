@@ -1,5 +1,6 @@
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import { sectionSecsFromMeta } from "@/lib/audio-sections";
+import { normalizePreviewClipMeta } from "@/lib/previewClip";
 import { mapBeatRow } from "@/lib/supabase/mappers";
 import type { BeatRow } from "@/lib/supabase/types";
 import { publicUrlForKey, resolvePlayableUrl } from "@/lib/r2";
@@ -63,9 +64,10 @@ function beatFromUpload(
   const mood = metaString(meta, "mood", "Dark");
   const previewModeEnabled =
     meta.preview_mode_enabled === true ||
-    meta.preview_mode === true ||
+    meta.preview_mode === true /* legacy boolean */ ||
     Boolean(layersAudio);
   const marks = sectionSecsFromMeta(meta);
+  const clip = normalizePreviewClipMeta(meta);
   return {
     id: `upload-${row.id}`,
     title: row.title.trim() || "Untitled Beat",
@@ -80,6 +82,9 @@ function beatFromUpload(
     clubAudio,
     vocalAudio,
     previewModeEnabled: previewModeEnabled && Boolean(layersAudio),
+    previewStartSec: clip.preview_start_sec,
+    previewWindowMode: clip.preview_mode,
+    durationSec: clip.duration_sec,
     introSec: marks.introSec,
     hookSec: marks.hookSec,
     verseSec: marks.verseSec,
@@ -164,30 +169,44 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
 
   let beatsFromTable: Beat[] = [];
   try {
-    let query = client
+    const beatSelectWithClip =
+      "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order,preview_start_sec,preview_mode";
+    const beatSelectCore =
+      "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order";
+
+    // Prefer published + clip cols; retry without clip cols / filter if schema lags.
+    let rows: BeatRow[] = [];
+    const publishedWithClip = await client
       .from("beats")
-      .select(
-        "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order",
-      )
+      .select(beatSelectWithClip)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false })
-      .limit(100);
+      .limit(100)
+      .eq("is_published", true);
 
-    // Prefer published-only when the column exists; retry without filter if schema lacks it.
-    const published = await query.eq("is_published", true);
-    let rows: BeatRow[] = [];
-    if (published.error) {
-      const fallback = await client
-        .from("beats")
-        .select(
-          "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url",
-        )
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (fallback.error) throw fallback.error;
-      rows = (fallback.data ?? []) as BeatRow[];
+    if (!publishedWithClip.error) {
+      rows = (publishedWithClip.data ?? []) as BeatRow[];
     } else {
-      rows = (published.data ?? []) as BeatRow[];
+      const publishedCore = await client
+        .from("beats")
+        .select(beatSelectCore)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false })
+        .limit(100)
+        .eq("is_published", true);
+      if (!publishedCore.error) {
+        rows = (publishedCore.data ?? []) as BeatRow[];
+      } else {
+        const fallback = await client
+          .from("beats")
+          .select(
+            "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url",
+          )
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (fallback.error) throw fallback.error;
+        rows = (fallback.data ?? []) as BeatRow[];
+      }
     }
 
     const mappedBeats: Beat[] = [];
@@ -234,6 +253,7 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
     const previewModeEnabled =
       (meta.preview_mode_enabled === true || meta.preview_mode === true || Boolean(layersPreviewUrl)) &&
       Boolean(layersPreviewUrl);
+    const clip = normalizePreviewClipMeta(meta);
     const price = optionalMetaPrice(meta, "price") ?? optionalMetaPrice(meta, "price_basic");
     const isFreebie =
       (meta.is_freebie === true || meta.freebie === true) && (price == null || price <= 0);
@@ -246,6 +266,9 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       previewUrl: (await resolveAudio(row.preview_url, previewKey)) || null,
       layersPreviewUrl,
       previewModeEnabled,
+      previewStartSec: clip.preview_start_sec,
+      previewWindowMode: clip.preview_mode,
+      durationSec: clip.duration_sec,
       // Masters never ship on the public catalog — fulfill via post-payment / freebie unlock only.
       fileUrl: null,
       createdAt: row.created_at,
