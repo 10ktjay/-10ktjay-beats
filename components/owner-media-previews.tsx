@@ -9,6 +9,7 @@ import {
   type VideoPreviewCategory,
 } from "@/lib/video-previews";
 import { formatHttpError, uploadFileDirectToR2 } from "@/lib/admin-upload-client";
+import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 type AbDemo = {
@@ -21,7 +22,26 @@ type AbDemo = {
   created_at: string;
 };
 
-export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
+type MediaSub = "ab" | "video" | "library";
+
+export function OwnerMediaPreviews({
+  compact,
+  sub: controlledSub,
+  onSubChange,
+}: {
+  compact?: boolean;
+  sub?: string;
+  onSubChange?: (id: string) => void;
+}) {
+  const [localSub, setLocalSub] = useState<MediaSub>("ab");
+  const sub: MediaSub =
+    controlledSub === "ab" || controlledSub === "video" || controlledSub === "library"
+      ? controlledSub
+      : localSub;
+  const setSub = (id: string) => {
+    if (onSubChange) onSubChange(id);
+    else if (id === "ab" || id === "video" || id === "library") setLocalSub(id);
+  };
   const [previews, setPreviews] = useState<VideoPreview[]>([]);
   const [demos, setDemos] = useState<AbDemo[]>([]);
   const [error, setError] = useState("");
@@ -368,23 +388,38 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
     "block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white";
 
   return (
-    <section className="rounded-2xl border border-white/15 bg-[#0d0d11]/88 p-5 backdrop-blur-xl">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-semibold tracking-[0.16em] text-[#FF5C7C] uppercase">Master Owner</p>
-          <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Media Previews</h2>
-          <p className="mt-1 max-w-2xl text-sm text-secondary">
-            Upload A/B deck audio and video/clip showcase samples. Featured videos appear on{" "}
-            <Link href="/book?tab=video" className="font-semibold text-[#FF5C7C] hover:underline">
-              Book Me → Video Production &amp; Clips
-            </Link>
-            .
-          </p>
+    <section
+      className={
+        compact
+          ? "space-y-4"
+          : "rounded-2xl border border-white/15 bg-[#0d0d11]/88 p-5 backdrop-blur-xl"
+      }
+    >
+      {!compact ? (
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold tracking-[0.16em] text-[#E11D2E] uppercase">Master Owner</p>
+            <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Media Previews</h2>
+            <p className="mt-1 max-w-2xl text-sm text-secondary">
+              Upload A/B deck audio and video/clip showcase samples. Featured videos appear on{" "}
+              <Link href="/book?tab=video" className="font-semibold text-[#E11D2E] hover:underline">
+                Book Me → Video Production &amp; Clips
+              </Link>
+              .
+            </p>
+          </div>
+          <button type="button" className={ghostButton + " h-9 px-3 text-xs"} onClick={() => void load()}>
+            Refresh
+          </button>
         </div>
-        <button type="button" className={ghostButton + " h-9 px-3 text-xs"} onClick={() => void load()}>
-          Refresh
-        </button>
-      </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Media Previews</p>
+          <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void load()}>
+            Refresh
+          </button>
+        </div>
+      )}
 
       {error ? (
         <div className="mt-4">
@@ -397,7 +432,24 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
         </div>
       ) : null}
 
-      <div className={`mt-5 grid gap-4 ${compact ? "lg:grid-cols-1" : "lg:grid-cols-2"}`}>
+      <div className="mt-4 space-y-4">
+        <OccSubTabBar
+          aria-label="Media preview sections"
+          items={[
+            { id: "ab", label: "A/B Audio", shortLabel: "A/B", badge: String(demos.length) },
+            { id: "video", label: "Video Upload", shortLabel: "Video" },
+            {
+              id: "library",
+              label: "Video Library",
+              shortLabel: "Library",
+              badge: String(previews.length),
+            },
+          ]}
+          value={sub}
+          onChange={setSub}
+        />
+
+        <OccSubPanel when="ab" active={sub}>
         <form onSubmit={onUploadAb} className="space-y-3 rounded-2xl border border-white/15 bg-black/30 p-4">
           <h3 className="font-display text-lg font-semibold text-foreground">Upload A/B Audio Pair</h3>
           <p className="text-xs text-secondary">Deck A Raw + Deck B Mastered → R2 + active `ab_demos` row.</p>
@@ -475,7 +527,9 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
             </ul>
           ) : null}
         </form>
+        </OccSubPanel>
 
+        <OccSubPanel when="video" active={sub}>
         <form onSubmit={onUploadVideo} className="space-y-3 rounded-2xl border border-white/15 bg-black/30 p-4">
           <h3 className="font-display text-lg font-semibold text-foreground">Upload Video / Clip Preview</h3>
           <p className="text-xs text-secondary">MP4/WebM to R2 or external URL → `video_previews`.</p>
@@ -564,61 +618,64 @@ export function OwnerMediaPreviews({ compact }: { compact?: boolean }) {
             ) : null}
           </div>
         </form>
-      </div>
+        </OccSubPanel>
 
-      <div className="mt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-display text-lg font-semibold text-foreground">Uploaded video previews</h3>
-          <Link href="/book?tab=video" className="text-sm font-semibold text-[#FF5C7C] hover:underline">
-            Verify on /book → Video
-          </Link>
-        </div>
-        <ul className="mt-3 space-y-2">
-          {previews.length === 0 ? (
-            <li className="rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-muted">
-              No video previews yet.
-            </li>
-          ) : (
-            previews.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-3 py-3"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-semibold text-foreground">{item.title}</p>
-                  <p className="text-xs text-secondary">
-                    {item.category} · {item.aspect_ratio} · {item.is_featured ? "Featured" : "Hidden"}
-                  </p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => openEditPreview(item)}>
-                    Edit
-                  </button>
-                  <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void movePreview(item.id, "up")}>
-                    ↑
-                  </button>
-                  <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void movePreview(item.id, "down")}>
-                    ↓
-                  </button>
-                  <button
-                    type="button"
-                    className={ghostButton + " h-8 px-3 text-xs"}
-                    onClick={() => void toggleFeatured(item)}
-                  >
-                    {item.is_featured ? "Unfeature" : "Feature"}
-                  </button>
-                  <button
-                    type="button"
-                    className="inline-flex h-8 items-center rounded-full border border-[#E11D2E]/45 px-3 text-xs font-semibold text-[#E11D2E] hover:bg-[#E11D2E]/10"
-                    onClick={() => void removePreview(item.id)}
-                  >
-                    Delete
-                  </button>
-                </div>
+        <OccSubPanel when="library" active={sub}>
+        <div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-lg font-semibold text-foreground">Uploaded video previews</h3>
+            <Link href="/book?tab=video" className="text-sm font-semibold text-[#E11D2E] hover:underline">
+              Verify on /book → Video
+            </Link>
+          </div>
+          <ul className="mt-3 space-y-2">
+            {previews.length === 0 ? (
+              <li className="rounded-xl border border-white/10 bg-black/30 px-3 py-3 text-sm text-muted">
+                No video previews yet.
               </li>
-            ))
-          )}
-        </ul>
+            ) : (
+              previews.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-3 py-3"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-foreground">{item.title}</p>
+                    <p className="text-xs text-secondary">
+                      {item.category} · {item.aspect_ratio} · {item.is_featured ? "Featured" : "Hidden"}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => openEditPreview(item)}>
+                      Edit
+                    </button>
+                    <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void movePreview(item.id, "up")}>
+                      ↑
+                    </button>
+                    <button type="button" className={ghostButton + " h-8 px-3 text-xs"} onClick={() => void movePreview(item.id, "down")}>
+                      ↓
+                    </button>
+                    <button
+                      type="button"
+                      className={ghostButton + " h-8 px-3 text-xs"}
+                      onClick={() => void toggleFeatured(item)}
+                    >
+                      {item.is_featured ? "Unfeature" : "Feature"}
+                    </button>
+                    <button
+                      type="button"
+                      className="inline-flex h-8 items-center rounded-full border border-[#E11D2E]/45 px-3 text-xs font-semibold text-[#E11D2E] hover:bg-[#E11D2E]/10"
+                      onClick={() => void removePreview(item.id)}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                </li>
+              ))
+            )}
+          </ul>
+        </div>
+        </OccSubPanel>
       </div>
 
       {editingPreview ? (

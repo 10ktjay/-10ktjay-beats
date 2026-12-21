@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
+import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { formatAttachmentBytes } from "@/lib/newsletter-attachments";
 import {
@@ -8,6 +9,8 @@ import {
   formatHttpError,
   uploadFileDirectToR2,
 } from "@/lib/admin-upload-client";
+
+type NewsletterSub = "compose" | "subscribers";
 
 type SubscriberPreview = {
   id: string;
@@ -29,7 +32,20 @@ type AttachmentRow = {
   mode?: "put" | "multipart";
 };
 
-export function OwnerNewsletterBroadcast() {
+export function OwnerNewsletterBroadcast({
+  sub: controlledSub,
+  onSubChange,
+}: {
+  sub?: string;
+  onSubChange?: (id: string) => void;
+} = {}) {
+  const [localSub, setLocalSub] = useState<NewsletterSub>("compose");
+  const sub: NewsletterSub =
+    controlledSub === "compose" || controlledSub === "subscribers" ? controlledSub : localSub;
+  const setSub = (id: string) => {
+    if (onSubChange) onSubChange(id);
+    else if (id === "compose" || id === "subscribers") setLocalSub(id);
+  };
   const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState(false);
   const [toast, setToast] = useState<{ tone: "ok" | "error"; message: string } | null>(null);
@@ -246,23 +262,29 @@ export function OwnerNewsletterBroadcast() {
       {loading ? <p className="text-sm text-[#D1D5DB]">Loading subscribers…</p> : null}
 
       {!loading ? (
-        <>
-          <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-3">
-            <div>
-              <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Active subscribers</p>
-              <p className="mt-1 text-2xl font-semibold text-[#F3F4F6]">{count}</p>
-              <p className="mt-1 text-xs text-[#D1D5DB]">
-                {unsubscribedCount > 0 ? `${unsubscribedCount} unsubscribed · ` : null}
-                Owner test inbox: {ownerEmail || "—"}
-              </p>
-            </div>
-            <a href="/api/owner/newsletter/export" className={ghostButton}>
-              Export CSV
-            </a>
-          </div>
+        <div className="space-y-4">
+          <OccSubTabBar
+            aria-label="Newsletter sections"
+            items={[
+              { id: "compose", label: "Compose Broadcast", shortLabel: "Compose" },
+              {
+                id: "subscribers",
+                label: "Subscribers",
+                shortLabel: "List",
+                badge: String(count),
+              },
+            ]}
+            value={sub}
+            onChange={setSub}
+          />
 
+          <OccSubPanel when="compose" active={sub}>
           <div className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-3">
             <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Compose broadcast</p>
+            <p className="text-xs text-[#D1D5DB]">
+              {count} active · Owner test inbox: {ownerEmail || "—"}
+              {unsubscribedCount > 0 ? ` · ${unsubscribedCount} unsubscribed` : null}
+            </p>
             <Field label="Subject">
               <input
                 className={inputClass}
@@ -407,31 +429,47 @@ export function OwnerNewsletterBroadcast() {
               </p>
             ) : null}
           </div>
+          </OccSubPanel>
 
-          <div>
-            <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">
-              Recent active (up to 200)
-            </p>
-            <ul className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border border-white/10 bg-black/25 p-2">
-              {subscribers.map((row) => (
-                <li
-                  key={row.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-[#D1D5DB]"
-                >
-                  <span className="font-medium text-[#F3F4F6]">{row.email}</span>
-                  <span className="text-xs">
-                    {row.offer ?? "—"} · {row.created_at ? new Date(row.created_at).toLocaleDateString() : ""}
-                  </span>
-                </li>
-              ))}
-              {!subscribers.length ? (
-                <li className="px-2 py-3 text-sm text-[#D1D5DB]">
-                  No active subscribers yet. Signups via the site form land here after you paste the SQL.
-                </li>
-              ) : null}
-            </ul>
-          </div>
-        </>
+          <OccSubPanel when="subscribers" active={sub} className="space-y-4">
+            <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-white/10 bg-black/30 px-4 py-3">
+              <div>
+                <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Active subscribers</p>
+                <p className="mt-1 text-2xl font-semibold text-[#F3F4F6]">{count}</p>
+                <p className="mt-1 text-xs text-[#D1D5DB]">
+                  {unsubscribedCount > 0 ? `${unsubscribedCount} unsubscribed · ` : null}
+                  Owner test inbox: {ownerEmail || "—"}
+                </p>
+              </div>
+              <a href="/api/owner/newsletter/export" className={ghostButton}>
+                Export CSV
+              </a>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">
+                Recent active (up to 200)
+              </p>
+              <ul className="max-h-72 space-y-1.5 overflow-y-auto rounded-xl border border-white/10 bg-black/25 p-2">
+                {subscribers.map((row) => (
+                  <li
+                    key={row.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-lg px-2 py-1.5 text-sm text-[#D1D5DB]"
+                  >
+                    <span className="font-medium text-[#F3F4F6]">{row.email}</span>
+                    <span className="text-xs">
+                      {row.offer ?? "—"} · {row.created_at ? new Date(row.created_at).toLocaleDateString() : ""}
+                    </span>
+                  </li>
+                ))}
+                {!subscribers.length ? (
+                  <li className="px-2 py-3 text-sm text-[#D1D5DB]">
+                    No active subscribers yet. Signups via the site form land here after you paste the SQL.
+                  </li>
+                ) : null}
+              </ul>
+            </div>
+          </OccSubPanel>
+        </div>
       ) : null}
     </div>
   );

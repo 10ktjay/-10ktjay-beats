@@ -3,7 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
-import { OwnerMasterSale, type SaleCatalog } from "@/components/owner-master-sale";
+import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
+import {
+  isSaleCategoryId,
+  OwnerMasterSale,
+  type SaleCatalog,
+} from "@/components/owner-master-sale";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
 import { OwnerNewsletterBroadcast } from "@/components/owner-newsletter-broadcast";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
@@ -11,6 +16,7 @@ import { money } from "@/lib/format";
 import type {
   FaqRow,
   PromoRow,
+  SaleCategoryId,
   ServicePackageRow,
   SiteSection,
   SiteSettings,
@@ -26,6 +32,34 @@ type TabId =
   | "ops"
   | "newsletter"
   | "legal";
+
+type SubId = string;
+
+const DEFAULT_SUB: Record<TabId, SubId> = {
+  pricing: "master",
+  beats: "uploads",
+  media: "ab",
+  homepage: "copy",
+  faq: "add",
+  ops: "promos",
+  legal: "legal",
+  newsletter: "compose",
+};
+
+const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
+  pricing: ["master", "licenses", "add", "manage"],
+  beats: ["uploads", "catalog"],
+  media: ["ab", "video", "library"],
+  homepage: ["copy", "sections"],
+  faq: ["add", "manage"],
+  ops: ["promos", "bookings", "orders"],
+  legal: ["legal", "email"],
+  newsletter: ["compose", "subscribers"],
+};
+
+function isSubForTab(tab: TabId, value: string | null | undefined): value is SubId {
+  return Boolean(value && SUB_BY_TAB[tab].includes(value));
+}
 
 type BeatRow = {
   id: string;
@@ -82,23 +116,43 @@ function isTabId(value: string | null | undefined): value is TabId {
   return Boolean(value && TAB_IDS.has(value as TabId));
 }
 
-/** Prefer ?tab= / #tab= / #newsletter-style hash; otherwise Newsletter Broadcast. */
-function tabFromLocation(): TabId {
-  if (typeof window === "undefined") return "newsletter";
+type LocationState = { tab: TabId; sub: SubId; cat: SaleCategoryId };
+
+/** Prefer ?tab=&sub=&cat= / #tab= / #master-sale; otherwise Newsletter Broadcast. */
+function stateFromLocation(): LocationState {
+  const fallback: LocationState = {
+    tab: "newsletter",
+    sub: DEFAULT_SUB.newsletter,
+    cat: "packages",
+  };
+  if (typeof window === "undefined") return fallback;
   try {
     const params = new URLSearchParams(window.location.search);
-    const fromQuery = params.get("tab") || params.get("occ");
-    if (isTabId(fromQuery)) return fromQuery;
-
     const rawHash = window.location.hash.replace(/^#/, "").trim();
-    if (!rawHash) return "newsletter";
-    const hashParams = new URLSearchParams(rawHash.includes("=") ? rawHash : `tab=${rawHash}`);
-    const fromHash = hashParams.get("tab") || hashParams.get("occ") || rawHash;
-    if (isTabId(fromHash)) return fromHash;
+
+    // Legacy deep-link: #master-sale → Pricing → Master Sale
+    if (rawHash === "master-sale") {
+      return { tab: "pricing", sub: "master", cat: "packages" };
+    }
+
+    let tab: TabId = "newsletter";
+    const fromQuery = params.get("tab") || params.get("occ");
+    if (isTabId(fromQuery)) {
+      tab = fromQuery;
+    } else if (rawHash) {
+      const hashParams = new URLSearchParams(rawHash.includes("=") ? rawHash : `tab=${rawHash}`);
+      const fromHash = hashParams.get("tab") || hashParams.get("occ") || rawHash;
+      if (isTabId(fromHash)) tab = fromHash;
+    }
+
+    const subRaw = params.get("sub");
+    const sub = isSubForTab(tab, subRaw) ? subRaw : DEFAULT_SUB[tab];
+    const catRaw = params.get("cat");
+    const cat = isSaleCategoryId(catRaw) ? catRaw : "packages";
+    return { tab, sub, cat };
   } catch {
-    /* ignore */
+    return fallback;
   }
-  return "newsletter";
 }
 
 function swapOrder<T extends { sort_order: number }>(items: T[], index: number, direction: -1 | 1): T[] {
@@ -114,6 +168,9 @@ function swapOrder<T extends { sort_order: number }>(items: T[], index: number, 
 
 export function OwnerCommandCenter() {
   const [tab, setTab] = useState<TabId>("newsletter");
+  const [sub, setSub] = useState<SubId>(DEFAULT_SUB.newsletter);
+  const [saleCat, setSaleCat] = useState<SaleCategoryId>("packages");
+  const [visitedTabs, setVisitedTabs] = useState<Set<TabId>>(() => new Set(["newsletter"]));
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ tone: "ok" | "error"; message: string } | null>(null);
   const [packages, setPackages] = useState<ServicePackageRow[]>([]);
@@ -134,6 +191,7 @@ export function OwnerCommandCenter() {
   const [pending, setPending] = useState(false);
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
+  const subByTabRef = useRef<Partial<Record<TabId, SubId>>>({});
 
   const [newPkg, setNewPkg] = useState({
     id: "",
@@ -206,15 +264,54 @@ export function OwnerCommandCenter() {
   }, [load]);
 
   useEffect(() => {
-    if (loading || tab !== "pricing") return;
+    setVisitedTabs((prev) => {
+      if (prev.has(tab)) return prev;
+      const next = new Set(prev);
+      next.add(tab);
+      return next;
+    });
+  }, [tab]);
+
+  useEffect(() => {
+    if (loading || tab !== "pricing" || sub !== "master") return;
     if (typeof window === "undefined") return;
     if (window.location.hash.replace(/^#/, "") !== "master-sale") return;
     const node = document.getElementById("master-sale");
     if (node) node.scrollIntoView({ block: "start", behavior: "smooth" });
-  }, [loading, tab]);
+  }, [loading, tab, sub]);
+
+  const writeUrl = useCallback((nextTab: TabId, nextSub: SubId, nextCat: SaleCategoryId) => {
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set("tab", nextTab);
+      url.searchParams.set("sub", nextSub);
+      if (nextTab === "pricing" && nextSub === "master") {
+        url.searchParams.set("cat", nextCat);
+      } else {
+        url.searchParams.delete("cat");
+      }
+      // Clear legacy hash once URL params own navigation
+      const hash = url.hash.replace(/^#/, "") === "master-sale" ? "" : url.hash;
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${hash}`);
+    } catch {
+      /* ignore */
+    }
+  }, []);
 
   useEffect(() => {
-    const apply = () => setTab(tabFromLocation());
+    const apply = () => {
+      const next = stateFromLocation();
+      setTab(next.tab);
+      setSub(next.sub);
+      setSaleCat(next.cat);
+      subByTabRef.current[next.tab] = next.sub;
+      setVisitedTabs((prev) => {
+        if (prev.has(next.tab)) return prev;
+        const copy = new Set(prev);
+        copy.add(next.tab);
+        return copy;
+      });
+    };
     apply();
     window.addEventListener("hashchange", apply);
     window.addEventListener("popstate", apply);
@@ -225,15 +322,27 @@ export function OwnerCommandCenter() {
   }, []);
 
   function selectTab(next: TabId) {
+    subByTabRef.current[tab] = sub;
+    const remembered = subByTabRef.current[next];
+    const resolved = isSubForTab(next, remembered) ? remembered : DEFAULT_SUB[next];
     setTab(next);
-    try {
-      const url = new URL(window.location.href);
-      url.searchParams.set("tab", next);
-      window.history.replaceState(null, "", `${url.pathname}${url.search}${url.hash}`);
-    } catch {
-      /* ignore */
-    }
+    setSub(resolved);
+    writeUrl(next, resolved, saleCat);
   }
+
+  function selectSub(next: SubId) {
+    if (!isSubForTab(tab, next)) return;
+    setSub(next);
+    subByTabRef.current[tab] = next;
+    writeUrl(tab, next, saleCat);
+  }
+
+  function selectSaleCat(next: SaleCategoryId) {
+    setSaleCat(next);
+    writeUrl(tab, sub, next);
+  }
+
+  const showTab = (id: TabId) => !loading && visitedTabs.has(id);
 
   const sortedPackages = useMemo(
     () => [...packages].sort((a, b) => a.sort_order - b.sort_order),
@@ -634,312 +743,425 @@ export function OwnerCommandCenter() {
         {toast ? <Banner tone={toast.tone}>{toast.message}</Banner> : null}
         {loading ? <p className="text-sm text-[#D1D5DB]">Loading command center…</p> : null}
 
-        {!loading && tab === "pricing" ? (
-          <div className="space-y-5">
-            {/* Master Sale first — always visible at top of Pricing & Packages */}
-            <OwnerMasterSale
-              settings={{
-                ...settings,
-                master_sale: mergeMasterSale(settings.master_sale),
-              }}
-              saleCatalog={saleCatalog}
-              pending={pending}
-              onChange={(next) => {
-                const normalized = mergeSettings(next);
-                setSettings(normalized);
-                settingsRef.current = normalized;
-              }}
-              onSave={(next) =>
-                void saveSettings(next, { okMessage: "Master sale saved to site_settings.settings.master_sale." })
-              }
+        {showTab("pricing") ? (
+          <div hidden={tab !== "pricing"} className="space-y-4">
+            <OccSubTabBar
+              aria-label="Pricing sections"
+              items={[
+                { id: "master", label: "Master Sale", shortLabel: "Sale" },
+                { id: "licenses", label: "License Defaults", shortLabel: "Licenses" },
+                { id: "add", label: "Add Package", shortLabel: "Add" },
+                {
+                  id: "manage",
+                  label: "Manage Packages",
+                  shortLabel: "Manage",
+                  badge: String(sortedPackages.length),
+                },
+              ]}
+              value={sub}
+              onChange={selectSub}
             />
 
-            <div className="rounded-xl border border-white/10 bg-black/25 p-3">
-              <p className="mb-3 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">
-                License defaults
-              </p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                {(
-                  [
-                    ["license_basic", "Basic lease"],
-                    ["license_premium", "Premium lease"],
-                    ["license_exclusive", "Exclusive"],
-                    ["mastering_addon", "Mastering add-on"],
-                    ["multi_beat_discount_pct", "Multi-beat discount %"],
-                  ] as const
-                ).map(([key, label]) => (
-                  <Field key={key} label={label}>
-                    <input
-                      className={inputClass}
-                      type="number"
-                      step="0.01"
-                      value={settings[key]}
-                      onChange={(event) => {
-                        const value = Number(event.target.value) || 0;
-                        setSettings((prev) => {
-                          const next = { ...prev, [key]: value };
-                          settingsRef.current = next;
-                          return next;
-                        });
-                      }}
-                      onBlur={() =>
-                        void saveSettings(settingsRef.current, {
-                          okMessage: "License defaults saved to site_settings.",
-                        })
-                      }
-                    />
-                  </Field>
-                ))}
-              </div>
-              <button
-                type="button"
-                className={`${primaryButton} mt-3`}
-                disabled={pending}
-                onClick={() =>
-                  void saveSettings(settingsRef.current, {
-                    okMessage: "License defaults saved to site_settings.",
+            <OccSubPanel when="master" active={sub}>
+              <OwnerMasterSale
+                settings={{
+                  ...settings,
+                  master_sale: mergeMasterSale(settings.master_sale),
+                }}
+                saleCatalog={saleCatalog}
+                pending={pending}
+                category={saleCat}
+                onCategoryChange={selectSaleCat}
+                onChange={(next) => {
+                  const normalized = mergeSettings(next);
+                  setSettings(normalized);
+                  settingsRef.current = normalized;
+                }}
+                onSave={(next) =>
+                  void saveSettings(next, {
+                    okMessage: "Master sale saved to site_settings.settings.master_sale.",
                   })
                 }
-              >
-                Save license defaults
-              </button>
-            </div>
+              />
+            </OccSubPanel>
 
-            <form onSubmit={createPackage} className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-3">
-              <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Add package</p>
-              <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                <Field label="ID">
-                  <input className={inputClass} value={newPkg.id} onChange={(e) => setNewPkg((p) => ({ ...p, id: e.target.value }))} placeholder="remote-drop" required />
-                </Field>
-                <Field label="Name">
-                  <input className={inputClass} value={newPkg.name} onChange={(e) => setNewPkg((p) => ({ ...p, name: e.target.value }))} required />
-                </Field>
-                <Field label="Category">
-                  <select className={inputClass} value={newPkg.category} onChange={(e) => setNewPkg((p) => ({ ...p, category: e.target.value }))}>
-                    <option value="mix">mix</option>
-                    <option value="video">video</option>
-                    <option value="bundle">bundle</option>
-                  </select>
-                </Field>
-                <Field label="Price">
-                  <input className={inputClass} type="number" value={newPkg.price} onChange={(e) => setNewPkg((p) => ({ ...p, price: e.target.value }))} />
-                </Field>
-                <Field label="Days">
-                  <input className={inputClass} type="number" value={newPkg.days} onChange={(e) => setNewPkg((p) => ({ ...p, days: e.target.value }))} />
-                </Field>
-                <Field label="Days max">
-                  <input className={inputClass} type="number" value={newPkg.daysMax} onChange={(e) => setNewPkg((p) => ({ ...p, daysMax: e.target.value }))} />
-                </Field>
-                <Field label="Rush fee">
-                  <input className={inputClass} type="number" value={newPkg.rush} onChange={(e) => setNewPkg((p) => ({ ...p, rush: e.target.value }))} />
-                </Field>
+            <OccSubPanel when="licenses" active={sub}>
+              <div className="rounded-xl border border-white/10 bg-black/25 p-3">
+                <p className="mb-3 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">
+                  License defaults
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  {(
+                    [
+                      ["license_basic", "Basic lease"],
+                      ["license_premium", "Premium lease"],
+                      ["license_exclusive", "Exclusive"],
+                      ["mastering_addon", "Mastering add-on"],
+                      ["multi_beat_discount_pct", "Multi-beat discount %"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <Field key={key} label={label}>
+                      <input
+                        className={inputClass}
+                        type="number"
+                        step="0.01"
+                        value={settings[key]}
+                        onChange={(event) => {
+                          const value = Number(event.target.value) || 0;
+                          setSettings((prev) => {
+                            const next = { ...prev, [key]: value };
+                            settingsRef.current = next;
+                            return next;
+                          });
+                        }}
+                        onBlur={() =>
+                          void saveSettings(settingsRef.current, {
+                            okMessage: "License defaults saved to site_settings.",
+                          })
+                        }
+                      />
+                    </Field>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  className={`${primaryButton} mt-3`}
+                  disabled={pending}
+                  onClick={() =>
+                    void saveSettings(settingsRef.current, {
+                      okMessage: "License defaults saved to site_settings.",
+                    })
+                  }
+                >
+                  Save license defaults
+                </button>
               </div>
-              <Field label="Summary">
-                <input className={inputClass} value={newPkg.summary} onChange={(e) => setNewPkg((p) => ({ ...p, summary: e.target.value }))} />
-              </Field>
-              <Field label="Includes (one per line)">
-                <textarea className={inputClass} rows={3} value={newPkg.includes} onChange={(e) => setNewPkg((p) => ({ ...p, includes: e.target.value }))} />
-              </Field>
-              <button type="submit" className={primaryButton} disabled={pending}>
-                Create package
-              </button>
-            </form>
+            </OccSubPanel>
 
-            <ul className="space-y-3">
-              {sortedPackages.map((pkg, index) => (
-                <li key={pkg.id} className="rounded-xl border border-white/10 bg-black/25 p-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <p className="font-semibold text-[#F3F4F6]">
-                        {pkg.name}{" "}
-                        <span className="text-xs font-normal text-[#D1D5DB]">
-                          ({pkg.id} · {pkg.category})
-                        </span>
-                      </p>
-                      <p className="mt-0.5 text-xs text-[#D1D5DB]">
-                        {money(pkg.price)} · {pkg.days}
-                        {pkg.daysMax ? `–${pkg.daysMax}` : ""} days · rush {money(pkg.rush)}
-                      </p>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      <button type="button" className={ghostButton} onClick={() => void reorderPackages(index, -1)}>
-                        Up
-                      </button>
-                      <button type="button" className={ghostButton} onClick={() => void reorderPackages(index, 1)}>
-                        Down
-                      </button>
-                      <button
-                        type="button"
-                        className={ghostButton}
-                        onClick={() => void patchPackage(pkg.id, { is_popular: !pkg.is_popular })}
-                      >
-                        {pkg.is_popular ? "Unpopular" : "POPULAR"}
-                      </button>
-                      <button
-                        type="button"
-                        className={ghostButton}
-                        onClick={() => void patchPackage(pkg.id, { is_active: !pkg.is_active })}
-                      >
-                        {pkg.is_active ? "Active" : "Off"}
-                      </button>
-                      <button type="button" className={ghostButton} onClick={() => void deletePackage(pkg.id)}>
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                  <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+            <OccSubPanel when="add" active={sub}>
+              <form onSubmit={createPackage} className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-3">
+                <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Add package</p>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field label="ID">
                     <input
                       className={inputClass}
-                      defaultValue={pkg.name}
-                      onBlur={(e) => {
-                        if (e.target.value !== pkg.name) void patchPackage(pkg.id, { name: e.target.value });
-                      }}
+                      value={newPkg.id}
+                      onChange={(e) => setNewPkg((p) => ({ ...p, id: e.target.value }))}
+                      placeholder="remote-drop"
+                      required
                     />
+                  </Field>
+                  <Field label="Name">
+                    <input
+                      className={inputClass}
+                      value={newPkg.name}
+                      onChange={(e) => setNewPkg((p) => ({ ...p, name: e.target.value }))}
+                      required
+                    />
+                  </Field>
+                  <Field label="Category">
+                    <select
+                      className={inputClass}
+                      value={newPkg.category}
+                      onChange={(e) => setNewPkg((p) => ({ ...p, category: e.target.value }))}
+                    >
+                      <option value="mix">mix</option>
+                      <option value="video">video</option>
+                      <option value="bundle">bundle</option>
+                    </select>
+                  </Field>
+                  <Field label="Price">
                     <input
                       className={inputClass}
                       type="number"
-                      defaultValue={pkg.price}
-                      onBlur={(e) => void patchPackage(pkg.id, { price: Number(e.target.value) })}
+                      value={newPkg.price}
+                      onChange={(e) => setNewPkg((p) => ({ ...p, price: e.target.value }))}
                     />
+                  </Field>
+                  <Field label="Days">
                     <input
                       className={inputClass}
                       type="number"
-                      defaultValue={pkg.rush}
-                      onBlur={(e) => void patchPackage(pkg.id, { rush: Number(e.target.value) })}
+                      value={newPkg.days}
+                      onChange={(e) => setNewPkg((p) => ({ ...p, days: e.target.value }))}
                     />
+                  </Field>
+                  <Field label="Days max">
                     <input
                       className={inputClass}
-                      defaultValue={pkg.summary}
-                      onBlur={(e) => {
-                        if (e.target.value !== pkg.summary) void patchPackage(pkg.id, { summary: e.target.value });
-                      }}
+                      type="number"
+                      value={newPkg.daysMax}
+                      onChange={(e) => setNewPkg((p) => ({ ...p, daysMax: e.target.value }))}
                     />
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : null}
+                  </Field>
+                  <Field label="Rush fee">
+                    <input
+                      className={inputClass}
+                      type="number"
+                      value={newPkg.rush}
+                      onChange={(e) => setNewPkg((p) => ({ ...p, rush: e.target.value }))}
+                    />
+                  </Field>
+                </div>
+                <Field label="Summary">
+                  <input
+                    className={inputClass}
+                    value={newPkg.summary}
+                    onChange={(e) => setNewPkg((p) => ({ ...p, summary: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Includes (one per line)">
+                  <textarea
+                    className={inputClass}
+                    rows={3}
+                    value={newPkg.includes}
+                    onChange={(e) => setNewPkg((p) => ({ ...p, includes: e.target.value }))}
+                  />
+                </Field>
+                <button type="submit" className={primaryButton} disabled={pending}>
+                  Create package
+                </button>
+              </form>
+            </OccSubPanel>
 
-        {!loading && tab === "beats" ? (
-          <div className="space-y-5">
-            <UploadsPanel hideMediaPreviews />
-            <div>
-              <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Catalog beats</p>
-              <ul className="space-y-2">
-                {beats.map((beat) => (
-                  <li key={beat.id} className="space-y-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
+            <OccSubPanel when="manage" active={sub}>
+              <ul className="space-y-3">
+                {sortedPackages.map((pkg, index) => (
+                  <li key={pkg.id} className="rounded-xl border border-white/10 bg-black/25 p-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
-                        <p className="font-medium text-[#F3F4F6]">{beat.title}</p>
-                        <p className="text-xs text-[#D1D5DB]">
-                          {beat.genre ?? "—"} · {beat.bpm ?? "—"} BPM · {beat.key ?? "—"}
+                        <p className="font-semibold text-[#F3F4F6]">
+                          {pkg.name}{" "}
+                          <span className="text-xs font-normal text-[#D1D5DB]">
+                            ({pkg.id} · {pkg.category})
+                          </span>
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#D1D5DB]">
+                          {money(pkg.price)} · {pkg.days}
+                          {pkg.daysMax ? `–${pkg.daysMax}` : ""} days · rush {money(pkg.rush)}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        className={ghostButton}
-                        onClick={() => void patchBeat(beat.id, { is_published: !beat.is_published })}
-                      >
-                        {beat.is_published ? "Published" : "Archived"}
-                      </button>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button type="button" className={ghostButton} onClick={() => void reorderPackages(index, -1)}>
+                          Up
+                        </button>
+                        <button type="button" className={ghostButton} onClick={() => void reorderPackages(index, 1)}>
+                          Down
+                        </button>
+                        <button
+                          type="button"
+                          className={ghostButton}
+                          onClick={() => void patchPackage(pkg.id, { is_popular: !pkg.is_popular })}
+                        >
+                          {pkg.is_popular ? "Unpopular" : "POPULAR"}
+                        </button>
+                        <button
+                          type="button"
+                          className={ghostButton}
+                          onClick={() => void patchPackage(pkg.id, { is_active: !pkg.is_active })}
+                        >
+                          {pkg.is_active ? "Active" : "Off"}
+                        </button>
+                        <button type="button" className={ghostButton} onClick={() => void deletePackage(pkg.id)}>
+                          Delete
+                        </button>
+                      </div>
                     </div>
-                    <div className="grid gap-2 sm:grid-cols-3">
-                      <Field label="Basic">
-                        <input
-                          className={inputClass}
-                          type="number"
-                          step="0.01"
-                          defaultValue={Number(beat.price_basic ?? 0)}
-                          onBlur={(e) => {
-                            const value = Number(e.target.value) || 0;
-                            if (value !== Number(beat.price_basic ?? 0)) {
-                              void patchBeat(beat.id, { price_basic: value });
-                            }
-                          }}
-                        />
-                      </Field>
-                      <Field label="Premium">
-                        <input
-                          className={inputClass}
-                          type="number"
-                          step="0.01"
-                          defaultValue={Number(beat.price_premium ?? 0)}
-                          onBlur={(e) => {
-                            const value = Number(e.target.value) || 0;
-                            if (value !== Number(beat.price_premium ?? 0)) {
-                              void patchBeat(beat.id, { price_premium: value });
-                            }
-                          }}
-                        />
-                      </Field>
-                      <Field label="Exclusive">
-                        <input
-                          className={inputClass}
-                          type="number"
-                          step="0.01"
-                          defaultValue={Number(beat.price_exclusive ?? 0)}
-                          onBlur={(e) => {
-                            const value = Number(e.target.value) || 0;
-                            if (value !== Number(beat.price_exclusive ?? 0)) {
-                              void patchBeat(beat.id, { price_exclusive: value });
-                            }
-                          }}
-                        />
-                      </Field>
+                    <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                      <input
+                        className={inputClass}
+                        defaultValue={pkg.name}
+                        onBlur={(e) => {
+                          if (e.target.value !== pkg.name) void patchPackage(pkg.id, { name: e.target.value });
+                        }}
+                      />
+                      <input
+                        className={inputClass}
+                        type="number"
+                        defaultValue={pkg.price}
+                        onBlur={(e) => void patchPackage(pkg.id, { price: Number(e.target.value) })}
+                      />
+                      <input
+                        className={inputClass}
+                        type="number"
+                        defaultValue={pkg.rush}
+                        onBlur={(e) => void patchPackage(pkg.id, { rush: Number(e.target.value) })}
+                      />
+                      <input
+                        className={inputClass}
+                        defaultValue={pkg.summary}
+                        onBlur={(e) => {
+                          if (e.target.value !== pkg.summary) void patchPackage(pkg.id, { summary: e.target.value });
+                        }}
+                      />
                     </div>
                   </li>
                 ))}
-                {!beats.length ? <p className="text-sm text-[#D1D5DB]">No beats in Supabase yet — upload above.</p> : null}
+                {!sortedPackages.length ? (
+                  <p className="text-sm text-[#D1D5DB]">No packages yet — add one in Add Package.</p>
+                ) : null}
               </ul>
-            </div>
+            </OccSubPanel>
           </div>
         ) : null}
 
-        {!loading && tab === "media" ? <OwnerMediaPreviews compact /> : null}
+        {showTab("beats") ? (
+          <div hidden={tab !== "beats"} className="space-y-4">
+            <OccSubTabBar
+              aria-label="Beats and vault sections"
+              items={[
+                { id: "uploads", label: "Upload Center", shortLabel: "Upload" },
+                {
+                  id: "catalog",
+                  label: "Catalog Beats",
+                  shortLabel: "Catalog",
+                  badge: String(beats.length),
+                },
+              ]}
+              value={sub}
+              onChange={selectSub}
+            />
+            <OccSubPanel when="uploads" active={sub}>
+              <UploadsPanel hideMediaPreviews />
+            </OccSubPanel>
+            <OccSubPanel when="catalog" active={sub}>
+              <div>
+                <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Catalog beats</p>
+                <ul className="space-y-2">
+                  {beats.map((beat) => (
+                    <li key={beat.id} className="space-y-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <p className="font-medium text-[#F3F4F6]">{beat.title}</p>
+                          <p className="text-xs text-[#D1D5DB]">
+                            {beat.genre ?? "—"} · {beat.bpm ?? "—"} BPM · {beat.key ?? "—"}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          className={ghostButton}
+                          onClick={() => void patchBeat(beat.id, { is_published: !beat.is_published })}
+                        >
+                          {beat.is_published ? "Published" : "Archived"}
+                        </button>
+                      </div>
+                      <div className="grid gap-2 sm:grid-cols-3">
+                        <Field label="Basic">
+                          <input
+                            className={inputClass}
+                            type="number"
+                            step="0.01"
+                            defaultValue={Number(beat.price_basic ?? 0)}
+                            onBlur={(e) => {
+                              const value = Number(e.target.value) || 0;
+                              if (value !== Number(beat.price_basic ?? 0)) {
+                                void patchBeat(beat.id, { price_basic: value });
+                              }
+                            }}
+                          />
+                        </Field>
+                        <Field label="Premium">
+                          <input
+                            className={inputClass}
+                            type="number"
+                            step="0.01"
+                            defaultValue={Number(beat.price_premium ?? 0)}
+                            onBlur={(e) => {
+                              const value = Number(e.target.value) || 0;
+                              if (value !== Number(beat.price_premium ?? 0)) {
+                                void patchBeat(beat.id, { price_premium: value });
+                              }
+                            }}
+                          />
+                        </Field>
+                        <Field label="Exclusive">
+                          <input
+                            className={inputClass}
+                            type="number"
+                            step="0.01"
+                            defaultValue={Number(beat.price_exclusive ?? 0)}
+                            onBlur={(e) => {
+                              const value = Number(e.target.value) || 0;
+                              if (value !== Number(beat.price_exclusive ?? 0)) {
+                                void patchBeat(beat.id, { price_exclusive: value });
+                              }
+                            }}
+                          />
+                        </Field>
+                      </div>
+                    </li>
+                  ))}
+                  {!beats.length ? (
+                    <p className="text-sm text-[#D1D5DB]">No beats in Supabase yet — upload in Upload Center.</p>
+                  ) : null}
+                </ul>
+              </div>
+            </OccSubPanel>
+          </div>
+        ) : null}
 
-        {!loading && tab === "homepage" ? (
-          <div className="space-y-4">
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Hero headline">
-                <input
-                  className={inputClass}
-                  value={settings.hero_headline}
-                  onChange={(e) => setSettings((s) => ({ ...s, hero_headline: e.target.value }))}
-                />
-              </Field>
-              <Field label="Hero CTA">
-                <input
-                  className={inputClass}
-                  value={settings.hero_cta}
-                  onChange={(e) => setSettings((s) => ({ ...s, hero_cta: e.target.value }))}
-                />
-              </Field>
-              <Field label="Hero subheadline">
-                <textarea
-                  className={inputClass}
-                  rows={3}
-                  value={settings.hero_subheadline}
-                  onChange={(e) => setSettings((s) => ({ ...s, hero_subheadline: e.target.value }))}
-                />
-              </Field>
-              <Field label="Newsletter title">
-                <input
-                  className={inputClass}
-                  value={settings.newsletter_title}
-                  onChange={(e) => setSettings((s) => ({ ...s, newsletter_title: e.target.value }))}
-                />
-              </Field>
-              <Field label="Newsletter body">
-                <textarea
-                  className={inputClass}
-                  rows={3}
-                  value={settings.newsletter_body}
-                  onChange={(e) => setSettings((s) => ({ ...s, newsletter_body: e.target.value }))}
-                />
-              </Field>
-            </div>
-            <div className="flex flex-wrap gap-2">
+        {showTab("media") ? (
+          <div hidden={tab !== "media"}>
+            <OwnerMediaPreviews compact sub={sub} onSubChange={selectSub} />
+          </div>
+        ) : null}
+
+        {showTab("homepage") ? (
+          <div hidden={tab !== "homepage"} className="space-y-4">
+            <OccSubTabBar
+              aria-label="Homepage sections"
+              items={[
+                { id: "copy", label: "Homepage Copy", shortLabel: "Copy" },
+                {
+                  id: "sections",
+                  label: "Sections",
+                  shortLabel: "Sections",
+                  badge: String(sortedSections.length),
+                },
+              ]}
+              value={sub}
+              onChange={selectSub}
+            />
+            <OccSubPanel when="copy" active={sub} className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Field label="Hero headline">
+                  <input
+                    className={inputClass}
+                    value={settings.hero_headline}
+                    onChange={(e) => setSettings((s) => ({ ...s, hero_headline: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Hero CTA">
+                  <input
+                    className={inputClass}
+                    value={settings.hero_cta}
+                    onChange={(e) => setSettings((s) => ({ ...s, hero_cta: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Hero subheadline">
+                  <textarea
+                    className={inputClass}
+                    rows={3}
+                    value={settings.hero_subheadline}
+                    onChange={(e) => setSettings((s) => ({ ...s, hero_subheadline: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Newsletter title">
+                  <input
+                    className={inputClass}
+                    value={settings.newsletter_title}
+                    onChange={(e) => setSettings((s) => ({ ...s, newsletter_title: e.target.value }))}
+                  />
+                </Field>
+                <Field label="Newsletter body">
+                  <textarea
+                    className={inputClass}
+                    rows={3}
+                    value={settings.newsletter_body}
+                    onChange={(e) => setSettings((s) => ({ ...s, newsletter_body: e.target.value }))}
+                  />
+                </Field>
+              </div>
               <button
                 type="button"
                 className={primaryButton}
@@ -948,6 +1170,8 @@ export function OwnerCommandCenter() {
               >
                 Save homepage copy
               </button>
+            </OccSubPanel>
+            <OccSubPanel when="sections" active={sub} className="space-y-3">
               <button
                 type="button"
                 className={ghostButton}
@@ -957,143 +1181,214 @@ export function OwnerCommandCenter() {
               >
                 Reset sections to defaults
               </button>
-            </div>
-            <ul className="space-y-2">
-              {sortedSections.map((section, index) => (
-                <li key={section.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
-                  <div>
-                    <p className="font-medium text-[#F3F4F6]">{section.label}</p>
-                    <p className="text-xs text-[#D1D5DB]">{section.id}</p>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5">
-                    <button
-                      type="button"
-                      className={ghostButton}
-                      onClick={() => {
-                        const next = swapOrder(sortedSections, index, -1);
-                        void saveSections(next);
-                      }}
-                    >
-                      Up
-                    </button>
-                    <button
-                      type="button"
-                      className={ghostButton}
-                      onClick={() => {
-                        const next = swapOrder(sortedSections, index, 1);
-                        void saveSections(next);
-                      }}
-                    >
-                      Down
-                    </button>
-                    <button
-                      type="button"
-                      className={ghostButton}
-                      onClick={() => {
-                        const next = sortedSections.map((row) =>
-                          row.id === section.id ? { ...row, is_visible: !row.is_visible } : row,
-                        );
-                        void saveSections(next);
-                      }}
-                    >
-                      {section.is_visible ? "Visible" : "Hidden"}
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+              <ul className="space-y-2">
+                {sortedSections.map((section, index) => (
+                  <li
+                    key={section.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2"
+                  >
+                    <div>
+                      <p className="font-medium text-[#F3F4F6]">{section.label}</p>
+                      <p className="text-xs text-[#D1D5DB]">{section.id}</p>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        className={ghostButton}
+                        onClick={() => {
+                          const next = swapOrder(sortedSections, index, -1);
+                          void saveSections(next);
+                        }}
+                      >
+                        Up
+                      </button>
+                      <button
+                        type="button"
+                        className={ghostButton}
+                        onClick={() => {
+                          const next = swapOrder(sortedSections, index, 1);
+                          void saveSections(next);
+                        }}
+                      >
+                        Down
+                      </button>
+                      <button
+                        type="button"
+                        className={ghostButton}
+                        onClick={() => {
+                          const next = sortedSections.map((row) =>
+                            row.id === section.id ? { ...row, is_visible: !row.is_visible } : row,
+                          );
+                          void saveSections(next);
+                        }}
+                      >
+                        {section.is_visible ? "Visible" : "Hidden"}
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </OccSubPanel>
           </div>
         ) : null}
 
-        {!loading && tab === "faq" ? (
-          <div className="space-y-4">
-            <form onSubmit={createFaq} className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">
-              <Field label="Question">
-                <input className={inputClass} value={newFaq.question} onChange={(e) => setNewFaq((f) => ({ ...f, question: e.target.value }))} required />
-              </Field>
-              <Field label="Answer">
-                <textarea className={inputClass} rows={3} value={newFaq.answer} onChange={(e) => setNewFaq((f) => ({ ...f, answer: e.target.value }))} required />
-              </Field>
-              <button type="submit" className={primaryButton} disabled={pending}>
-                Add FAQ
-              </button>
-            </form>
-            <ul className="space-y-3">
-              {sortedFaqs.map((faq, index) => (
-                <li key={faq.id} className="rounded-xl border border-white/10 bg-black/25 p-3">
-                  <div className="mb-2 flex flex-wrap gap-1.5">
-                    <button type="button" className={ghostButton} onClick={() => void reorderFaqs(index, -1)}>
-                      Up
-                    </button>
-                    <button type="button" className={ghostButton} onClick={() => void reorderFaqs(index, 1)}>
-                      Down
-                    </button>
-                    <button type="button" className={ghostButton} onClick={() => void patchFaq(faq.id, { is_active: !faq.is_active })}>
-                      {faq.is_active ? "Active" : "Off"}
-                    </button>
-                    <button type="button" className={ghostButton} onClick={() => void deleteFaq(faq.id)}>
-                      Delete
-                    </button>
-                  </div>
+        {showTab("faq") ? (
+          <div hidden={tab !== "faq"} className="space-y-4">
+            <OccSubTabBar
+              aria-label="FAQ sections"
+              items={[
+                { id: "add", label: "Add FAQ", shortLabel: "Add" },
+                {
+                  id: "manage",
+                  label: "Manage FAQs",
+                  shortLabel: "Manage",
+                  badge: String(sortedFaqs.length),
+                },
+              ]}
+              value={sub}
+              onChange={selectSub}
+            />
+            <OccSubPanel when="add" active={sub}>
+              <form onSubmit={createFaq} className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">
+                <Field label="Question">
                   <input
                     className={inputClass}
-                    defaultValue={faq.question}
-                    onBlur={(e) => {
-                      if (e.target.value !== faq.question) void patchFaq(faq.id, { question: e.target.value });
-                    }}
+                    value={newFaq.question}
+                    onChange={(e) => setNewFaq((f) => ({ ...f, question: e.target.value }))}
+                    required
                   />
+                </Field>
+                <Field label="Answer">
                   <textarea
-                    className={`${inputClass} mt-2`}
+                    className={inputClass}
                     rows={3}
-                    defaultValue={faq.answer}
-                    onBlur={(e) => {
-                      if (e.target.value !== faq.answer) void patchFaq(faq.id, { answer: e.target.value });
-                    }}
+                    value={newFaq.answer}
+                    onChange={(e) => setNewFaq((f) => ({ ...f, answer: e.target.value }))}
+                    required
                   />
-                </li>
-              ))}
-            </ul>
+                </Field>
+                <button type="submit" className={primaryButton} disabled={pending}>
+                  Add FAQ
+                </button>
+              </form>
+            </OccSubPanel>
+            <OccSubPanel when="manage" active={sub}>
+              <ul className="space-y-3">
+                {sortedFaqs.map((faq, index) => (
+                  <li key={faq.id} className="rounded-xl border border-white/10 bg-black/25 p-3">
+                    <div className="mb-2 flex flex-wrap gap-1.5">
+                      <button type="button" className={ghostButton} onClick={() => void reorderFaqs(index, -1)}>
+                        Up
+                      </button>
+                      <button type="button" className={ghostButton} onClick={() => void reorderFaqs(index, 1)}>
+                        Down
+                      </button>
+                      <button
+                        type="button"
+                        className={ghostButton}
+                        onClick={() => void patchFaq(faq.id, { is_active: !faq.is_active })}
+                      >
+                        {faq.is_active ? "Active" : "Off"}
+                      </button>
+                      <button type="button" className={ghostButton} onClick={() => void deleteFaq(faq.id)}>
+                        Delete
+                      </button>
+                    </div>
+                    <input
+                      className={inputClass}
+                      defaultValue={faq.question}
+                      onBlur={(e) => {
+                        if (e.target.value !== faq.question) void patchFaq(faq.id, { question: e.target.value });
+                      }}
+                    />
+                    <textarea
+                      className={`${inputClass} mt-2`}
+                      rows={3}
+                      defaultValue={faq.answer}
+                      onBlur={(e) => {
+                        if (e.target.value !== faq.answer) void patchFaq(faq.id, { answer: e.target.value });
+                      }}
+                    />
+                  </li>
+                ))}
+                {!sortedFaqs.length ? <p className="text-sm text-[#D1D5DB]">No FAQs yet — add one first.</p> : null}
+              </ul>
+            </OccSubPanel>
           </div>
         ) : null}
 
-        {!loading && tab === "ops" ? (
-          <div className="space-y-5">
-            <form onSubmit={createPromo} className="grid gap-2 rounded-xl border border-white/10 bg-black/30 p-3 sm:grid-cols-4">
-              <Field label="Code">
-                <input className={inputClass} value={newPromo.code} onChange={(e) => setNewPromo((p) => ({ ...p, code: e.target.value }))} required />
-              </Field>
-              <Field label="Label">
-                <input className={inputClass} value={newPromo.label} onChange={(e) => setNewPromo((p) => ({ ...p, label: e.target.value }))} />
-              </Field>
-              <Field label="% off">
-                <input className={inputClass} type="number" value={newPromo.percent_off} onChange={(e) => setNewPromo((p) => ({ ...p, percent_off: e.target.value }))} />
-              </Field>
-              <div className="flex items-end">
-                <button type="submit" className={primaryButton} disabled={pending}>
-                  Save promo
-                </button>
-              </div>
-            </form>
-            <ul className="space-y-2">
-              {promos.map((promo) => (
-                <li key={promo.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2">
-                  <p className="text-sm text-[#F3F4F6]">
-                    <span className="font-semibold">{promo.code}</span> — {promo.label || "Promo"}
-                    {promo.percent_off != null ? ` · ${promo.percent_off}%` : ""}
-                    {promo.amount_off != null ? ` · $${promo.amount_off}` : ""}
-                  </p>
-                  <button type="button" className={ghostButton} onClick={() => void togglePromo(promo.id, !promo.is_active)}>
-                    {promo.is_active ? "Active" : "Off"}
+        {showTab("ops") ? (
+          <div hidden={tab !== "ops"} className="space-y-4">
+            <OccSubTabBar
+              aria-label="Promos and orders sections"
+              items={[
+                { id: "promos", label: "Promos", badge: String(promos.length) },
+                { id: "bookings", label: "Bookings", badge: String(bookings.length) },
+                { id: "orders", label: "Orders", badge: String(orders.length) },
+              ]}
+              value={sub}
+              onChange={selectSub}
+            />
+            <OccSubPanel when="promos" active={sub} className="space-y-3">
+              <form onSubmit={createPromo} className="grid gap-2 rounded-xl border border-white/10 bg-black/30 p-3 sm:grid-cols-4">
+                <Field label="Code">
+                  <input
+                    className={inputClass}
+                    value={newPromo.code}
+                    onChange={(e) => setNewPromo((p) => ({ ...p, code: e.target.value }))}
+                    required
+                  />
+                </Field>
+                <Field label="Label">
+                  <input
+                    className={inputClass}
+                    value={newPromo.label}
+                    onChange={(e) => setNewPromo((p) => ({ ...p, label: e.target.value }))}
+                  />
+                </Field>
+                <Field label="% off">
+                  <input
+                    className={inputClass}
+                    type="number"
+                    value={newPromo.percent_off}
+                    onChange={(e) => setNewPromo((p) => ({ ...p, percent_off: e.target.value }))}
+                  />
+                </Field>
+                <div className="flex items-end">
+                  <button type="submit" className={primaryButton} disabled={pending}>
+                    Save promo
                   </button>
-                </li>
-              ))}
-            </ul>
-
-            <div>
-              <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Bookings</p>
+                </div>
+              </form>
+              <ul className="space-y-2">
+                {promos.map((promo) => (
+                  <li
+                    key={promo.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2"
+                  >
+                    <p className="text-sm text-[#F3F4F6]">
+                      <span className="font-semibold">{promo.code}</span> — {promo.label || "Promo"}
+                      {promo.percent_off != null ? ` · ${promo.percent_off}%` : ""}
+                      {promo.amount_off != null ? ` · $${promo.amount_off}` : ""}
+                    </p>
+                    <button
+                      type="button"
+                      className={ghostButton}
+                      onClick={() => void togglePromo(promo.id, !promo.is_active)}
+                    >
+                      {promo.is_active ? "Active" : "Off"}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </OccSubPanel>
+            <OccSubPanel when="bookings" active={sub}>
               <ul className="space-y-2">
                 {bookings.map((booking) => (
-                  <li key={booking.id} className="rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm text-[#D1D5DB]">
+                  <li
+                    key={booking.id}
+                    className="rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm text-[#D1D5DB]"
+                  >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
                         <p className="font-medium text-[#F3F4F6]">
@@ -1105,7 +1400,8 @@ export function OwnerCommandCenter() {
                         </p>
                         <p className="text-xs">
                           Due {booking.due_today_cents != null ? money(booking.due_today_cents / 100) : "—"} ·{" "}
-                          {booking.payment ?? "—"} · {booking.created_at ? new Date(booking.created_at).toLocaleString() : ""}
+                          {booking.payment ?? "—"} ·{" "}
+                          {booking.created_at ? new Date(booking.created_at).toLocaleString() : ""}
                         </p>
                       </div>
                       <select
@@ -1124,13 +1420,14 @@ export function OwnerCommandCenter() {
                 ))}
                 {!bookings.length ? <p className="text-sm text-[#D1D5DB]">No bookings yet.</p> : null}
               </ul>
-            </div>
-
-            <div>
-              <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Orders</p>
+            </OccSubPanel>
+            <OccSubPanel when="orders" active={sub} className="space-y-3">
               <ul className="space-y-2">
                 {orders.map((order) => (
-                  <li key={order.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm">
+                  <li
+                    key={order.id}
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm"
+                  >
                     <div className="text-[#D1D5DB]">
                       <p className="font-medium text-[#F3F4F6]">#{order.order_number ?? order.id.slice(0, 8)}</p>
                       <p className="text-xs">
@@ -1153,78 +1450,103 @@ export function OwnerCommandCenter() {
                 ))}
                 {!orders.length ? <p className="text-sm text-[#D1D5DB]">No orders yet.</p> : null}
               </ul>
-            </div>
-            <p className="text-xs text-[#D1D5DB]">
-              License / split-sheet links and Resend delivery status appear on fulfilled orders in{" "}
-              <Link href="/admin" className="text-[#C81D48] hover:underline">
-                /admin
-              </Link>{" "}
-              when Stripe + Resend are live.
-            </p>
+              <p className="text-xs text-[#D1D5DB]">
+                License / split-sheet links and Resend delivery status appear on fulfilled orders in{" "}
+                <Link href="/admin" className="text-[#C81D48] hover:underline">
+                  /admin
+                </Link>{" "}
+                when Stripe + Resend are live.
+              </p>
+            </OccSubPanel>
           </div>
         ) : null}
 
-        {!loading && tab === "newsletter" ? <OwnerNewsletterBroadcast /> : null}
+        {showTab("newsletter") ? (
+          <div hidden={tab !== "newsletter"}>
+            <OwnerNewsletterBroadcast sub={sub} onSubChange={selectSub} />
+          </div>
+        ) : null}
 
-        {!loading && tab === "legal" ? (
-          <div className="space-y-3">
-            <Field label="Licensor legal entity">
-              <input
-                className={inputClass}
-                value={settings.legal_entity}
-                onChange={(e) => setSettings((s) => ({ ...s, legal_entity: e.target.value }))}
-              />
-            </Field>
-            <Field label="DBA / p/k/a">
-              <input
-                className={inputClass}
-                value={settings.legal_dba}
-                onChange={(e) => setSettings((s) => ({ ...s, legal_dba: e.target.value }))}
-              />
-            </Field>
-            <Field label="Reply-to / booking email">
-              <input
-                className={inputClass}
-                value={settings.reply_email}
-                onChange={(e) => setSettings((s) => ({ ...s, reply_email: e.target.value }))}
-              />
-            </Field>
-            <Field label="Owner notification email">
-              <input
-                className={inputClass}
-                value={settings.notify_email}
-                onChange={(e) => setSettings((s) => ({ ...s, notify_email: e.target.value }))}
-              />
-            </Field>
-            <Field label="Terms / consent copy">
-              <textarea
-                className={inputClass}
-                rows={4}
-                value={settings.terms_consent_copy}
-                onChange={(e) => setSettings((s) => ({ ...s, terms_consent_copy: e.target.value }))}
-              />
-            </Field>
-            <div className="flex flex-wrap gap-2">
+        {showTab("legal") ? (
+          <div hidden={tab !== "legal"} className="space-y-4">
+            <OccSubTabBar
+              aria-label="Legal and email sections"
+              items={[
+                { id: "legal", label: "Legal Entity", shortLabel: "Legal" },
+                { id: "email", label: "Email & Consent", shortLabel: "Email" },
+              ]}
+              value={sub}
+              onChange={selectSub}
+            />
+            <OccSubPanel when="legal" active={sub} className="space-y-3">
+              <Field label="Licensor legal entity">
+                <input
+                  className={inputClass}
+                  value={settings.legal_entity}
+                  onChange={(e) => setSettings((s) => ({ ...s, legal_entity: e.target.value }))}
+                />
+              </Field>
+              <Field label="DBA / p/k/a">
+                <input
+                  className={inputClass}
+                  value={settings.legal_dba}
+                  onChange={(e) => setSettings((s) => ({ ...s, legal_dba: e.target.value }))}
+                />
+              </Field>
+              <Field label="Terms / consent copy">
+                <textarea
+                  className={inputClass}
+                  rows={4}
+                  value={settings.terms_consent_copy}
+                  onChange={(e) => setSettings((s) => ({ ...s, terms_consent_copy: e.target.value }))}
+                />
+              </Field>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  className={primaryButton}
+                  disabled={pending}
+                  onClick={() => void saveSettings(settings, { okMessage: "Legal settings saved." })}
+                >
+                  Save legal
+                </button>
+                <button
+                  type="button"
+                  className={ghostButton}
+                  onClick={() => {
+                    if (window.confirm("Reset all site settings to defaults?")) {
+                      void saveSettings(DEFAULT_SITE_SETTINGS, { reset: true });
+                    }
+                  }}
+                >
+                  Reset settings to defaults
+                </button>
+              </div>
+            </OccSubPanel>
+            <OccSubPanel when="email" active={sub} className="space-y-3">
+              <Field label="Reply-to / booking email">
+                <input
+                  className={inputClass}
+                  value={settings.reply_email}
+                  onChange={(e) => setSettings((s) => ({ ...s, reply_email: e.target.value }))}
+                />
+              </Field>
+              <Field label="Owner notification email">
+                <input
+                  className={inputClass}
+                  value={settings.notify_email}
+                  onChange={(e) => setSettings((s) => ({ ...s, notify_email: e.target.value }))}
+                />
+              </Field>
               <button
                 type="button"
                 className={primaryButton}
                 disabled={pending}
-                onClick={() => void saveSettings(settings, { okMessage: "Legal & email settings saved." })}
+                onClick={() => void saveSettings(settings, { okMessage: "Email settings saved." })}
               >
-                Save legal & email
+                Save email
               </button>
-              <button
-                type="button"
-                className={ghostButton}
-                onClick={() => {
-                  if (window.confirm("Reset all site settings to defaults?")) {
-                    void saveSettings(DEFAULT_SITE_SETTINGS, { reset: true });
-                  }
-                }}
-              >
-                Reset settings to defaults
-              </button>
-            </div>
+            </OccSubPanel>
           </div>
         ) : null}
       </div>

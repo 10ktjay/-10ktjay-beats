@@ -1,5 +1,6 @@
 "use client";
 
+import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
 import { Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { money } from "@/lib/format";
 import {
@@ -18,6 +19,12 @@ export type SaleCatalogItem = {
 };
 
 export type SaleCatalog = Record<SaleCategoryId, SaleCatalogItem[]>;
+
+const SALE_CATEGORY_IDS = new Set<SaleCategoryId>(SALE_CATEGORIES.map((c) => c.id));
+
+export function isSaleCategoryId(value: string | null | undefined): value is SaleCategoryId {
+  return Boolean(value && SALE_CATEGORY_IDS.has(value as SaleCategoryId));
+}
 
 function toDatetimeLocalValue(iso: string) {
   if (!iso) return "";
@@ -40,12 +47,17 @@ export function OwnerMasterSale({
   pending,
   onChange,
   onSave,
+  category,
+  onCategoryChange,
 }: {
   settings: SiteSettings;
   saleCatalog: SaleCatalog;
   pending: boolean;
   onChange: (next: SiteSettings) => void;
   onSave: (next: SiteSettings) => void;
+  /** Controlled category pill; defaults to packages when omitted. */
+  category?: SaleCategoryId;
+  onCategoryChange?: (next: SaleCategoryId) => void;
 }) {
   const sale: MasterSaleSettings = {
     enabled: Boolean(settings.master_sale?.enabled),
@@ -63,6 +75,8 @@ export function OwnerMasterSale({
     },
   };
   const live = isSaleActive(sale);
+  const activeCategory: SaleCategoryId =
+    category && isSaleCategoryId(category) ? category : "packages";
 
   function patchSale(patch: Partial<MasterSaleSettings>) {
     const nextSale: MasterSaleSettings = {
@@ -76,31 +90,41 @@ export function OwnerMasterSale({
     });
   }
 
-  function setSelected(category: SaleCategoryId, ids: string[]) {
+  function setSelected(cat: SaleCategoryId, ids: string[]) {
     patchSale({
       selected: {
         ...sale.selected,
-        [category]: ids,
+        [cat]: ids,
       },
     });
   }
 
-  function toggleItem(category: SaleCategoryId, id: string) {
-    const current = sale.selected[category] ?? [];
+  function toggleItem(cat: SaleCategoryId, id: string) {
+    const current = sale.selected[cat] ?? [];
     const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
-    setSelected(category, next);
+    setSelected(cat, next);
   }
 
-  function selectAll(category: SaleCategoryId) {
+  function selectAll(cat: SaleCategoryId) {
     setSelected(
-      category,
-      (saleCatalog[category] ?? []).map((item) => item.id),
+      cat,
+      (saleCatalog[cat] ?? []).map((item) => item.id),
     );
   }
 
-  function clearAll(category: SaleCategoryId) {
-    setSelected(category, []);
+  function clearAll(cat: SaleCategoryId) {
+    setSelected(cat, []);
   }
+
+  const categoryTabs = SALE_CATEGORIES.map((cat) => {
+    const items = saleCatalog[cat.id] ?? [];
+    const selectedCount = (sale.selected[cat.id] ?? []).length;
+    return {
+      id: cat.id,
+      label: cat.label,
+      badge: `${selectedCount}/${items.length}`,
+    };
+  });
 
   return (
     <section
@@ -190,56 +214,66 @@ export function OwnerMasterSale({
         </Field>
       </div>
 
-      <div className="space-y-4">
-        {SALE_CATEGORIES.map((category) => {
-          const items = saleCatalog[category.id] ?? [];
-          const selected = new Set(sale.selected[category.id] ?? []);
+      <div className="space-y-3">
+        <OccSubTabBar
+          aria-label="Master sale categories"
+          size="sm"
+          items={categoryTabs}
+          value={activeCategory}
+          onChange={(id) => onCategoryChange?.(id as SaleCategoryId)}
+        />
+
+        {SALE_CATEGORIES.map((cat) => {
+          const items = saleCatalog[cat.id] ?? [];
+          const selected = new Set(sale.selected[cat.id] ?? []);
           return (
-            <div key={category.id} className="rounded-lg border border-white/10 bg-[#0D0D0D]/70 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-[#F3F4F6]">
-                  {category.label}{" "}
-                  <span className="text-xs font-normal text-[#D1D5DB]">
-                    ({selected.size}/{items.length} selected)
-                  </span>
-                </p>
-                <div className="flex flex-wrap gap-1.5">
-                  <button type="button" className={ghostButton} onClick={() => selectAll(category.id)}>
-                    Select all
-                  </button>
-                  <button type="button" className={ghostButton} onClick={() => clearAll(category.id)}>
-                    Clear
-                  </button>
+            <OccSubPanel key={cat.id} when={cat.id} active={activeCategory}>
+              <div className="rounded-lg border border-white/10 bg-[#0D0D0D]/70 p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-semibold text-[#F3F4F6]">
+                    {cat.label}{" "}
+                    <span className="text-xs font-normal text-[#D1D5DB]">
+                      ({selected.size}/{items.length} selected)
+                    </span>
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" className={ghostButton} onClick={() => selectAll(cat.id)}>
+                      Select all
+                    </button>
+                    <button type="button" className={ghostButton} onClick={() => clearAll(cat.id)}>
+                      Clear
+                    </button>
+                  </div>
                 </div>
+                {items.length === 0 ? (
+                  <p className="mt-2 text-xs text-[#D1D5DB]">No {cat.label.toLowerCase()} yet.</p>
+                ) : (
+                  <ul className="mt-3 max-h-56 space-y-1.5 overflow-y-auto">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm text-[#E5E7EB] hover:bg-white/5">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 accent-[#E11D2E]"
+                            checked={selected.has(item.id)}
+                            onChange={() => toggleItem(cat.id, item.id)}
+                          />
+                          <span className="min-w-0 flex-1 truncate">
+                            {item.title}
+                            {item.active === false ? (
+                              <span className="ms-1 text-[11px] text-[#94A3B8]">(draft/off)</span>
+                            ) : null}
+                          </span>
+                          <span className="shrink-0 text-xs text-[#D1D5DB]">
+                            {item.price != null && Number(item.price) > 0 ? money(Number(item.price)) : "—"}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
-              {items.length === 0 ? (
-                <p className="mt-2 text-xs text-[#D1D5DB]">No {category.label.toLowerCase()} yet.</p>
-              ) : (
-                <ul className="mt-3 max-h-48 space-y-1.5 overflow-y-auto">
-                  {items.map((item) => (
-                    <li key={item.id}>
-                      <label className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-sm text-[#E5E7EB] hover:bg-white/5">
-                        <input
-                          type="checkbox"
-                          className="h-4 w-4 accent-[#E11D2E]"
-                          checked={selected.has(item.id)}
-                          onChange={() => toggleItem(category.id, item.id)}
-                        />
-                        <span className="min-w-0 flex-1 truncate">
-                          {item.title}
-                          {item.active === false ? (
-                            <span className="ms-1 text-[11px] text-[#94A3B8]">(draft/off)</span>
-                          ) : null}
-                        </span>
-                        <span className="shrink-0 text-xs text-[#D1D5DB]">
-                          {item.price != null && Number(item.price) > 0 ? money(Number(item.price)) : "—"}
-                        </span>
-                      </label>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            </OccSubPanel>
           );
         })}
       </div>
