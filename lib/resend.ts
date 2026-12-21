@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { STUDIO_EMAIL } from "@/lib/brand";
+import { ensureBrandedEmailParts } from "@/lib/email-template";
 
 export type SendEmailInput = {
   to: string | string[];
@@ -52,6 +53,11 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
   const recipients = Array.isArray(input.to) ? input.to : [input.to];
+  const branded = ensureBrandedEmailParts({
+    subject: input.subject,
+    text: input.text,
+    html: input.html,
+  });
 
   if (!apiKey || !from) {
     console.info("[resend:stub]", {
@@ -59,7 +65,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       to: recipients,
       subject: input.subject,
       replyTo: input.replyTo ?? null,
-      preview: input.text.slice(0, 280),
+      preview: branded.text.slice(0, 280),
     });
     return { ok: true, stubbed: true, id: null };
   }
@@ -70,8 +76,8 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       from,
       to: recipients,
       subject: input.subject,
-      text: input.text,
-      html: input.html,
+      text: branded.text,
+      html: branded.html,
       replyTo: input.replyTo,
       headers: input.headers,
     });
@@ -119,14 +125,21 @@ export async function sendEmailBatch(items: BatchEmailItem[]): Promise<BatchSend
   for (let offset = 0; offset < items.length; offset += chunkSize) {
     const chunk = items.slice(offset, offset + chunkSize);
     try {
-      const payload = chunk.map((item) => ({
-        from,
-        to: [item.to],
-        subject: item.subject,
-        text: item.text,
-        html: item.html,
-        headers: item.headers,
-      }));
+      const payload = chunk.map((item) => {
+        const branded = ensureBrandedEmailParts({
+          subject: item.subject,
+          text: item.text,
+          html: item.html,
+        });
+        return {
+          from,
+          to: [item.to],
+          subject: item.subject,
+          text: branded.text,
+          html: branded.html,
+          headers: item.headers,
+        };
+      });
       const { data, error } = await resend.batch.send(payload, { batchValidation: "permissive" });
       if (error) {
         failed += chunk.length;
