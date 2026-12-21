@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
-import { SECTIONS } from "@/lib/catalog";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { resolveBeatSections, sectionForTime } from "@/lib/audio-sections";
 import { cx } from "@/lib/format";
 import { CoverArt } from "@/components/cover-art";
 import { useStudio } from "@/components/studio-provider";
+import { WaveformScrubber } from "@/components/waveform-scrubber";
 
 type EqPreset = "flat" | "club" | "vocal";
 
@@ -24,6 +26,8 @@ export function AudioDock() {
     playing,
     volume,
     loop,
+    stemPreset,
+    setStemPreset,
     togglePlay,
     stopTrack,
     setVolume,
@@ -34,7 +38,10 @@ export function AudioDock() {
     openLicense,
     audioRef,
     catalogBeats,
+    seekToast,
   } = useStudio();
+  const pathname = usePathname();
+  const pageMini = pathname === "/beats" || pathname === "/vault";
 
   const [timeState, setTimeState] = useState({ id: "", time: 0 });
   const [duration, setDuration] = useState(0);
@@ -42,20 +49,19 @@ export function AudioDock() {
   const [favorites, setFavorites] = useState<string[]>([]);
   const [repeatTrack, setRepeatTrack] = useState(false);
   const [shuffle, setShuffle] = useState(false);
-  const [eqPreset, setEqPreset] = useState<EqPreset>("flat");
   /* EQ is volume-curve only — MediaElementSource + cross-origin R2 without CORS
      produces silent playback while time still advances. Keep element output audible. */
 
   const queue = catalogBeats;
   const time = timeState.id === (track?.id ?? "") ? timeState.time : 0;
   const progress = duration > 0 ? Math.min(1, time / duration) : 0;
-  const progressPct = progress * 100;
   const queueIndex = track ? queue.findIndex((beat) => beat.id === track.id) : -1;
   const queuePad =
     queueIndex >= 0
       ? `${String(queueIndex + 1).padStart(2, "0")} / ${String(Math.max(queue.length, 1)).padStart(2, "0")}`
       : `00 / ${String(Math.max(queue.length, 1)).padStart(2, "0")}`;
   const favorited = track ? favorites.includes(track.id) : false;
+  const sections = useMemo(() => resolveBeatSections(track, duration), [track, duration]);
 
   useEffect(() => {
     if (!track) setExpanded(false);
@@ -83,6 +89,7 @@ export function AudioDock() {
     audio.addEventListener("timeupdate", sync);
     audio.addEventListener("loadedmetadata", sync);
     audio.addEventListener("seeked", sync);
+    sync();
     return () => {
       audio.removeEventListener("timeupdate", sync);
       audio.removeEventListener("loadedmetadata", sync);
@@ -99,11 +106,11 @@ export function AudioDock() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    const gains = EQ_GAINS[eqPreset];
+    const gains = EQ_GAINS[stemPreset];
     /* Mild element-volume shaping — never hijacks MediaElementSource */
     const boost = 1 + gains.low * 0.02 + gains.high * 0.015;
     audio.volume = Math.min(1, Math.max(0.05, volume * boost));
-  }, [audioRef, eqPreset, volume]);
+  }, [audioRef, stemPreset, volume]);
 
   useEffect(() => {
     if (!expanded) return;
@@ -149,9 +156,7 @@ export function AudioDock() {
       clearLoop();
       return;
     }
-    const active =
-      SECTIONS.find((section) => time >= section.start && time < section.end) ?? SECTIONS[0];
-    loopSection(active);
+    loopSection(sectionForTime(sections, time));
   }
 
   function onSeek(next: number) {
@@ -179,263 +184,299 @@ export function AudioDock() {
 
       <div
         className={cx(
-          "pointer-events-none fixed inset-x-3 bottom-3 z-40 flex max-w-[calc(100vw-1.5rem)] flex-col items-stretch gap-2 sm:inset-x-auto sm:right-4 sm:bottom-4 sm:items-end",
+          "pointer-events-none fixed z-40 flex flex-col items-stretch gap-2",
+          pageMini
+            ? "inset-x-0 bottom-0 max-w-none px-0 sm:inset-x-0"
+            : "inset-x-3 bottom-3 max-w-[calc(100vw-1.5rem)] sm:inset-x-auto sm:right-4 sm:bottom-4 sm:items-end",
           "animate-[headline-rise_0.28s_ease-out]",
         )}
       >
-      <div
-        className={cx(
-          "pointer-events-auto w-full max-w-[22rem] origin-bottom sm:origin-bottom-right overflow-hidden rounded-2xl border border-[#e11d48]/55 bg-black/70 shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(225,29,72,0.18)] backdrop-blur-2xl transition duration-300 ease-out sm:ml-auto",
-          expanded
-            ? "translate-y-0 scale-100 opacity-100"
-            : "pointer-events-none absolute bottom-0 max-h-0 translate-y-2 scale-95 overflow-hidden opacity-0",
-        )}
-        aria-hidden={!expanded}
-      >
-        <div className="flex items-center justify-between border-b border-[#262626] px-3 py-2">
-          <span className="text-[10px] font-semibold tracking-[0.16em] text-gold uppercase">Now playing</span>
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              className="rounded-full px-2 py-1 text-[11px] font-semibold text-secondary transition hover:text-foreground"
-              onClick={() => setExpanded(false)}
-            >
-              Minimize
-            </button>
-            <button
-              type="button"
-              className="grid h-7 w-7 place-items-center rounded-full text-secondary transition hover:bg-[#111114] hover:text-foreground"
-              aria-label="Close player"
-              onClick={onClose}
-            >
-              ×
-            </button>
+        {seekToast ? (
+          <div
+            role="status"
+            className={cx(
+              "pointer-events-none mx-auto rounded-full border border-[#E11D2E]/35 bg-[#0D0D0D]/92 px-3 py-1.5 text-[11px] text-[#F8FAFC] shadow-lg backdrop-blur-xl",
+              pageMini ? "mb-1" : "sm:mr-0",
+            )}
+          >
+            {seekToast}
           </div>
-        </div>
+        ) : null}
 
-        <div className="flex gap-3 px-3 pt-3">
-          <CoverArt title={track.title} gradient={track.gradient} coverUrl={track.coverUrl} className="h-16 w-16 shrink-0 rounded-xl border border-[#262626]" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate font-display text-lg font-semibold text-foreground">{track.title}</p>
-            <p className="mt-0.5 truncate text-xs text-secondary">
-              {track.bpm} BPM · {track.key} · WAV 24-bit
-            </p>
-            <div className="mt-1.5 flex items-center gap-2">
+        <div
+          className={cx(
+            "pointer-events-auto w-full origin-bottom overflow-hidden border border-[#E11D2E]/55 bg-[#0D0D0D]/92 shadow-[0_18px_48px_rgba(0,0,0,0.55),0_0_28px_rgba(225,29,46,0.18)] backdrop-blur-2xl transition duration-300 ease-out",
+            pageMini ? "max-w-none rounded-t-2xl border-x-0 border-b-0" : "max-w-[22rem] rounded-2xl sm:ml-auto sm:origin-bottom-right",
+            expanded
+              ? "translate-y-0 scale-100 opacity-100"
+              : "pointer-events-none absolute bottom-0 max-h-0 translate-y-2 scale-95 overflow-hidden opacity-0",
+          )}
+          aria-hidden={!expanded}
+        >
+          <div className="flex items-center justify-between border-b border-[#262626] px-3 py-2">
+            <span className="text-[10px] font-semibold tracking-[0.16em] text-gold uppercase">Now playing</span>
+            <div className="flex items-center gap-1">
               <button
                 type="button"
-                aria-pressed={favorited}
-                aria-label={favorited ? "Remove favorite" : "Favorite"}
-                onClick={toggleFavorite}
-                className={cx("text-sm transition", favorited ? "text-gold" : "text-muted hover:text-gold")}
+                className="rounded-full px-2 py-1 text-[11px] font-semibold text-secondary transition hover:text-foreground"
+                onClick={() => setExpanded(false)}
               >
-                {favorited ? "★" : "☆"}
+                Minimize
               </button>
-              <span className="text-[11px] tabular-nums text-muted">{queuePad}</span>
+              <button
+                type="button"
+                className="grid h-7 w-7 place-items-center rounded-full text-secondary transition hover:bg-[#111114] hover:text-foreground"
+                aria-label="Close player"
+                onClick={onClose}
+              >
+                ×
+              </button>
             </div>
           </div>
-        </div>
 
-        <div className="px-3 pt-3">
-          <div className="mb-1 flex items-center justify-between text-[11px] tabular-nums text-muted">
-            <span>{padClock(time)}</span>
-            <span>{padClock(duration)}</span>
+          <div className="flex gap-3 px-3 pt-3">
+            <CoverArt title={track.title} gradient={track.gradient} coverUrl={track.coverUrl} className="h-16 w-16 shrink-0 rounded-xl border border-[#262626]" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-display text-lg font-semibold text-foreground">{track.title}</p>
+              <p className="mt-0.5 truncate text-xs text-secondary">
+                {track.bpm} BPM · {track.key} · WAV 24-bit
+              </p>
+              <div className="mt-1.5 flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-pressed={favorited}
+                  aria-label={favorited ? "Remove favorite" : "Favorite"}
+                  onClick={toggleFavorite}
+                  className={cx("text-sm transition", favorited ? "text-gold" : "text-muted hover:text-gold")}
+                >
+                  {favorited ? "★" : "☆"}
+                </button>
+                <span className="text-[11px] tabular-nums text-muted">{queuePad}</span>
+              </div>
+            </div>
           </div>
-          <ScrubBar time={time} duration={duration} progress={progressPct} onSeek={onSeek} tall />
-        </div>
 
-        <div className="flex items-center justify-center gap-2 px-3 py-3">
-          <TransportIconButton
-            label={shuffle ? "Disable shuffle" : "Shuffle"}
-            pressed={shuffle}
-            onClick={() => setShuffle((on) => !on)}
-          >
-            <ShuffleIcon />
-          </TransportIconButton>
-          <TransportIconButton label="Previous" onClick={() => skip(-1)}>
-            <SkipIcon flip />
-          </TransportIconButton>
-          <button
-            type="button"
-            className={cx(
-              "grid h-11 w-11 place-items-center rounded-full border border-[#e11d48]/55 bg-studio text-white shadow-[0_0_18px_rgba(225,29,72,0.35)] transition hover:brightness-110",
-              playing && "pulse-ring",
-            )}
-            onClick={togglePlay}
-            aria-label={playing ? "Pause" : "Play"}
-          >
-            {playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
-          </button>
-          <TransportIconButton label="Next" onClick={() => skip(1)}>
-            <SkipIcon />
-          </TransportIconButton>
-          <TransportIconButton
-            label={repeatTrack ? "Disable repeat" : "Repeat track"}
-            pressed={repeatTrack}
-            onClick={() => setRepeatTrack((on) => !on)}
-          >
-            <RepeatIcon />
-          </TransportIconButton>
-        </div>
-
-        <div className="flex flex-wrap items-center justify-center gap-1.5 px-3 pb-2">
-          <TransportIconButton
-            label={loop ? "Clear section loop" : "Loop section"}
-            pressed={Boolean(loop)}
-            onClick={toggleSectionLoop}
-          >
-            <SectionLoopIcon />
-          </TransportIconButton>
-          {SECTIONS.map((section) => (
-            <button
-              key={section.id}
-              type="button"
-              aria-pressed={loop?.id === section.id}
-              onClick={() => loopSection(section)}
-              className={cx(
-                "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
-                loop?.id === section.id
-                  ? "border-gold bg-gold text-white"
-                  : "border-line bg-[#111114] text-secondary hover:text-foreground",
-              )}
-            >
-              {section.label}
-            </button>
-          ))}
-        </div>
-
-        <div className="border-t border-[#262626] px-3 py-3">
-          <div className="mb-3 flex items-center gap-2">
-            <VolumeIcon />
-            <input
-              type="range"
-              min={0}
-              max={1}
-              step={0.01}
-              value={volume}
-              aria-label="Volume"
-              onChange={(event) => setVolume(Number(event.target.value))}
-              className="h-1 min-w-0 flex-1 cursor-pointer accent-gold"
+          <div className="px-3 pt-3">
+            <div className="mb-1 flex items-center justify-between text-[11px] tabular-nums text-muted">
+              <span>{padClock(time)}</span>
+              <span>{padClock(duration)}</span>
+            </div>
+            <WaveformScrubber
+              trackId={track.id}
+              src={track.audio}
+              time={time}
+              duration={duration}
+              onSeek={onSeek}
             />
           </div>
-          <div className="mb-3 flex gap-1.5">
-            {(
-              [
-                { id: "flat", label: "Flat" },
-                { id: "club", label: "Club" },
-                { id: "vocal", label: "Vocal" },
-              ] as const
-            ).map((preset) => (
+
+          <div className="flex items-center justify-center gap-2 px-3 py-3">
+            <TransportIconButton
+              label={shuffle ? "Disable shuffle" : "Shuffle"}
+              pressed={shuffle}
+              onClick={() => setShuffle((on) => !on)}
+            >
+              <ShuffleIcon />
+            </TransportIconButton>
+            <TransportIconButton label="Previous" onClick={() => skip(-1)}>
+              <SkipIcon flip />
+            </TransportIconButton>
+            <button
+              type="button"
+              className={cx(
+                "grid h-11 w-11 place-items-center rounded-full border border-[#E11D2E]/55 bg-studio text-white shadow-[0_0_18px_rgba(225,29,46,0.35)] transition hover:brightness-110",
+                playing && "pulse-ring",
+              )}
+              onClick={togglePlay}
+              aria-label={playing ? "Pause" : "Play"}
+            >
+              {playing ? <PauseIcon className="h-4 w-4" /> : <PlayIcon className="h-4 w-4" />}
+            </button>
+            <TransportIconButton label="Next" onClick={() => skip(1)}>
+              <SkipIcon />
+            </TransportIconButton>
+            <TransportIconButton
+              label={repeatTrack ? "Disable repeat" : "Repeat track"}
+              pressed={repeatTrack}
+              onClick={() => setRepeatTrack((on) => !on)}
+            >
+              <RepeatIcon />
+            </TransportIconButton>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-center gap-1.5 px-3 pb-2">
+            <TransportIconButton
+              label={loop ? "Clear section loop" : "Loop section"}
+              pressed={Boolean(loop)}
+              onClick={toggleSectionLoop}
+            >
+              <SectionLoopIcon />
+            </TransportIconButton>
+            {sections.map((section) => (
               <button
-                key={preset.id}
+                key={section.id}
                 type="button"
-                onClick={() => setEqPreset(preset.id)}
+                aria-pressed={loop?.id === section.id}
+                onClick={() => loopSection(section)}
                 className={cx(
-                  "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-semibold transition",
-                  eqPreset === preset.id
+                  "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
+                  loop?.id === section.id
                     ? "border-gold bg-gold text-white"
                     : "border-line bg-[#111114] text-secondary hover:text-foreground",
                 )}
               >
-                {preset.label}
+                {section.label}
               </button>
             ))}
           </div>
-          <button
-            type="button"
-            className="btn-crimson w-full rounded-full py-2.5 text-sm font-semibold"
-            onClick={() => openLicense(track)}
-          >
-            Add to cart
-          </button>
-        </div>
-      </div>
 
-      <div
-        className={cx(
-          "pointer-events-auto flex w-full max-w-[min(100%,20rem)] items-center gap-1 rounded-full border border-[#e11d48]/50 bg-black/70 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(225,29,72,0.16)] backdrop-blur-2xl transition duration-300 ease-out sm:ml-auto",
-          "hover:border-gold/70 hover:shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(255,59,92,0.22)]",
-          expanded ? "opacity-90" : "opacity-100",
-        )}
-      >
-        <button
-          type="button"
-          aria-expanded={expanded}
-          aria-label={expanded ? "Player expanded" : `Open player for ${track.title}`}
-          onClick={() => setExpanded(true)}
-          className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full text-left"
-        >
-          <span className="relative grid h-11 w-11 shrink-0 place-items-center">
-            <svg className="absolute inset-0 h-11 w-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
-              <circle cx="22" cy="22" r={RING_R} fill="none" stroke="#262626" strokeWidth="2.5" />
-              <circle
-                cx="22"
-                cy="22"
-                r={RING_R}
-                fill="none"
-                stroke="#e11d48"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeDasharray={RING_C}
-                strokeDashoffset={RING_C * (1 - progress)}
-                className="transition-[stroke-dashoffset] duration-150 ease-linear"
+          <div className="border-t border-[#262626] px-3 py-3">
+            <div className="mb-3 flex items-center gap-2">
+              <VolumeIcon />
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.01}
+                value={volume}
+                aria-label="Volume"
+                onChange={(event) => setVolume(Number(event.target.value))}
+                className="h-1 min-w-0 flex-1 cursor-pointer accent-gold"
               />
-            </svg>
-            <CoverArt title={track.title} gradient={track.gradient} coverUrl={track.coverUrl} className="h-8 w-8 rounded-full" />
-          </span>
+            </div>
+            <div className="mb-3 flex gap-1.5">
+              {(
+                [
+                  { id: "flat", label: "Flat" },
+                  { id: "club", label: "Club" },
+                  { id: "vocal", label: "Vocal" },
+                ] as const
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => setStemPreset(preset.id)}
+                  className={cx(
+                    "flex-1 rounded-full border px-2 py-1.5 text-[11px] font-semibold transition",
+                    stemPreset === preset.id
+                      ? "border-gold bg-gold text-white"
+                      : "border-line bg-[#111114] text-secondary hover:text-foreground",
+                  )}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn-crimson w-full rounded-full py-2.5 text-sm font-semibold"
+              onClick={() => openLicense(track)}
+            >
+              Add to cart
+            </button>
+          </div>
+        </div>
 
-          <span className="min-w-0 flex-1 pr-1">
-            <span className="block truncate text-sm font-semibold text-foreground">{track.title}</span>
-            <span className="block truncate text-[11px] text-muted">
-              {playing ? "Playing" : "Paused"} · {padClock(time)}
-            </span>
-          </span>
-        </button>
-
-        <button
-          type="button"
-          aria-label={playing ? "Pause" : "Play"}
-          className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-studio text-white transition hover:brightness-110"
-          onClick={togglePlay}
+        <div
+          className={cx(
+            "pointer-events-auto border border-[#E11D2E]/50 bg-[#0D0D0D]/92 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(225,29,46,0.16)] backdrop-blur-2xl transition duration-300 ease-out",
+            "hover:border-[#E11D2E]/70 hover:shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(225,29,46,0.22)]",
+            pageMini
+              ? "w-full max-w-none rounded-none border-x-0 border-b-0 px-3 py-2"
+              : "flex w-full max-w-[min(100%,20rem)] items-center gap-1 rounded-full py-1.5 pr-1.5 pl-1.5 sm:ml-auto",
+            expanded ? "opacity-90" : "opacity-100",
+          )}
         >
-          {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
-        </button>
-      </div>
+          {pageMini ? (
+            <div className="mx-auto flex w-full max-w-5xl flex-col gap-1.5">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  aria-expanded={expanded}
+                  aria-label={expanded ? "Player expanded" : `Open player for ${track.title}`}
+                  onClick={() => setExpanded(true)}
+                  className="flex min-w-0 flex-1 items-center gap-2.5 text-left"
+                >
+                  <CoverArt
+                    title={track.title}
+                    gradient={track.gradient}
+                    coverUrl={track.coverUrl}
+                    className="h-10 w-10 shrink-0 rounded-lg"
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-foreground">{track.title}</span>
+                    <span className="block truncate text-[11px] text-muted">
+                      {playing ? "Playing" : "Paused"} · {padClock(time)} / {padClock(duration)}
+                    </span>
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={playing ? "Pause" : "Play"}
+                  className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-studio text-white transition hover:brightness-110"
+                  onClick={togglePlay}
+                >
+                  {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
+                </button>
+              </div>
+              <WaveformScrubber
+                trackId={track.id}
+                src={track.audio}
+                time={time}
+                duration={duration}
+                onSeek={onSeek}
+                compact
+              />
+            </div>
+          ) : (
+            <>
+              <button
+                type="button"
+                aria-expanded={expanded}
+                aria-label={expanded ? "Player expanded" : `Open player for ${track.title}`}
+                onClick={() => setExpanded(true)}
+                className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full text-left"
+              >
+                <span className="relative grid h-11 w-11 shrink-0 place-items-center">
+                  <svg className="absolute inset-0 h-11 w-11 -rotate-90" viewBox="0 0 44 44" aria-hidden="true">
+                    <circle cx="22" cy="22" r={RING_R} fill="none" stroke="#262626" strokeWidth="2.5" />
+                    <circle
+                      cx="22"
+                      cy="22"
+                      r={RING_R}
+                      fill="none"
+                      stroke="#E11D2E"
+                      strokeWidth="2.5"
+                      strokeLinecap="round"
+                      strokeDasharray={RING_C}
+                      strokeDashoffset={RING_C * (1 - progress)}
+                      className="transition-[stroke-dashoffset] duration-150 ease-linear"
+                    />
+                  </svg>
+                  <CoverArt title={track.title} gradient={track.gradient} coverUrl={track.coverUrl} className="h-8 w-8 rounded-full" />
+                </span>
+
+                <span className="min-w-0 flex-1 pr-1">
+                  <span className="block truncate text-sm font-semibold text-foreground">{track.title}</span>
+                  <span className="block truncate text-[11px] text-muted">
+                    {playing ? "Playing" : "Paused"} · {padClock(time)}
+                  </span>
+                </span>
+              </button>
+
+              <button
+                type="button"
+                aria-label={playing ? "Pause" : "Play"}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-studio text-white transition hover:brightness-110"
+                onClick={togglePlay}
+              >
+                {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </>
-  );
-}
-
-function ScrubBar({
-  time,
-  duration,
-  progress,
-  onSeek,
-  tall,
-}: {
-  time: number;
-  duration: number;
-  progress: number;
-  onSeek: (next: number) => void;
-  tall?: boolean;
-}) {
-  return (
-    <div className={cx("relative", tall ? "h-3" : "h-2")}>
-      <div className="absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 rounded-full bg-[#262626]">
-        <div className="relative h-full rounded-full bg-studio" style={{ width: `${progress}%` }}>
-          <span className="absolute top-1/2 right-0 h-2.5 w-2.5 translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow" />
-        </div>
-      </div>
-      <input
-        type="range"
-        min={0}
-        max={duration || 12}
-        step={0.01}
-        value={Math.min(time, duration || 12)}
-        aria-label="Playback position"
-        onChange={(event) => onSeek(Number(event.target.value))}
-        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-      />
-    </div>
   );
 }
 

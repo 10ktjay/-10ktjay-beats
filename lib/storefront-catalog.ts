@@ -1,4 +1,5 @@
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
+import { sectionSecsFromMeta } from "@/lib/audio-sections";
 import { mapBeatRow } from "@/lib/supabase/mappers";
 import type { BeatRow } from "@/lib/supabase/types";
 import { publicUrlForKey, resolvePlayableUrl } from "@/lib/r2";
@@ -53,6 +54,8 @@ function beatFromUpload(
   audio: string,
   layersAudio: string | null,
   coverUrl: string | null,
+  clubAudio: string | null = null,
+  vocalAudio: string | null = null,
 ): Beat | null {
   if (!audio) return null;
   const meta = row.metadata && typeof row.metadata === "object" ? row.metadata : {};
@@ -62,6 +65,7 @@ function beatFromUpload(
     meta.preview_mode_enabled === true ||
     meta.preview_mode === true ||
     Boolean(layersAudio);
+  const marks = sectionSecsFromMeta(meta);
   return {
     id: `upload-${row.id}`,
     title: row.title.trim() || "Untitled Beat",
@@ -73,7 +77,12 @@ function beatFromUpload(
     tags: [genre, mood].filter(Boolean),
     audio,
     layersAudio,
+    clubAudio,
+    vocalAudio,
     previewModeEnabled: previewModeEnabled && Boolean(layersAudio),
+    introSec: marks.introSec,
+    hookSec: marks.hookSec,
+    verseSec: marks.verseSec,
     coverUrl,
     gradient:
       coverUrl && coverUrl.startsWith("linear-gradient")
@@ -123,15 +132,33 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
       (typeof meta.layers_preview_url === "string" && meta.layers_preview_url) ||
       (typeof meta.isolated_preview_url === "string" && meta.isolated_preview_url) ||
       null;
+    const clubKey =
+      (typeof meta.club_preview_r2_key === "string" && meta.club_preview_r2_key) ||
+      (typeof meta.stem_club_r2_key === "string" && meta.stem_club_r2_key) ||
+      null;
+    const vocalKey =
+      (typeof meta.vocal_preview_r2_key === "string" && meta.vocal_preview_r2_key) ||
+      (typeof meta.stem_vocal_r2_key === "string" && meta.stem_vocal_r2_key) ||
+      null;
+    const clubUrlRaw =
+      (typeof meta.club_preview_url === "string" && meta.club_preview_url) ||
+      (typeof meta.stem_club_url === "string" && meta.stem_club_url) ||
+      null;
+    const vocalUrlRaw =
+      (typeof meta.vocal_preview_url === "string" && meta.vocal_preview_url) ||
+      (typeof meta.stem_vocal_url === "string" && meta.stem_vocal_url) ||
+      null;
     const audio = await resolveAudio(row.preview_url, previewKey);
     const layersAudio = (await resolveAudio(layersUrl, layersKey)) || null;
+    const clubAudio = (await resolveAudio(clubUrlRaw, clubKey)) || null;
+    const vocalAudio = (await resolveAudio(vocalUrlRaw, vocalKey)) || null;
     const coverKey = typeof meta.cover_r2_key === "string" ? meta.cover_r2_key : null;
     const coverUrl =
       (await resolveAudio(
         row.cover_url || (typeof meta.cover_url === "string" ? meta.cover_url : null),
         coverKey,
       )) || null;
-    const beat = beatFromUpload(row, audio, layersAudio, coverUrl);
+    const beat = beatFromUpload(row, audio, layersAudio, coverUrl, clubAudio, vocalAudio);
     if (beat) beatsFromUploads.push(beat);
   }
 

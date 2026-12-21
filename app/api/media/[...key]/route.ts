@@ -60,6 +60,7 @@ export async function GET(request: Request, context: Ctx) {
   const headers = new Headers();
   headers.set("Content-Type", object.contentType || guessContentType(key));
   headers.set("Cache-Control", "public, max-age=86400, stale-while-revalidate=604800");
+  // Byte-range seeking for HTMLAudioElement / waveform decode (206 + Content-Range).
   headers.set("Accept-Ranges", object.acceptRanges || "bytes");
   if (object.contentLength != null) headers.set("Content-Length", String(object.contentLength));
   if (object.contentRange) headers.set("Content-Range", object.contentRange);

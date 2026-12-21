@@ -8,6 +8,7 @@ import { cx } from "@/lib/format";
 import { formatTrackLabel } from "@/lib/track-label";
 import type { PreviewMode, StorefrontPack } from "@/lib/types";
 import { formatDuration, releaseTypeLabel, type VaultRelease } from "@/lib/vault";
+import { BeatCardScrubber } from "@/components/beat-card-scrubber";
 import { FreebieModal } from "@/components/freebie-modal";
 import { PreviewModeToggle } from "@/components/preview-mode-toggle";
 import { TipJarButton } from "@/components/tip-jar";
@@ -15,7 +16,7 @@ import { useStudio } from "@/components/studio-provider";
 import { playButton, primaryButton } from "@/components/ui";
 
 export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
-  const { playTrack } = useStudio();
+  const { playTrack, track } = useStudio();
   const [unlocked, setUnlocked] = useState(false);
   const [openGuide, setOpenGuide] = useState<string | null>(ROYALTIES_GUIDE[0]?.id ?? null);
   const [openRelease, setOpenRelease] = useState<string | null>(releases[0]?.id ?? null);
@@ -40,7 +41,7 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
   }, []);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8">
+    <div className="mx-auto max-w-3xl px-4 py-8 pb-28">
       <p className="micro-label">Members</p>
       <h1 className="mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold tracking-[-0.035em] text-white">
         Member vault
@@ -68,63 +69,93 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
               const audio =
                 mode === "layers" && pack.layersPreviewUrl ? pack.layersPreviewUrl : pack.previewUrl;
               return (
-                <li key={pack.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-foreground">
-                      {formatTrackLabel({
-                        title: pack.title,
-                        bpm: pack.bpm,
-                        key: pack.key,
-                        genre: pack.genre || "Vault",
-                      })}
-                    </p>
-                    {pack.previewModeEnabled ? (
-                      <div className="mt-2">
-                        <PreviewModeToggle
-                          mode={mode}
-                          onChange={(next) => setPreviewModes((map) => ({ ...map, [pack.id]: next }))}
-                        />
-                      </div>
-                    ) : null}
+                <li key={pack.id} className="px-4 py-3">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold text-foreground">
+                        {formatTrackLabel({
+                          title: pack.title,
+                          bpm: pack.bpm,
+                          key: pack.key,
+                          genre: pack.genre || "Vault",
+                        })}
+                      </p>
+                      {pack.previewModeEnabled ? (
+                        <div className="mt-2">
+                          <PreviewModeToggle
+                            mode={mode}
+                            onChange={(next) => {
+                              setPreviewModes((map) => ({ ...map, [pack.id]: next }));
+                              const nextAudio =
+                                next === "layers" && pack.layersPreviewUrl
+                                  ? pack.layersPreviewUrl
+                                  : pack.previewUrl;
+                              if (!nextAudio || track?.id !== `vault-${pack.id}`) return;
+                              playTrack({
+                                id: `vault-${pack.id}`,
+                                title: pack.title,
+                                style: pack.genre || "Vault",
+                                genre: pack.genre || "Vault",
+                                mood: "Vault",
+                                bpm: pack.bpm || 0,
+                                key: pack.key || "—",
+                                tags: ["vault"],
+                                audio: nextAudio,
+                                layersAudio: pack.layersPreviewUrl,
+                                previewModeEnabled: pack.previewModeEnabled,
+                                gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
+                                coverUrl: pack.coverUrl,
+                                publishedAt: pack.createdAt.slice(0, 10),
+                              });
+                            }}
+                          />
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="flex flex-wrap gap-2">
+                      {audio ? (
+                        <button
+                          type="button"
+                          className={cx(playButton, "h-8 w-8")}
+                          aria-label={`Preview ${pack.title}`}
+                          onClick={() =>
+                            playTrack({
+                              id: `vault-${pack.id}`,
+                              title: pack.title,
+                              style: pack.genre || "Vault",
+                              genre: pack.genre || "Vault",
+                              mood: "Vault",
+                              bpm: pack.bpm || 0,
+                              key: pack.key || "—",
+                              tags: ["vault"],
+                              audio,
+                              layersAudio: pack.layersPreviewUrl,
+                              previewModeEnabled: pack.previewModeEnabled,
+                              gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
+                              coverUrl: pack.coverUrl,
+                              publishedAt: pack.createdAt.slice(0, 10),
+                            })
+                          }
+                        >
+                          ▶
+                        </button>
+                      ) : null}
+                      {pack.isFreebie ? (
+                        <button
+                          type="button"
+                          className={cx(primaryButton, "h-8 px-3 text-xs")}
+                          onClick={() => setFreebie(pack)}
+                        >
+                          Get free
+                        </button>
+                      ) : null}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-2">
-                    {audio ? (
-                      <button
-                        type="button"
-                        className={cx(playButton, "h-8 w-8")}
-                        aria-label={`Preview ${pack.title}`}
-                        onClick={() =>
-                          playTrack({
-                            id: `vault-${pack.id}`,
-                            title: pack.title,
-                            style: pack.genre || "Vault",
-                            genre: pack.genre || "Vault",
-                            mood: "Vault",
-                            bpm: pack.bpm || 0,
-                            key: pack.key || "—",
-                            tags: ["vault"],
-                            audio,
-                            layersAudio: pack.layersPreviewUrl,
-                            previewModeEnabled: pack.previewModeEnabled,
-                            gradient: "linear-gradient(145deg, #1a0a0c 0%, #881337 55%, #e11d48 140%)",
-                            coverUrl: pack.coverUrl,
-                            publishedAt: pack.createdAt.slice(0, 10),
-                          })
-                        }
-                      >
-                        ▶
-                      </button>
-                    ) : null}
-                    {pack.isFreebie ? (
-                      <button
-                        type="button"
-                        className={cx(primaryButton, "h-8 px-3 text-xs")}
-                        onClick={() => setFreebie(pack)}
-                      >
-                        Get free
-                      </button>
-                    ) : null}
-                  </div>
+                  {audio ? (
+                    <div className="mt-3">
+                      <BeatCardScrubber trackId={`vault-${pack.id}`} src={audio} />
+                    </div>
+                  ) : null}
                 </li>
               );
             })}

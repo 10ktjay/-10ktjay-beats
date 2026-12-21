@@ -21,7 +21,14 @@ export type Beat = {
   audio: string;
   /** Isolated layers / stems preview when Preview Mode is enabled. */
   layersAudio?: string | null;
+  /** Optional Club / Vocal stem previews (Flat uses `audio`). */
+  clubAudio?: string | null;
+  vocalAudio?: string | null;
   previewModeEnabled?: boolean;
+  /** Section markers (seconds). Fallbacks: 0 / ~18% / ~38% of duration. */
+  introSec?: number | null;
+  hookSec?: number | null;
+  verseSec?: number | null;
   gradient: string;
   /** Optional R2/CDN cover image URL (preferred over procedural gradient art). */
   coverUrl?: string | null;
