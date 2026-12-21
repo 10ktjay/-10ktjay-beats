@@ -15,7 +15,7 @@ import type {
   SiteSection,
   SiteSettings,
 } from "@/lib/site-cms";
-import { DEFAULT_SITE_SETTINGS, defaultMasterSale } from "@/lib/site-cms";
+import { DEFAULT_SITE_SETTINGS, mergeMasterSale, mergeSettings } from "@/lib/site-cms";
 
 type TabId =
   | "pricing"
@@ -176,10 +176,9 @@ export function OwnerCommandCenter() {
         return;
       }
       setPackages(data.packages ?? []);
-      setSettings({
-        ...(data.settings ?? DEFAULT_SITE_SETTINGS),
-        master_sale: data.settings?.master_sale ?? defaultMasterSale(),
-      });
+      const nextSettings = mergeSettings(data.settings ?? DEFAULT_SITE_SETTINGS);
+      setSettings(nextSettings);
+      settingsRef.current = nextSettings;
       setSections(data.sections ?? []);
       setFaqs(data.faqs ?? []);
       setPromos(data.promos ?? []);
@@ -205,6 +204,14 @@ export function OwnerCommandCenter() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (loading || tab !== "pricing") return;
+    if (typeof window === "undefined") return;
+    if (window.location.hash.replace(/^#/, "") !== "master-sale") return;
+    const node = document.getElementById("master-sale");
+    if (node) node.scrollIntoView({ block: "start", behavior: "smooth" });
+  }, [loading, tab]);
 
   useEffect(() => {
     const apply = () => setTab(tabFromLocation());
@@ -238,18 +245,20 @@ export function OwnerCommandCenter() {
     [sections],
   );
 
-  async function saveSettings(next: SiteSettings, reset = false) {
+  async function saveSettings(next: SiteSettings, options?: { reset?: boolean; okMessage?: string }) {
+    const reset = Boolean(options?.reset);
     setPending(true);
     const previous = settingsRef.current;
+    const payload = mergeSettings(next);
     if (!reset) {
-      setSettings(next);
-      settingsRef.current = next;
+      setSettings(payload);
+      settingsRef.current = payload;
     }
     try {
       const response = await fetch("/api/owner/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(reset ? { reset: true } : { settings: next }),
+        body: JSON.stringify(reset ? { reset: true } : { settings: payload }),
       });
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -259,17 +268,22 @@ export function OwnerCommandCenter() {
       if (!response.ok || !data?.ok) {
         setSettings(previous);
         settingsRef.current = previous;
-        flash("error", data?.error ?? "Could not save settings.");
+        flash("error", data?.error ?? "Could not save settings to site_settings.");
         return;
       }
-      const saved = data.settings ?? next;
+      const saved = mergeSettings(data.settings ?? payload);
       setSettings(saved);
       settingsRef.current = saved;
-      flash("ok", reset ? "Settings reset to defaults." : "Settings saved.");
+      flash(
+        "ok",
+        reset
+          ? "Settings reset to defaults."
+          : options?.okMessage ?? "Saved to site_settings (id=main).",
+      );
     } catch {
       setSettings(previous);
       settingsRef.current = previous;
-      flash("error", "Settings save failed.");
+      flash("error", "Settings save failed — check network / owner session.");
     } finally {
       setPending(false);
     }
@@ -622,54 +636,74 @@ export function OwnerCommandCenter() {
 
         {!loading && tab === "pricing" ? (
           <div className="space-y-5">
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {(
-                [
-                  ["license_basic", "Basic lease"],
-                  ["license_premium", "Premium lease"],
-                  ["license_exclusive", "Exclusive"],
-                  ["mastering_addon", "Mastering add-on"],
-                  ["multi_beat_discount_pct", "Multi-beat discount %"],
-                ] as const
-              ).map(([key, label]) => (
-                <Field key={key} label={label}>
-                  <input
-                    className={inputClass}
-                    type="number"
-                    step="0.01"
-                    value={settings[key]}
-                    onChange={(event) => {
-                      const value = Number(event.target.value) || 0;
-                      setSettings((prev) => {
-                        const next = { ...prev, [key]: value };
-                        settingsRef.current = next;
-                        return next;
-                      });
-                    }}
-                    onBlur={() => void saveSettings(settingsRef.current)}
-                  />
-                </Field>
-              ))}
-            </div>
-            <button
-              type="button"
-              className={primaryButton}
-              disabled={pending}
-              onClick={() => void saveSettings(settingsRef.current)}
-            >
-              Save license defaults
-            </button>
-
+            {/* Master Sale first — always visible at top of Pricing & Packages */}
             <OwnerMasterSale
-              settings={settings}
+              settings={{
+                ...settings,
+                master_sale: mergeMasterSale(settings.master_sale),
+              }}
               saleCatalog={saleCatalog}
               pending={pending}
               onChange={(next) => {
-                setSettings(next);
-                settingsRef.current = next;
+                const normalized = mergeSettings(next);
+                setSettings(normalized);
+                settingsRef.current = normalized;
               }}
-              onSave={(next) => void saveSettings(next)}
+              onSave={(next) =>
+                void saveSettings(next, { okMessage: "Master sale saved to site_settings.settings.master_sale." })
+              }
             />
+
+            <div className="rounded-xl border border-white/10 bg-black/25 p-3">
+              <p className="mb-3 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">
+                License defaults
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {(
+                  [
+                    ["license_basic", "Basic lease"],
+                    ["license_premium", "Premium lease"],
+                    ["license_exclusive", "Exclusive"],
+                    ["mastering_addon", "Mastering add-on"],
+                    ["multi_beat_discount_pct", "Multi-beat discount %"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Field key={key} label={label}>
+                    <input
+                      className={inputClass}
+                      type="number"
+                      step="0.01"
+                      value={settings[key]}
+                      onChange={(event) => {
+                        const value = Number(event.target.value) || 0;
+                        setSettings((prev) => {
+                          const next = { ...prev, [key]: value };
+                          settingsRef.current = next;
+                          return next;
+                        });
+                      }}
+                      onBlur={() =>
+                        void saveSettings(settingsRef.current, {
+                          okMessage: "License defaults saved to site_settings.",
+                        })
+                      }
+                    />
+                  </Field>
+                ))}
+              </div>
+              <button
+                type="button"
+                className={`${primaryButton} mt-3`}
+                disabled={pending}
+                onClick={() =>
+                  void saveSettings(settingsRef.current, {
+                    okMessage: "License defaults saved to site_settings.",
+                  })
+                }
+              >
+                Save license defaults
+              </button>
+            </div>
 
             <form onSubmit={createPackage} className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-3">
               <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Add package</p>
@@ -906,7 +940,12 @@ export function OwnerCommandCenter() {
               </Field>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={primaryButton} disabled={pending} onClick={() => void saveSettings(settings)}>
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={pending}
+                onClick={() => void saveSettings(settings, { okMessage: "Homepage settings saved." })}
+              >
                 Save homepage copy
               </button>
               <button
@@ -1166,14 +1205,21 @@ export function OwnerCommandCenter() {
               />
             </Field>
             <div className="flex flex-wrap gap-2">
-              <button type="button" className={primaryButton} disabled={pending} onClick={() => void saveSettings(settings)}>
+              <button
+                type="button"
+                className={primaryButton}
+                disabled={pending}
+                onClick={() => void saveSettings(settings, { okMessage: "Legal & email settings saved." })}
+              >
                 Save legal & email
               </button>
               <button
                 type="button"
                 className={ghostButton}
                 onClick={() => {
-                  if (window.confirm("Reset all site settings to defaults?")) void saveSettings(DEFAULT_SITE_SETTINGS, true);
+                  if (window.confirm("Reset all site settings to defaults?")) {
+                    void saveSettings(DEFAULT_SITE_SETTINGS, { reset: true });
+                  }
                 }}
               >
                 Reset settings to defaults

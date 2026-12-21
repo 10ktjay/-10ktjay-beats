@@ -47,15 +47,33 @@ export function OwnerMasterSale({
   onChange: (next: SiteSettings) => void;
   onSave: (next: SiteSettings) => void;
 }) {
-  const sale = settings.master_sale;
+  const sale: MasterSaleSettings = {
+    enabled: Boolean(settings.master_sale?.enabled),
+    mode: settings.master_sale?.mode === "fixed" ? "fixed" : "percent",
+    percent_off: Number(settings.master_sale?.percent_off) || 0,
+    fixed_price: Number(settings.master_sale?.fixed_price) || 0,
+    label: String(settings.master_sale?.label ?? "FLASH SALE"),
+    expires_at: String(settings.master_sale?.expires_at ?? ""),
+    selected: {
+      packages: [...(settings.master_sale?.selected?.packages ?? [])],
+      beats: [...(settings.master_sale?.selected?.beats ?? [])],
+      packs: [...(settings.master_sale?.selected?.packs ?? [])],
+      vault: [...(settings.master_sale?.selected?.vault ?? [])],
+      photos: [...(settings.master_sale?.selected?.photos ?? [])],
+    },
+  };
   const live = isSaleActive(sale);
 
   function patchSale(patch: Partial<MasterSaleSettings>) {
-    const next: SiteSettings = {
-      ...settings,
-      master_sale: { ...sale, ...patch, selected: { ...sale.selected, ...(patch.selected || {}) } },
+    const nextSale: MasterSaleSettings = {
+      ...sale,
+      ...patch,
+      selected: { ...sale.selected, ...(patch.selected || {}) },
     };
-    onChange(next);
+    onChange({
+      ...settings,
+      master_sale: nextSale,
+    });
   }
 
   function setSelected(category: SaleCategoryId, ids: string[]) {
@@ -85,7 +103,11 @@ export function OwnerMasterSale({
   }
 
   return (
-    <div className="space-y-4 rounded-xl border border-white/10 bg-black/30 p-3 sm:p-4">
+    <section
+      id="master-sale"
+      data-testid="owner-master-sale"
+      className="scroll-mt-4 space-y-4 rounded-xl border border-[#E11D2E]/35 bg-black/40 p-3 sm:p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.06)]"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold tracking-wide text-[#C81D48] uppercase">Master Sale</p>
@@ -222,9 +244,19 @@ export function OwnerMasterSale({
         })}
       </div>
 
-      <button type="button" className={primaryButton} disabled={pending} onClick={() => onSave(settings)}>
+      <button
+        type="button"
+        className={primaryButton}
+        disabled={pending}
+        onClick={() =>
+          onSave({
+            ...settings,
+            master_sale: sale,
+          })
+        }
+      >
         Save master sale
       </button>
-    </div>
+    </section>
   );
 }
