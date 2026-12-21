@@ -102,7 +102,7 @@ function CompareColumn({
                     <span className="block text-sm font-semibold text-white">{item.name}</span>
                     <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">{item.summary}</span>
                   </span>
-                  <span className="relative z-[1] shrink-0 font-display text-base font-bold tracking-tight text-[#E11D2E]">
+                  <span className="relative z-[1] shrink-0 font-display text-base font-bold tracking-tight text-[#E11D2E] tabular-nums">
                     {money(item.price)}
                   </span>
                 </button>

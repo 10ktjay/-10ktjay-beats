@@ -11,7 +11,7 @@ function toggleValue(list: string[], value: string) {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
 }
 
-const BASIC_PRICE = LICENSES.find((item) => item.id === "basic")?.price ?? 29.99;
+const BASIC_PRICE = LICENSES.find((item) => item.id === "basic")?.price ?? 39.99;
 
 export function BeatStore() {
   const { track, playing, playTrack, openLicense, catalogQuery, setCatalogQuery } = useStudio();

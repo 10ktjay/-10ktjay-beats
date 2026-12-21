@@ -9,6 +9,9 @@ export function money(value: number) {
   }).format(value);
 }
 
+/** Prefer on price labels so $39.99 / $129.99 columns stay aligned. */
+export const moneyClassName = "tabular-nums";
+
 export function clock(seconds: number) {
   if (!Number.isFinite(seconds) || seconds < 0) return "0:00";
   const whole = Math.floor(seconds);

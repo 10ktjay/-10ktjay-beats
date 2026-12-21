@@ -58,9 +58,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [bpm, setBpm] = useState("140");
   const [key, setKey] = useState("Am");
   const [genre, setGenre] = useState("Trap");
-  const [priceBasic, setPriceBasic] = useState("29.99");
-  const [pricePremium, setPricePremium] = useState("99.99");
-  const [priceExclusive, setPriceExclusive] = useState("499");
+  const [priceBasic, setPriceBasic] = useState("39.99");
+  const [pricePremium, setPricePremium] = useState("129.99");
+  const [priceExclusive, setPriceExclusive] = useState("750");
   const [itemPrice, setItemPrice] = useState("");
   const [salePrice, setSalePrice] = useState("");
   const [releaseType, setReleaseType] = useState("beat_tape");
@@ -90,9 +90,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   const [editBpm, setEditBpm] = useState("140");
   const [editKey, setEditKey] = useState("Am");
   const [editGenre, setEditGenre] = useState("Trap");
-  const [editPriceBasic, setEditPriceBasic] = useState("29.99");
-  const [editPricePremium, setEditPricePremium] = useState("99.99");
-  const [editPriceExclusive, setEditPriceExclusive] = useState("499");
+  const [editPriceBasic, setEditPriceBasic] = useState("39.99");
+  const [editPricePremium, setEditPricePremium] = useState("129.99");
+  const [editPriceExclusive, setEditPriceExclusive] = useState("750");
   const [editItemPrice, setEditItemPrice] = useState("");
   const [editSalePrice, setEditSalePrice] = useState("");
   const [editPreviewModeEnabled, setEditPreviewModeEnabled] = useState(false);
@@ -155,9 +155,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       metadata.bpm = Number(bpm) || 140;
       metadata.key = key;
       metadata.genre = genre;
-      metadata.price_basic = Number(priceBasic) || 29.99;
-      metadata.price_premium = Number(pricePremium) || 99.99;
-      metadata.price_exclusive = Number(priceExclusive) || 499;
+      metadata.price_basic = Number(priceBasic) || 39.99;
+      metadata.price_premium = Number(pricePremium) || 129.99;
+      metadata.price_exclusive = Number(priceExclusive) || 750;
       if (salePrice.trim()) metadata.sale_price = Number(salePrice) || 0;
     }
     if (kind === "pack" || kind === "photo") {
@@ -322,9 +322,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     setEditBpm(String(meta.bpm ?? "140"));
     setEditKey(String(meta.key ?? "Am"));
     setEditGenre(String(meta.genre ?? "Trap"));
-    setEditPriceBasic(String(meta.price_basic ?? "29.99"));
-    setEditPricePremium(String(meta.price_premium ?? "99.99"));
-    setEditPriceExclusive(String(meta.price_exclusive ?? "499"));
+    setEditPriceBasic(String(meta.price_basic ?? "39.99"));
+    setEditPricePremium(String(meta.price_premium ?? "129.99"));
+    setEditPriceExclusive(String(meta.price_exclusive ?? "750"));
     setEditItemPrice(String(meta.price ?? meta.price_basic ?? ""));
     setEditSalePrice(meta.sale_price != null && meta.sale_price !== "" ? String(meta.sale_price) : "");
     setEditPreviewModeEnabled(meta.preview_mode_enabled === true || meta.preview_mode === true);
@@ -344,9 +344,9 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
         metadata.bpm = Number(editBpm) || 140;
         metadata.key = editKey;
         metadata.genre = editGenre;
-        metadata.price_basic = Number(editPriceBasic) || 29.99;
-        metadata.price_premium = Number(editPricePremium) || 99.99;
-        metadata.price_exclusive = Number(editPriceExclusive) || 499;
+        metadata.price_basic = Number(editPriceBasic) || 39.99;
+        metadata.price_premium = Number(editPricePremium) || 129.99;
+        metadata.price_exclusive = Number(editPriceExclusive) || 750;
         if (editSalePrice.trim()) metadata.sale_price = Number(editSalePrice) || 0;
         else delete metadata.sale_price;
         metadata.preview_mode_enabled = editPreviewModeEnabled;

@@ -185,6 +185,20 @@ export const BPM_RANGES = [
   { id: "150-plus", label: "150+", min: 150, max: 400 },
 ] as const;
 
+/** Fallback lease defaults (Upload Center + sheet). Do not overwrite per-beat rows. */
+export const DEFAULT_LICENSE_PRICES = {
+  basic: 39.99,
+  premium: 129.99,
+  exclusive: 750,
+} as const;
+
+/** Intermediate Studio add-ons on /book. */
+export const INTERMEDIATE_RUSH_FEE = 50;
+export const EXTRA_REVISION_FEE = 25;
+
+/** Mix packages that book without stem uploads (reference / notes only). */
+export const STEMLESS_BOOK_PACKAGE_IDS = new Set(["queue-skip", "full-review"]);
+
 export const LICENSES: Array<{
   id: LicenseId;
   name: string;
@@ -198,7 +212,7 @@ export const LICENSES: Array<{
     id: "basic",
     name: "Basic Lease",
     detail: "MP3",
-    price: 29.99,
+    price: DEFAULT_LICENSE_PRICES.basic,
     blurb: "Untagged MP3 for one song, with a smaller release cap.",
     specs: [
       { label: "Streams", value: "50,000" },
@@ -208,7 +222,7 @@ export const LICENSES: Array<{
       { label: "Files", value: "MP3" },
     ],
     terms: {
-      advance: "$29.99 lease fee (non-exclusive)",
+      advance: `$${DEFAULT_LICENSE_PRICES.basic.toFixed(2)} lease fee (non-exclusive)`,
       masterRoyalty: "0% of master points on non-exclusive leases (producer retains the instrumental master)",
       publishingSplit: "50% writer’s share to 10KTJay / 50% to artist (adjustable for co-producers)",
       credit: PRODUCER_CREDIT,
@@ -218,7 +232,7 @@ export const LICENSES: Array<{
     id: "premium",
     name: "Premium Lease",
     detail: "WAV + Stems",
-    price: 99.99,
+    price: DEFAULT_LICENSE_PRICES.premium,
     blurb: "24-bit WAV, tracked stems for Pro Tools and other DAWs, and room for a wider release.",
     specs: [
       { label: "Streams", value: "500,000" },
@@ -228,7 +242,7 @@ export const LICENSES: Array<{
       { label: "Files", value: "24-bit WAV + Stems" },
     ],
     terms: {
-      advance: "$99.99 lease fee (non-exclusive)",
+      advance: `$${DEFAULT_LICENSE_PRICES.premium.toFixed(2)} lease fee (non-exclusive)`,
       masterRoyalty: "0% of master points on non-exclusive leases (producer retains the instrumental master)",
       publishingSplit: "50% writer’s share to 10KTJay / 50% to artist (adjustable for co-producers)",
       credit: PRODUCER_CREDIT,
@@ -238,7 +252,7 @@ export const LICENSES: Array<{
     id: "exclusive",
     name: "Exclusive Rights",
     detail: "Exclusive license",
-    price: 499,
+    price: DEFAULT_LICENSE_PRICES.exclusive,
     blurb:
       "The beat leaves the store under an exclusive instrumental license. Outright copyright buyouts are not the default — request custom paper when a label needs it.",
     specs: [
@@ -249,7 +263,7 @@ export const LICENSES: Array<{
       { label: "Files", value: "24-bit WAV + Stems + Exclusive" },
     ],
     terms: {
-      advance: "$499 exclusive license fee (buyout not default)",
+      advance: `$${DEFAULT_LICENSE_PRICES.exclusive} exclusive license fee (buyout not default)`,
       masterRoyalty: "Custom negotiated points or share of net receipts — not an automatic buyout",
       publishingSplit: "50% writer’s share to 10KTJay / 50% to artist unless a signed agreement says otherwise",
       credit: PRODUCER_CREDIT,
@@ -257,36 +271,57 @@ export const LICENSES: Array<{
   },
 ];
 
+/** Intermediate Studio mix packages (editable in OCC). Keep stable ids for bookings. */
 export const PACKAGES: MixPackage[] = [
   {
     id: "stereo",
     category: "mix",
-    name: "Stereo Mastering",
-    price: 50,
+    name: "Mastering",
+    price: 65,
     days: 2,
-    rush: 35,
+    rush: INTERMEDIATE_RUSH_FEE,
     summary: "Loudness, tone, and a clean master on a finished stereo mix.",
-    includes: ["Stereo WAV in (24-bit preferred)", "Mastered WAV out", "One revision"],
+    includes: ["Stereo WAV in (24-bit preferred)", "Mastered WAV out", "2–3 revisions"],
   },
   {
     id: "vocal",
     category: "mix",
-    name: "Vocal Mix & Master",
-    price: 120,
+    name: "Vocal Mix",
+    price: 125,
     days: 4,
-    rush: 50,
+    rush: INTERMEDIATE_RUSH_FEE,
     summary: "Lead vocal production over your beat, then a finished master.",
-    includes: ["Vocal balance and effects", "Mastered stereo WAV", "Two revisions"],
+    includes: ["Vocal balance and effects", "Mastered stereo WAV", "2–3 revisions"],
   },
   {
     id: "stem",
     category: "mix",
-    name: "Full Stem Mix & Master",
-    price: 220,
+    name: "Full Mix+Master",
+    price: 225,
     days: 7,
-    rush: 75,
+    rush: INTERMEDIATE_RUSH_FEE,
     summary: "A full mix from stems (Pro Tools–friendly WAVs), printed and mastered for release.",
-    includes: ["Stem session mix", "Mastered WAV print", "Two revisions"],
+    includes: ["Stem session mix", "Mastered WAV print", "2–3 revisions"],
+  },
+  {
+    id: "queue-skip",
+    category: "mix",
+    name: "Queue Skip",
+    price: 30,
+    days: 1,
+    rush: INTERMEDIATE_RUSH_FEE,
+    summary: "Jump the Listen & React / studio intake queue for faster pickup.",
+    includes: ["Priority intake", "Same-day queue bump when available", "Reference link or notes"],
+  },
+  {
+    id: "full-review",
+    category: "mix",
+    name: "Full Review",
+    price: 150,
+    days: 3,
+    rush: INTERMEDIATE_RUSH_FEE,
+    summary: "Detailed written notes on mix, arrangement, and release readiness.",
+    includes: ["Written feedback pass", "Timestamped notes", "2–3 revision rounds of notes"],
   },
   {
     id: "album",
@@ -300,22 +335,22 @@ export const PACKAGES: MixPackage[] = [
       "Album / project stem mix",
       "Mastered WAV print per track",
       "Consistent loudness across the project",
-      "Two revision rounds",
+      "2–3 revision rounds",
     ],
   },
 ];
 
-/** Short-form clip tiers (9:16 remote edits). */
+/** Short-form clip tiers (9:16 remote edits). Intermediate default: Short-Form Clip $80. */
 export const CLIP_PACKAGES: MixPackage[] = [
   {
     id: "clip-single",
     category: "video",
-    name: "Single Clip (9:16)",
-    price: 10,
+    name: "Short-Form Clip",
+    price: 80,
     days: 3,
-    rush: 5,
+    rush: INTERMEDIATE_RUSH_FEE,
     summary: "One vertical short-form cut with captions and a platform-ready export.",
-    includes: ["Captions / text overlays", "Platform-ready export", "1 revision"],
+    includes: ["Captions / text overlays", "Platform-ready export", "2–3 revisions"],
   },
   {
     id: "clip-6",
@@ -323,9 +358,9 @@ export const CLIP_PACKAGES: MixPackage[] = [
     name: "Buy 5, Get 1 Free (6 Clips)",
     price: 50,
     days: 5,
-    rush: 15,
+    rush: INTERMEDIATE_RUSH_FEE,
     summary: "Six 9:16 short-form clips — pay for five, get the sixth free.",
-    includes: ["6 short-form cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
+    includes: ["6 short-form cuts", "Captions / text overlays", "Platform-ready exports", "2–3 revisions"],
   },
   {
     id: "clip-20",
@@ -333,12 +368,11 @@ export const CLIP_PACKAGES: MixPackage[] = [
     name: "20-Clip Pack",
     price: 175,
     days: 7,
-    rush: 40,
+    rush: INTERMEDIATE_RUSH_FEE,
     summary: "Twenty vertical clips cut from your track and footage for Reels, TikTok, and Shorts.",
-    includes: ["20 short-form cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
+    includes: ["20 short-form cuts", "Captions / text overlays", "Platform-ready exports", "2–3 revisions"],
   },
 ];
-
 /** Remote-only video services — no on-location filming or music video shoots. */
 export const VIDEO_PACKAGES: MixPackage[] = [
   ...CLIP_PACKAGES,
@@ -393,9 +427,19 @@ export function packageTurnaroundLabel(pkg: MixPackage) {
   return `${pkg.days} ${pkg.days === 1 ? "day" : "days"}`;
 }
 
-export function packageQuotedPriceCents(pkg: MixPackage, rush: boolean) {
-  const total = pkg.price + (rush ? pkg.rush : 0);
+export function packageQuotedPriceCents(
+  pkg: MixPackage,
+  rush: boolean,
+  options?: { extraRevision?: boolean },
+) {
+  const extra = options?.extraRevision ? EXTRA_REVISION_FEE : 0;
+  const total = pkg.price + (rush ? pkg.rush : 0) + extra;
   return Math.round(total * 100);
+}
+
+export function packageNeedsStems(pkg: MixPackage | null | undefined) {
+  if (!pkg || pkg.category !== "mix") return false;
+  return !STEMLESS_BOOK_PACKAGE_IDS.has(pkg.id);
 }
 
 export function packageDueTodayCents(quotedPriceCents: number, payment: "deposit" | "full") {

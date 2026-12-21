@@ -340,7 +340,7 @@ export function OwnerCommandCenter() {
     price: "100",
     days: "2",
     daysMax: "",
-    rush: "35",
+    rush: "50",
     includes: "",
   });
   const [newFaq, setNewFaq] = useState<{ question: string; answer: string; category: FaqCategoryId }>({
@@ -665,7 +665,7 @@ export function OwnerCommandCenter() {
         price: "100",
         days: "2",
         daysMax: "",
-        rush: "35",
+        rush: "50",
         includes: "",
       });
       flash("ok", "Package created.");

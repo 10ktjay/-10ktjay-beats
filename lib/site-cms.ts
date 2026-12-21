@@ -161,9 +161,9 @@ export type PromoRow = {
 };
 
 export const DEFAULT_SITE_SETTINGS: SiteSettings = {
-  license_basic: LICENSES[0]?.price ?? 29.99,
-  license_premium: LICENSES[1]?.price ?? 99.99,
-  license_exclusive: LICENSES[2]?.price ?? 499,
+  license_basic: LICENSES[0]?.price ?? 39.99,
+  license_premium: LICENSES[1]?.price ?? 129.99,
+  license_exclusive: LICENSES[2]?.price ?? 750,
   mastering_addon: 5,
   multi_beat_discount_pct: 0,
   hero_headline: "10K UNDERGROUNDMIX",
@@ -235,14 +235,14 @@ export const DEFAULT_FAQS: Array<{
     category: "mixing-bookings",
     question: "How long does mixing / mastering take?",
     answer:
-      "Typical turnarounds (editable per package in OCC): Stereo Mastering ~2 days, Vocal Mix & Master ~4 days, Full Stem Mix & Master ~7 days, Full Album Mix & Master ~21 days. Rush add-ons are listed on /book. Video/clip packages usually land in about 3–7 days depending on the tier.",
+      "Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Short-Form Clip and other video usually land in about 3–7 days depending on the tier.",
     sort_order: 5,
   },
   {
     category: "mixing-bookings",
     question: "How many revisions are included?",
     answer:
-      "Package cards on /book list revision rounds (commonly one or two). Extra rounds after the included count are quoted before work continues. Send consolidated notes in one pass when you can — it keeps turnaround tight.",
+      "Intermediate Studio packages include 2–3 revision rounds (listed on each /book card). Need another pass after that? Add Extra revision (+$25) at booking, or ask before work continues. Send consolidated notes in one pass when you can — it keeps turnaround tight.",
     sort_order: 6,
   },
   {
