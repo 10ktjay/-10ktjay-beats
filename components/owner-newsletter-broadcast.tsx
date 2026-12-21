@@ -1,13 +1,32 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
+import { formatAttachmentBytes } from "@/lib/newsletter-attachments";
+import {
+  CLIENT_MULTIPART_THRESHOLD_BYTES,
+  formatHttpError,
+  uploadFileDirectToR2,
+} from "@/lib/admin-upload-client";
 
 type SubscriberPreview = {
   id: string;
   email: string;
   offer: string | null;
   created_at: string;
+};
+
+type AttachmentRow = {
+  id: string;
+  filename: string;
+  size: number;
+  contentType: string;
+  status: "uploading" | "ready" | "error";
+  percent: number;
+  key?: string;
+  url?: string;
+  error?: string;
+  mode?: "put" | "multipart";
 };
 
 export function OwnerNewsletterBroadcast() {
@@ -22,6 +41,20 @@ export function OwnerNewsletterBroadcast() {
   const [previewText, setPreviewText] = useState("");
   const [body, setBody] = useState("");
   const [lastResult, setLastResult] = useState<string | null>(null);
+  const [attachments, setAttachments] = useState<AttachmentRow[]>([]);
+  const [dragging, setDragging] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const abortMapRef = useRef<Map<string, AbortController>>(new Map());
+
+  const uploadsInFlight = useMemo(
+    () => attachments.some((row) => row.status === "uploading"),
+    [attachments],
+  );
+  const readyAttachments = useMemo(
+    () => attachments.filter((row) => row.status === "ready" && row.key),
+    [attachments],
+  );
+  const sendBlocked = pending || uploadsInFlight || !subject.trim() || !body.trim();
 
   const flash = useCallback((tone: "ok" | "error", message: string) => {
     setToast({ tone, message });
@@ -59,7 +92,101 @@ export function OwnerNewsletterBroadcast() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    return () => {
+      for (const controller of abortMapRef.current.values()) controller.abort();
+      abortMapRef.current.clear();
+    };
+  }, []);
+
+  function patchAttachment(id: string, patch: Partial<AttachmentRow>) {
+    setAttachments((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
+  }
+
+  async function uploadOne(file: File) {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
+    const controller = new AbortController();
+    abortMapRef.current.set(id, controller);
+    setAttachments((rows) => [
+      ...rows,
+      {
+        id,
+        filename: file.name,
+        size: file.size,
+        contentType: file.type || "application/octet-stream",
+        status: "uploading",
+        percent: 0,
+        mode: file.size >= CLIENT_MULTIPART_THRESHOLD_BYTES ? "multipart" : "put",
+      },
+    ]);
+
+    try {
+      const uploaded = await uploadFileDirectToR2(file, "newsletter", {
+        signal: controller.signal,
+        presignPath: "/api/admin/r2/presign",
+        onProgress: (progress) => {
+          patchAttachment(id, {
+            percent: progress.percent,
+            mode: progress.mode,
+          });
+        },
+      });
+      patchAttachment(id, {
+        status: "ready",
+        percent: 100,
+        key: uploaded.key,
+        url: uploaded.url,
+        contentType: uploaded.contentType,
+        mode: uploaded.mode,
+      });
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        setAttachments((rows) => rows.filter((row) => row.id !== id));
+        return;
+      }
+      const message =
+        err instanceof Error
+          ? err.message
+          : formatHttpError(new Response(null, { status: 500 }), null, "Upload failed.");
+      patchAttachment(id, { status: "error", error: message, percent: 0 });
+      flash("error", `${file.name}: ${message}`);
+    } finally {
+      abortMapRef.current.delete(id);
+    }
+  }
+
+  function queueFiles(list: FileList | File[]) {
+    const files = Array.from(list);
+    if (!files.length) return;
+    for (const file of files) {
+      void uploadOne(file);
+    }
+  }
+
+  function removeAttachment(id: string) {
+    const controller = abortMapRef.current.get(id);
+    if (controller) {
+      controller.abort();
+      abortMapRef.current.delete(id);
+    }
+    setAttachments((rows) => rows.filter((row) => row.id !== id));
+  }
+
+  function onDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault();
+    setDragging(false);
+    if (event.dataTransfer.files?.length) queueFiles(event.dataTransfer.files);
+  }
+
   async function send(mode: "test" | "all") {
+    if (uploadsInFlight) {
+      flash("error", "Wait for file uploads to finish before sending.");
+      return;
+    }
+    if (attachments.some((row) => row.status === "error")) {
+      flash("error", "Remove failed uploads before sending.");
+      return;
+    }
     if (mode === "all") {
       const confirmed = window.confirm(
         `Send this broadcast to all ${count} active subscriber${count === 1 ? "" : "s"}?\n\nThis cannot be undone.`,
@@ -73,7 +200,19 @@ export function OwnerNewsletterBroadcast() {
       const response = await fetch("/api/owner/newsletter/send", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mode, subject, previewText, body }),
+        body: JSON.stringify({
+          mode,
+          subject,
+          previewText,
+          body,
+          attachments: readyAttachments.map((row) => ({
+            key: row.key,
+            filename: row.filename,
+            size: row.size,
+            contentType: row.contentType,
+            url: row.url,
+          })),
+        }),
       });
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -151,26 +290,115 @@ export function OwnerNewsletterBroadcast() {
                 placeholder={"Hey —\n\nFresh leases are up. **Tap in** before they’re gone.\n\n[Shop beats](https://www.10kundergroundmix.com/beats)"}
               />
             </Field>
+
+            <div>
+              <p className="mb-2 text-xs font-semibold tracking-wide text-[#C81D48] uppercase">
+                File attachments (direct to R2)
+              </p>
+              <div
+                role="button"
+                tabIndex={0}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ") {
+                    event.preventDefault();
+                    fileInputRef.current?.click();
+                  }
+                }}
+                onDragEnter={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDragging(true);
+                }}
+                onDragLeave={(event) => {
+                  event.preventDefault();
+                  setDragging(false);
+                }}
+                onDrop={onDrop}
+                onClick={() => fileInputRef.current?.click()}
+                className={
+                  dragging
+                    ? "cursor-pointer rounded-xl border border-[#E11D2E]/60 bg-[#E11D2E]/10 px-4 py-8 text-center"
+                    : "cursor-pointer rounded-xl border border-dashed border-white/20 bg-black/20 px-4 py-8 text-center hover:border-[#C81D48]/50"
+                }
+              >
+                <p className="text-sm font-medium text-[#F3F4F6]">Drop files here or click to browse</p>
+                <p className="mt-1 text-xs text-[#9CA3AF]">
+                  Multi-file · auto multipart at ≥ 100 MB (same as Upload Center) · up to 2 GB each
+                </p>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  multiple
+                  className="hidden"
+                  onChange={(event) => {
+                    if (event.target.files?.length) queueFiles(event.target.files);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+
+              {attachments.length ? (
+                <ul className="mt-3 space-y-2">
+                  {attachments.map((row) => (
+                    <li
+                      key={row.id}
+                      className="rounded-xl border border-white/10 bg-black/25 px-3 py-2 text-sm text-[#D1D5DB]"
+                    >
+                      <div className="flex flex-wrap items-start justify-between gap-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate font-medium text-[#F3F4F6]">{row.filename}</p>
+                          <p className="text-xs">
+                            {formatAttachmentBytes(row.size)}
+                            {row.mode ? ` · ${row.mode}` : ""}
+                            {row.status === "uploading" ? ` · ${row.percent}%` : null}
+                            {row.status === "ready" ? " · ready" : null}
+                            {row.status === "error" ? ` · ${row.error ?? "failed"}` : null}
+                          </p>
+                          {row.status === "uploading" ? (
+                            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10">
+                              <div
+                                className="h-full rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] transition-[width]"
+                                style={{ width: `${Math.max(2, row.percent)}%` }}
+                              />
+                            </div>
+                          ) : null}
+                        </div>
+                        <button type="button" className={ghostButton} onClick={() => removeAttachment(row.id)}>
+                          Remove
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+
             <p className="text-[11px] leading-5 text-[#9CA3AF]">
-              Emails use the dark branded template (#0D0D0D / #E11D2E) with a per-recipient unsubscribe link.
-              Sends go one-to-one via Resend batch — other emails are never exposed.
+              Emails use the dark branded template (#0D0D0D / #E11D2E) with download cards and a per-recipient
+              unsubscribe link. Payload stores R2 keys only — never file bytes. Sends stay one-to-one via Resend.
             </p>
+            {uploadsInFlight ? (
+              <p className="text-xs text-[#E11D2E]">Uploads in progress — Send Test / Send to All stay locked.</p>
+            ) : null}
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 className={ghostButton}
-                disabled={pending || !subject.trim() || !body.trim()}
+                disabled={sendBlocked}
                 onClick={() => void send("test")}
               >
-                {pending ? "Sending…" : "Send Test to Me"}
+                {pending ? "Sending…" : uploadsInFlight ? "Uploading…" : "Send Test to Me"}
               </button>
               <button
                 type="button"
                 className={primaryButton}
-                disabled={pending || !subject.trim() || !body.trim() || count < 1}
+                disabled={sendBlocked || count < 1}
                 onClick={() => void send("all")}
               >
-                {pending ? "Sending…" : `Send to All (${count})`}
+                {pending ? "Sending…" : uploadsInFlight ? "Uploading…" : `Send to All (${count})`}
               </button>
             </div>
             {lastResult ? (

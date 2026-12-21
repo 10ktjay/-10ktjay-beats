@@ -1,4 +1,8 @@
 import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import {
+  parseBroadcastAttachments,
+  resolveBroadcastAttachments,
+} from "@/lib/newsletter-attachments";
 import { buildNewsletterEmail } from "@/lib/newsletter-template";
 import { listSubscribers } from "@/lib/newsletter-subscribers";
 import { getBookingInbox, sendEmail, sendEmailBatch } from "@/lib/resend";
@@ -9,6 +13,7 @@ type SendBody = {
   subject?: unknown;
   previewText?: unknown;
   body?: unknown;
+  attachments?: unknown;
 };
 
 export async function POST(request: Request) {
@@ -20,6 +25,7 @@ export async function POST(request: Request) {
   const subject = typeof payload?.subject === "string" ? payload.subject.trim() : "";
   const previewText = typeof payload?.previewText === "string" ? payload.previewText.trim() : "";
   const body = typeof payload?.body === "string" ? payload.body.trim() : "";
+  const attachmentInputs = parseBroadcastAttachments(payload?.attachments);
 
   if (!mode) {
     return Response.json({ ok: false, error: "Choose Send Test or Send to All." }, { status: 400 });
@@ -32,6 +38,17 @@ export async function POST(request: Request) {
   }
 
   const siteUrl = getConfiguredSiteUrl();
+  const attachments = await resolveBroadcastAttachments(attachmentInputs);
+  if (attachmentInputs.length && attachments.length !== attachmentInputs.length) {
+    return Response.json(
+      {
+        ok: false,
+        error:
+          "Could not resolve one or more attachment download URLs. Check R2 public URL or signed download setup.",
+      },
+      { status: 502 },
+    );
+  }
 
   if (mode === "test") {
     const to = auth.profile.email || getBookingInbox();
@@ -44,6 +61,7 @@ export async function POST(request: Request) {
       body,
       unsubscribeUrl: `${siteUrl}/api/newsletter/unsubscribe?token=test`,
       siteUrl,
+      attachments,
     });
     const result = await sendEmail({
       to,
@@ -64,9 +82,10 @@ export async function POST(request: Request) {
       sent: 1,
       failed: 0,
       recipientCount: 1,
+      attachmentCount: attachments.length,
       message: result.stubbed
         ? `Test stubbed to ${to} (add RESEND_API_KEY + RESEND_FROM_EMAIL).`
-        : `Test sent to ${to}.`,
+        : `Test sent to ${to}${attachments.length ? ` with ${attachments.length} file(s)` : ""}.`,
     });
   }
 
@@ -88,6 +107,7 @@ export async function POST(request: Request) {
       body,
       unsubscribeUrl,
       siteUrl,
+      attachments,
     });
     return {
       to: row.email,
@@ -108,9 +128,12 @@ export async function POST(request: Request) {
     sent: batch.sent,
     failed: batch.failed,
     recipientCount: recipients.length,
+    attachmentCount: attachments.length,
     errors: batch.errors,
     message: batch.stubbed
       ? `Broadcast stubbed to ${recipients.length} subscriber(s) (add RESEND_API_KEY + RESEND_FROM_EMAIL).`
-      : `Broadcast finished: ${batch.sent} sent / ${batch.failed} failed of ${recipients.length}.`,
+      : `Broadcast finished: ${batch.sent} sent / ${batch.failed} failed of ${recipients.length}${
+          attachments.length ? ` · ${attachments.length} file(s)` : ""
+        }.`,
   });
 }

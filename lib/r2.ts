@@ -96,11 +96,11 @@ export function extractR2Key(raw: string | null | undefined): string | null {
   try {
     const url = new URL(value);
     const path = url.pathname.replace(/^\//, "");
-    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc)\//.test(path)) {
+    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc|newsletter)\//.test(path)) {
       return path;
     }
   } catch {
-    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc)\//.test(value)) {
+    if (/^(bookings|reactions|beats|packs|vault|covers|videos|ab-demos|avatars|misc|newsletter)\//.test(value)) {
       return value;
     }
   }
@@ -154,7 +154,11 @@ export type R2Folder =
   | "videos"
   | "ab-demos"
   | "avatars"
-  | "misc";
+  | "misc"
+  | "newsletter";
+
+/** Max SigV4 / R2 presigned GET lifetime commonly used for broadcast download links. */
+export const R2_SIGNED_DOWNLOAD_TTL_SECONDS = 7 * 24 * 60 * 60;
 
 /** Best-effort delete of an R2 object. Never throws — logs and returns false on failure. */
 export async function deleteFromR2(keyOrUrl: string | null | undefined): Promise<boolean> {

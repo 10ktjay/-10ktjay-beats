@@ -15,6 +15,7 @@ export const R2_PRESIGN_FOLDERS = new Set<R2Folder>([
   "ab-demos",
   "avatars",
   "misc",
+  "newsletter",
 ]);
 
 /** Admin folders allow multi‑GB packs/videos via multipart; public caps stay tighter. */
@@ -29,6 +30,7 @@ export const R2_PRESIGN_MAX_BYTES: Record<R2Folder, number> = {
   bookings: 30 * 1024 * 1024,
   reactions: 80 * 1024 * 1024,
   misc: 80 * 1024 * 1024,
+  newsletter: 2 * 1024 * 1024 * 1024,
 };
 
 export const ADMIN_R2_FOLDERS = new Set<R2Folder>([
@@ -38,6 +40,7 @@ export const ADMIN_R2_FOLDERS = new Set<R2Folder>([
   "covers",
   "videos",
   "ab-demos",
+  "newsletter",
 ]);
 
 const ADMIN_FOLDERS = ADMIN_R2_FOLDERS;
