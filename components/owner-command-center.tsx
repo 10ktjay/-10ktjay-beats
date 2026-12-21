@@ -752,7 +752,7 @@ export function OwnerCommandCenter() {
   async function loadRecommendedFaqs() {
     if (faqs.length > 0) {
       const ok = window.confirm(
-        "This adds the 12 recommended FAQs without deleting or overwriting your current ones. Continue?",
+        "Updates matching recommended questions in place and appends any missing ones. Custom FAQs that are not in the recommended set stay. Continue?",
       );
       if (!ok) return;
     }
@@ -766,6 +766,7 @@ export function OwnerCommandCenter() {
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
         inserted?: FaqRow[];
+        updated?: FaqRow[];
         count?: number;
         error?: string;
       } | null;
@@ -774,10 +775,66 @@ export function OwnerCommandCenter() {
         return;
       }
       const inserted = data.inserted ?? [];
-      if (inserted.length) setFaqs((rows) => [...rows, ...inserted]);
-      flash("ok", `Added ${data.count ?? inserted.length} recommended FAQ${(data.count ?? inserted.length) === 1 ? "" : "s"}.`);
+      const updated = data.updated ?? [];
+      if (updated.length || inserted.length) {
+        setFaqs((rows) => {
+          const byId = new Map(rows.map((row) => [row.id, row]));
+          for (const row of updated) byId.set(row.id, row);
+          for (const row of inserted) byId.set(row.id, row);
+          return [...byId.values()].sort((a, b) => a.sort_order - b.sort_order);
+        });
+      }
+      const parts = [
+        updated.length ? `updated ${updated.length}` : null,
+        inserted.length ? `added ${inserted.length}` : null,
+      ].filter(Boolean);
+      flash(
+        "ok",
+        parts.length
+          ? `Recommended FAQs: ${parts.join(", ")}.`
+          : "Recommended FAQs already match — nothing to change.",
+      );
     } catch {
       flash("error", "Could not load recommended FAQs.");
+    } finally {
+      setPending(false);
+    }
+  }
+
+  async function replaceWithRecommendedFaqs() {
+    const ok = window.confirm(
+      "Replace ALL FAQs with the 12 recommended ones? This deletes every current FAQ (including custom questions) and cannot be undone from OCC.",
+    );
+    if (!ok) return;
+    const okAgain = window.confirm("Confirm replace: wipe current FAQs and load the recommended set?");
+    if (!okAgain) return;
+    setPending(true);
+    try {
+      const response = await fetch("/api/owner/faqs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ replaceRecommended: true }),
+      });
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        faqs?: FaqRow[];
+        inserted?: FaqRow[];
+        deleted?: number;
+        count?: number;
+        error?: string;
+      } | null;
+      if (!response.ok || !data?.ok) {
+        flash("error", data?.error ?? "Could not replace FAQs.");
+        return;
+      }
+      const next = data.faqs ?? data.inserted ?? [];
+      setFaqs(next);
+      flash(
+        "ok",
+        `Replaced FAQs: removed ${data.deleted ?? 0}, loaded ${data.count ?? next.length} recommended.`,
+      );
+    } catch {
+      flash("error", "Could not replace FAQs.");
     } finally {
       setPending(false);
     }
@@ -1460,8 +1517,8 @@ export function OwnerCommandCenter() {
             <OccSubPanel when="add" active={sub}>
               <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-black/25 p-3">
                 <p className="mr-auto text-sm text-[#D1D5DB]">
-                  Seed only runs when the table is empty. Use this to append the 12 recommended FAQs without overwriting
-                  existing rows.
+                  Load Recommended upserts the 12 by question (updates matches, appends missing, keeps custom). Replace
+                  wipes the table and loads only the recommended set — use when the homepage still shows old FAQs.
                 </p>
                 <button
                   type="button"
@@ -1470,6 +1527,14 @@ export function OwnerCommandCenter() {
                   onClick={() => void loadRecommendedFaqs()}
                 >
                   Load Recommended FAQs
+                </button>
+                <button
+                  type="button"
+                  className={ghostButton}
+                  disabled={pending}
+                  onClick={() => void replaceWithRecommendedFaqs()}
+                >
+                  Replace with Recommended
                 </button>
               </div>
               <form onSubmit={createFaq} className="space-y-2 rounded-xl border border-white/10 bg-black/30 p-3">
@@ -1520,7 +1585,17 @@ export function OwnerCommandCenter() {
                 >
                   Load Recommended FAQs
                 </button>
-                <span className="text-xs text-[#9CA3AF]">Appends — never deletes existing CMS rows.</span>
+                <button
+                  type="button"
+                  className={ghostButton}
+                  disabled={pending}
+                  onClick={() => void replaceWithRecommendedFaqs()}
+                >
+                  Replace with Recommended
+                </button>
+                <span className="text-xs text-[#9CA3AF]">
+                  Load upserts by question; Replace deletes all then loads the 12 categorized FAQs.
+                </span>
               </div>
               <ul className="space-y-3">
                 {sortedFaqs.map((faq, index) => (

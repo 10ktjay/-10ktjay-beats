@@ -27,7 +27,9 @@ comment on column public.faqs.category is
   'FAQ group: beats-licensing | mixing-bookings | reactions-community | payments-support';
 
 -- Optional empty-only seed (safe): inserts recommended 12 FAQs only when table has zero rows.
--- App also seeds on first CMS read and OCC "Load Recommended FAQs" appends without deleting.
+-- App seeds on first CMS read when empty. OCC "Load Recommended FAQs" upserts by question
+-- (updates matches, appends missing, keeps custom). For a full wipe → 12 recommended set,
+-- paste PASTE_FAQS_REPLACE_RECOMMENDED.sql or use OCC "Replace with Recommended".
 insert into public.faqs (question, answer, category, is_active, sort_order)
 select *
 from (

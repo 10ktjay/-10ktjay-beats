@@ -1,6 +1,6 @@
 import { writeAuditLog } from "@/lib/audit-log";
 import { requireAdminSession } from "@/lib/auth/require-admin";
-import { insertRecommendedFaqs, mapFaqRow } from "@/lib/owner-cms-server";
+import { insertRecommendedFaqs, mapFaqRow, replaceRecommendedFaqs } from "@/lib/owner-cms-server";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 import { isFaqCategoryId, normalizeFaqCategory } from "@/lib/site-cms";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -13,6 +13,33 @@ export async function POST(request: Request) {
 
   const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 
+  if (body?.replaceRecommended === true || body?.action === "replace-recommended") {
+    try {
+      const result = await replaceRecommendedFaqs(admin);
+      await writeAuditLog({
+        actor: auth.profile,
+        action: "faq.replace_recommended",
+        targetType: "faqs",
+        after: { deleted: result.deleted, inserted: result.inserted.length },
+        request,
+      });
+      revalidateStorefront();
+      return Response.json({
+        ok: true,
+        mode: "replace",
+        deleted: result.deleted,
+        inserted: result.inserted,
+        count: result.inserted.length,
+        faqs: result.inserted,
+      });
+    } catch (err) {
+      return Response.json(
+        { ok: false, error: err instanceof Error ? err.message : "FAQ replace failed." },
+        { status: 500 },
+      );
+    }
+  }
+
   if (body?.seedRecommended === true || body?.action === "seed-recommended") {
     try {
       const result = await insertRecommendedFaqs(admin, { onlyIfEmpty: false });
@@ -20,14 +47,19 @@ export async function POST(request: Request) {
         actor: auth.profile,
         action: "faq.seed_recommended",
         targetType: "faqs",
-        after: { inserted: result.inserted.length },
+        after: {
+          inserted: result.inserted.length,
+          updated: result.updated.length,
+        },
         request,
       });
       revalidateStorefront();
       return Response.json({
         ok: true,
+        mode: "upsert",
         inserted: result.inserted,
-        count: result.inserted.length,
+        updated: result.updated,
+        count: result.inserted.length + result.updated.length,
       });
     } catch (err) {
       return Response.json(
