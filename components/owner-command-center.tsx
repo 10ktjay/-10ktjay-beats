@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
+import { OwnerNewsletterBroadcast } from "@/components/owner-newsletter-broadcast";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { money } from "@/lib/format";
 import type {
@@ -22,6 +23,7 @@ type TabId =
   | "homepage"
   | "faq"
   | "ops"
+  | "newsletter"
   | "legal";
 
 type BeatRow = {
@@ -69,6 +71,7 @@ const TABS: Array<{ id: TabId; label: string; shortLabel?: string }> = [
   { id: "homepage", label: "Homepage & Sections", shortLabel: "Homepage" },
   { id: "faq", label: "FAQ Manager", shortLabel: "FAQ" },
   { id: "ops", label: "Promos & Orders", shortLabel: "Orders" },
+  { id: "newsletter", label: "Newsletter Broadcast", shortLabel: "Newsletter" },
   { id: "legal", label: "Legal & Email", shortLabel: "Legal" },
 ];
 
@@ -978,6 +981,8 @@ export function OwnerCommandCenter() {
             </p>
           </div>
         ) : null}
+
+        {!loading && tab === "newsletter" ? <OwnerNewsletterBroadcast /> : null}
 
         {!loading && tab === "legal" ? (
           <div className="space-y-3">

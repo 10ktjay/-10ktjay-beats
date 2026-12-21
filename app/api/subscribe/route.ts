@@ -1,5 +1,6 @@
 import { isEmail } from "@/lib/format";
 import { issueNewsletterPromo } from "@/lib/newsletter-promo";
+import { upsertSubscriber } from "@/lib/newsletter-subscribers";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 
@@ -32,6 +33,11 @@ export async function POST(request: Request) {
 
   if (!isEmail(email)) {
     return Response.json({ ok: false, error: "Enter a valid email." }, { status: 400 });
+  }
+
+  const saved = await upsertSubscriber(email, offerKey);
+  if (!saved.ok) {
+    console.error("[subscribe] subscriber upsert", saved.error);
   }
 
   const issued = await issueNewsletterPromo(email);
