@@ -56,6 +56,13 @@ export async function ensureCmsSeeded(admin: SupabaseClient) {
       })),
       { onConflict: "id" },
     );
+  } else {
+    // Visible FAQ section label: rename legacy "Questions" copy without touching routes/ids.
+    await admin
+      .from("site_sections")
+      .update({ label: "FAQ" })
+      .eq("id", "faq")
+      .in("label", ["Questions", "Questions / FAQ"]);
   }
 
   const { count: faqCount } = await admin.from("faqs").select("id", { count: "exact", head: true });

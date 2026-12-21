@@ -184,7 +184,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
 export const DEFAULT_SITE_SECTIONS: SiteSection[] = [
   { id: "hero", label: "Hero", is_visible: true, sort_order: 0 },
   { id: "catalog", label: "Beats Catalog", is_visible: true, sort_order: 1 },
-  { id: "faq", label: "Questions / FAQ", is_visible: true, sort_order: 2 },
+  { id: "faq", label: "FAQ", is_visible: true, sort_order: 2 },
   { id: "contact", label: "Contact", is_visible: true, sort_order: 3 },
   { id: "newsletter", label: "Newsletter Modal", is_visible: true, sort_order: 4 },
 ];

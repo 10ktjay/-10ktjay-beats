@@ -1,6 +1,6 @@
 -- Paste into Supabase → SQL Editor → Run.
 -- WEB-76 follow-up: ensure faqs.category exists, then REPLACE all FAQ rows
--- with the 12 recommended categorized FAQs for the homepage Questions section.
+-- with the 12 recommended categorized FAQs for the homepage FAQ section.
 -- DESTRUCTIVE for public.faqs content (custom questions are removed).
 -- Prefer OCC → FAQ → "Replace with Recommended" after deploy if you can sign in.
 -- Schema twin pieces: PASTE_FAQS_CATEGORY.sql / migrations/20261231_faqs_category.sql

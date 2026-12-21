@@ -380,7 +380,7 @@ export function HomeStore() {
               id="home-faq-heading"
               className="font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
             >
-              Questions
+              FAQ
             </h2>
             <div className="mt-6 space-y-6">
               {FAQ_CATEGORIES.map((cat) => {
