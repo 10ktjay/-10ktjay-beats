@@ -219,7 +219,12 @@ function isTabId(value: string | null | undefined): value is TabId {
 
 type LocationState = { tab: TabId; sub: SubId; cat: SaleCategoryId };
 
-/** Prefer ?tab=&sub=&cat= / #tab= / #master-sale; otherwise Newsletter Broadcast. */
+/** On /admin, OCC uses ?occ= to avoid clashing with AdminShell ?tab=. Elsewhere ?tab=. */
+function occTabParamKey(pathname = typeof window !== "undefined" ? window.location.pathname : "") {
+  return pathname.startsWith("/admin") ? "occ" : "tab";
+}
+
+/** Prefer ?tab=&sub=&cat= (or ?occ= on /admin) / #tab= / #master-sale; otherwise Newsletter Broadcast. */
 function stateFromLocation(): LocationState {
   const fallback: LocationState = {
     tab: "newsletter",
@@ -230,6 +235,7 @@ function stateFromLocation(): LocationState {
   try {
     const params = new URLSearchParams(window.location.search);
     const rawHash = window.location.hash.replace(/^#/, "").trim();
+    const tabKey = occTabParamKey(window.location.pathname);
 
     // Legacy deep-link: #master-sale → Pricing → Master Sale
     if (rawHash === "master-sale") {
@@ -237,7 +243,7 @@ function stateFromLocation(): LocationState {
     }
 
     let tab: TabId = "newsletter";
-    const fromQuery = params.get("tab") || params.get("occ");
+    const fromQuery = params.get(tabKey) || params.get(tabKey === "occ" ? "tab" : "occ");
     if (isTabId(fromQuery)) {
       tab = fromQuery;
     } else if (rawHash) {
@@ -385,7 +391,12 @@ export function OwnerCommandCenter() {
   const writeUrl = useCallback((nextTab: TabId, nextSub: SubId, nextCat: SaleCategoryId) => {
     try {
       const url = new URL(window.location.href);
-      url.searchParams.set("tab", nextTab);
+      const tabKey = occTabParamKey(url.pathname);
+      url.searchParams.set(tabKey, nextTab);
+      // Avoid stomping AdminShell ?tab= when embedded under /admin
+      if (tabKey === "occ") {
+        if (!url.searchParams.get("tab")) url.searchParams.set("tab", "owner");
+      }
       url.searchParams.set("sub", nextSub);
       if (nextTab === "pricing" && nextSub === "master") {
         url.searchParams.set("cat", nextCat);
@@ -500,14 +511,23 @@ export function OwnerCommandCenter() {
     }
   }
 
-  async function patchPackage(id: string, patch: Partial<ServicePackageRow>) {
+  async function patchPackage(
+    id: string,
+    patch: Partial<ServicePackageRow>,
+    options?: { quietOk?: boolean },
+  ): Promise<boolean> {
     const previous = packages;
     setPackages((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)));
     try {
+      const body: Record<string, unknown> = { ...patch };
+      if ("salePrice" in patch) {
+        body.sale_price_override = patch.salePrice ?? null;
+        delete body.salePrice;
+      }
       const response = await fetch(`/api/owner/packages/${encodeURIComponent(id)}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(patch),
+        body: JSON.stringify(body),
       });
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -517,15 +537,17 @@ export function OwnerCommandCenter() {
       if (!response.ok || !data?.ok) {
         setPackages(previous);
         flash("error", data?.error ?? "Package update failed.");
-        return;
+        return false;
       }
       if (data.package) {
         setPackages((rows) => rows.map((row) => (row.id === id ? data.package! : row)));
       }
-      flash("ok", "Package updated.");
+      if (!options?.quietOk) flash("ok", "Package updated.");
+      return true;
     } catch {
       setPackages(previous);
       flash("error", "Package update failed.");
+      return false;
     }
   }
 
@@ -1047,75 +1069,14 @@ export function OwnerCommandCenter() {
             <OccSubPanel when="manage" active={sub}>
               <ul className="space-y-3">
                 {sortedPackages.map((pkg, index) => (
-                  <li key={pkg.id} className="rounded-xl border border-white/10 bg-black/25 p-3">
-                    <div className="flex flex-wrap items-start justify-between gap-2">
-                      <div>
-                        <p className="font-semibold text-[#F3F4F6]">
-                          {pkg.name}{" "}
-                          <span className="text-xs font-normal text-[#D1D5DB]">
-                            ({pkg.id} · {pkg.category})
-                          </span>
-                        </p>
-                        <p className="mt-0.5 text-xs text-[#D1D5DB]">
-                          {money(pkg.price)} · {pkg.days}
-                          {pkg.daysMax ? `–${pkg.daysMax}` : ""} days · rush {money(pkg.rush)}
-                        </p>
-                      </div>
-                      <div className="flex flex-wrap gap-1.5">
-                        <button type="button" className={ghostButton} onClick={() => void reorderPackages(index, -1)}>
-                          Up
-                        </button>
-                        <button type="button" className={ghostButton} onClick={() => void reorderPackages(index, 1)}>
-                          Down
-                        </button>
-                        <button
-                          type="button"
-                          className={ghostButton}
-                          onClick={() => void patchPackage(pkg.id, { is_popular: !pkg.is_popular })}
-                        >
-                          {pkg.is_popular ? "Unpopular" : "POPULAR"}
-                        </button>
-                        <button
-                          type="button"
-                          className={ghostButton}
-                          onClick={() => void patchPackage(pkg.id, { is_active: !pkg.is_active })}
-                        >
-                          {pkg.is_active ? "Active" : "Off"}
-                        </button>
-                        <button type="button" className={ghostButton} onClick={() => void deletePackage(pkg.id)}>
-                          Delete
-                        </button>
-                      </div>
-                    </div>
-                    <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-                      <input
-                        className={inputClass}
-                        defaultValue={pkg.name}
-                        onBlur={(e) => {
-                          if (e.target.value !== pkg.name) void patchPackage(pkg.id, { name: e.target.value });
-                        }}
-                      />
-                      <input
-                        className={inputClass}
-                        type="number"
-                        defaultValue={pkg.price}
-                        onBlur={(e) => void patchPackage(pkg.id, { price: Number(e.target.value) })}
-                      />
-                      <input
-                        className={inputClass}
-                        type="number"
-                        defaultValue={pkg.rush}
-                        onBlur={(e) => void patchPackage(pkg.id, { rush: Number(e.target.value) })}
-                      />
-                      <input
-                        className={inputClass}
-                        defaultValue={pkg.summary}
-                        onBlur={(e) => {
-                          if (e.target.value !== pkg.summary) void patchPackage(pkg.id, { summary: e.target.value });
-                        }}
-                      />
-                    </div>
-                  </li>
+                  <ManagePackageRow
+                    key={pkg.id}
+                    pkg={pkg}
+                    index={index}
+                    onReorder={reorderPackages}
+                    onPatch={patchPackage}
+                    onDelete={deletePackage}
+                  />
                 ))}
                 {!sortedPackages.length ? (
                   <p className="text-sm text-[#D1D5DB]">No packages yet — add one in Add Package.</p>
@@ -1813,5 +1774,173 @@ export function OwnerCommandCenter() {
         ) : null}
       </div>
     </section>
+  );
+}
+
+function ManagePackageRow({
+  pkg,
+  index,
+  onReorder,
+  onPatch,
+  onDelete,
+}: {
+  pkg: ServicePackageRow;
+  index: number;
+  onReorder: (index: number, direction: -1 | 1) => void | Promise<void>;
+  onPatch: (
+    id: string,
+    patch: Partial<ServicePackageRow>,
+    options?: { quietOk?: boolean },
+  ) => Promise<boolean>;
+  onDelete: (id: string) => void | Promise<void>;
+}) {
+  const [saleDraft, setSaleDraft] = useState(
+    pkg.salePrice == null ? "" : String(pkg.salePrice),
+  );
+  const [savingSale, setSavingSale] = useState(false);
+  const [savedFlash, setSavedFlash] = useState(false);
+  const savedTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSaleDraft(pkg.salePrice == null ? "" : String(pkg.salePrice));
+  }, [pkg.id, pkg.salePrice]);
+
+  useEffect(() => {
+    return () => {
+      if (savedTimer.current != null) window.clearTimeout(savedTimer.current);
+    };
+  }, []);
+
+  async function saveSaleOverride() {
+    const trimmed = saleDraft.trim();
+    let next: number | null = null;
+    if (trimmed !== "") {
+      const n = Number(trimmed);
+      if (!Number.isFinite(n) || n < 0) return;
+      next = Math.round(n * 100) / 100;
+    }
+    const current = pkg.salePrice == null ? null : Number(pkg.salePrice);
+    if (next === current || (next == null && current == null)) {
+      setSavedFlash(true);
+      if (savedTimer.current != null) window.clearTimeout(savedTimer.current);
+      savedTimer.current = window.setTimeout(() => setSavedFlash(false), 1600);
+      return;
+    }
+    setSavingSale(true);
+    const ok = await onPatch(pkg.id, { salePrice: next }, { quietOk: true });
+    setSavingSale(false);
+    if (!ok) return;
+    setSavedFlash(true);
+    if (savedTimer.current != null) window.clearTimeout(savedTimer.current);
+    savedTimer.current = window.setTimeout(() => setSavedFlash(false), 1600);
+  }
+
+  return (
+    <li className="rounded-xl border border-white/10 bg-black/25 p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <p className="font-semibold text-[#F3F4F6]">
+            {pkg.name}{" "}
+            <span className="text-xs font-normal text-[#D1D5DB]">
+              ({pkg.id} · {pkg.category})
+            </span>
+          </p>
+          <p className="mt-0.5 text-xs text-[#D1D5DB]">
+            {money(pkg.price)} · {pkg.days}
+            {pkg.daysMax ? `–${pkg.daysMax}` : ""} days · rush {money(pkg.rush)}
+            {pkg.salePrice != null ? (
+              <span className="text-[#E11D2E]">
+                {" "}
+                · sale {pkg.salePrice === 0 ? "Free" : money(pkg.salePrice)}
+              </span>
+            ) : null}
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-1.5">
+          <button type="button" className={ghostButton} onClick={() => void onReorder(index, -1)}>
+            Up
+          </button>
+          <button type="button" className={ghostButton} onClick={() => void onReorder(index, 1)}>
+            Down
+          </button>
+          <button
+            type="button"
+            className={ghostButton}
+            onClick={() => void onPatch(pkg.id, { is_popular: !pkg.is_popular })}
+          >
+            {pkg.is_popular ? "Unpopular" : "POPULAR"}
+          </button>
+          <button
+            type="button"
+            className={ghostButton}
+            onClick={() => void onPatch(pkg.id, { is_active: !pkg.is_active })}
+          >
+            {pkg.is_active ? "Active" : "Off"}
+          </button>
+          <button type="button" className={ghostButton} onClick={() => void onDelete(pkg.id)}>
+            Delete
+          </button>
+        </div>
+      </div>
+      <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+        <input
+          className={inputClass}
+          defaultValue={pkg.name}
+          aria-label={`${pkg.name} name`}
+          onBlur={(e) => {
+            if (e.target.value !== pkg.name) void onPatch(pkg.id, { name: e.target.value });
+          }}
+        />
+        <input
+          className={inputClass}
+          type="number"
+          defaultValue={pkg.price}
+          aria-label={`${pkg.name} price`}
+          onBlur={(e) => void onPatch(pkg.id, { price: Number(e.target.value) })}
+        />
+        <input
+          className={inputClass}
+          type="number"
+          defaultValue={pkg.rush}
+          aria-label={`${pkg.name} rush`}
+          onBlur={(e) => void onPatch(pkg.id, { rush: Number(e.target.value) })}
+        />
+        <input
+          className={inputClass}
+          defaultValue={pkg.summary}
+          aria-label={`${pkg.name} summary`}
+          onBlur={(e) => {
+            if (e.target.value !== pkg.summary) void onPatch(pkg.id, { summary: e.target.value });
+          }}
+        />
+      </div>
+      <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-white/10 pt-3">
+        <Field label="Sale Price Override ($0 = Free)">
+          <input
+            className={inputClass}
+            type="number"
+            min={0}
+            step="0.01"
+            placeholder="blank = none"
+            value={saleDraft}
+            onChange={(e) => setSaleDraft(e.target.value)}
+            aria-label={`${pkg.name} sale price override`}
+          />
+        </Field>
+        <button
+          type="button"
+          className={primaryButton}
+          disabled={savingSale}
+          onClick={() => void saveSaleOverride()}
+        >
+          {savingSale ? "Saving…" : "Save"}
+        </button>
+        {savedFlash ? (
+          <span className="pb-2 text-sm font-semibold text-[#E11D2E]" role="status">
+            Saved!
+          </span>
+        ) : null}
+      </div>
+    </li>
   );
 }

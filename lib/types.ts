@@ -82,6 +82,11 @@ export type MixPackage = {
   rush: number;
   summary: string;
   includes: string[];
+  /**
+   * Absolute sale price override in dollars.
+   * null/undefined = unset; 0 = free. Applied live on storefront + booking quote.
+   */
+  salePrice?: number | null;
 };
 
 export type MapStatus = "In Queue" | "Scheduled" | "Reacted" | "Premiered" | "Completed";

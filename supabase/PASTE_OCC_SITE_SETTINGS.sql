@@ -32,6 +32,7 @@ alter table if exists public.service_packages add column if not exists is_popula
 alter table if exists public.service_packages add column if not exists is_active boolean not null default true;
 alter table if exists public.service_packages add column if not exists sort_order integer not null default 0;
 alter table if exists public.service_packages add column if not exists updated_at timestamptz not null default now();
+alter table if exists public.service_packages add column if not exists sale_price_override numeric(10,2);
 
 create index if not exists service_packages_active_sort_idx
   on public.service_packages (is_active, sort_order, category);
