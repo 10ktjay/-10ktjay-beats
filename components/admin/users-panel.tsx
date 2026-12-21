@@ -37,8 +37,8 @@ function tierBadge(tier: string) {
 export function UsersPanel() {
   const { user } = useAuth();
   const canMembership = hasPermission(
-    { email: user?.email, permissions: user?.permissions },
-    "manage_memberships",
+    { email: user?.email, role: user?.role, permissions: user?.permissions },
+    "moderation_users",
   );
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState("");

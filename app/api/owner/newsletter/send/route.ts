@@ -1,4 +1,4 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import {
   parseBroadcastAttachments,
   resolveBroadcastAttachments,
@@ -17,7 +17,7 @@ type SendBody = {
 };
 
 export async function POST(request: Request) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("newsletter");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const payload = (await request.json().catch(() => null)) as SendBody | null;

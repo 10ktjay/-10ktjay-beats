@@ -1,10 +1,10 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { publicUrlForKey } from "@/lib/r2";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
 export async function GET() {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("media_previews");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   if (!hasServiceRoleKey()) {
@@ -32,7 +32,7 @@ export async function GET() {
  * Body: { title, rawKey, masterKey, rawUrl?, masterUrl? }
  */
 export async function POST(request: Request) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("media_previews");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   if (!hasServiceRoleKey()) {

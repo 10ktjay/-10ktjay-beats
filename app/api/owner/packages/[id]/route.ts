@@ -1,11 +1,11 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import { mapPackageRow } from "@/lib/site-cms";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: Request, context: Ctx) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("pricing_edit");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
   const { id } = await context.params;
   const admin = createAdminClient();
@@ -50,7 +50,7 @@ export async function PATCH(request: Request, context: Ctx) {
 }
 
 export async function DELETE(_request: Request, context: Ctx) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("pricing_edit");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
   const { id } = await context.params;
   const admin = createAdminClient();

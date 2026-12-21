@@ -4,7 +4,7 @@ import { createAdminClient, createServiceRoleClient, hasServiceRoleKey } from "@
 type Params = { params: Promise<{ id: string }> };
 
 export async function PATCH(_request: Request, { params }: Params) {
-  const auth = await requireAdminSession("live_react_studio");
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   if (!hasServiceRoleKey()) {

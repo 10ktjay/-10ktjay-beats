@@ -4,7 +4,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 type Params = { params: Promise<{ id: string }> };
 
 export async function GET(_request: Request, { params }: Params) {
-  const auth = await requireAdminSession("manage_users");
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const { id } = await params;

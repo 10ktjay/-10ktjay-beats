@@ -2,7 +2,7 @@ import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET() {
-  const auth = await requireAdminSession("manage_stories");
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const admin = createAdminClient();
@@ -19,7 +19,7 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminSession("manage_stories");
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const body = (await request.json().catch(() => null)) as {
@@ -42,7 +42,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const auth = await requireAdminSession("manage_stories");
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const id = new URL(request.url).searchParams.get("id")?.trim();

@@ -29,9 +29,13 @@ export async function POST(request: Request) {
     if (!adminAuth.ok) {
       return Response.json({ ok: false, error: adminAuth.error }, { status: adminAuth.status });
     }
-    const access = { email: adminAuth.profile.email, permissions: adminAuth.profile.permissions };
+    const access = {
+      email: adminAuth.profile.email,
+      role: adminAuth.profile.role,
+      permissions: adminAuth.profile.permissions,
+    };
     const allowed =
-      isOwnerAccount({ email: adminAuth.profile.email, role: adminAuth.profile.role }) ||
+      isOwnerAccount(access) ||
       canAccessAdminTab(access, "submissions") ||
       canAccessAdminTab(access, "live");
     if (!allowed) {

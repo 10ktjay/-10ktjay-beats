@@ -11,7 +11,7 @@ const KINDS = ["beat", "pack", "vault", "photo"] as const;
  * { title?, status?, kind?, metadata?, sort_order?, move?: "up"|"down" }
  */
 export async function PATCH(request: Request, context: Ctx) {
-  const auth = await requireAdminSession("manage_uploads");
+  const auth = await requireAdminSession("beats_edit");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const { id } = await context.params;
@@ -87,7 +87,7 @@ export async function PATCH(request: Request, context: Ctx) {
 }
 
 export async function DELETE(_request: Request, context: Ctx) {
-  const auth = await requireAdminSession("manage_uploads");
+  const auth = await requireAdminSession("beats_edit");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const { id } = await context.params;

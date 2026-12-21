@@ -1,8 +1,8 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import { listSubscribers, subscribersToCsv } from "@/lib/newsletter-subscribers";
 
 export async function GET() {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("newsletter");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const listed = await listSubscribers({ includeUnsubscribed: true });

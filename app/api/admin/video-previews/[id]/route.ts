@@ -1,4 +1,4 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 import {
@@ -16,7 +16,7 @@ const SELECT =
  * PATCH: { title?, category?, aspect?, aspect_ratio?, is_featured?, sort_order?, move?: "up"|"down" }
  */
 export async function PATCH(request: Request, context: Ctx) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("media_previews");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const { id } = await context.params;
@@ -83,7 +83,7 @@ export async function PATCH(request: Request, context: Ctx) {
 }
 
 export async function DELETE(_request: Request, context: Ctx) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("media_previews");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const { id } = await context.params;

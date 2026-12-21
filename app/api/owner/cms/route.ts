@@ -1,4 +1,4 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAnyPermission } from "@/lib/auth/require-admin";
 import {
   ensureCmsSeeded,
   loadFaqs,
@@ -10,7 +10,7 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET() {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAnyPermission(["pricing_view","pricing_edit","beats_view","beats_edit","promos_orders","media_previews","homepage","faq","newsletter","legal_email"]);
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const admin = createAdminClient();

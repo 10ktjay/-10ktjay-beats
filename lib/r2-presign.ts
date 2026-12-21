@@ -73,7 +73,7 @@ export async function authorizeAdminR2Folder(
 
   const auth = await requireAdminSession();
   if (!auth.ok) return { ok: false, status: auth.status, error: auth.error };
-  const access = { email: auth.profile.email, permissions: auth.profile.permissions };
+  const access = { email: auth.profile.email, role: auth.profile.role, permissions: auth.profile.permissions };
   const allowed =
     isOwnerAccount({ email: auth.profile.email, role: auth.profile.role }) ||
     canAccessAdminTab(access, "uploads") ||

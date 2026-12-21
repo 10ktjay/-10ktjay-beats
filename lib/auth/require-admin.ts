@@ -4,6 +4,7 @@ import {
   hasPermission,
   isOwnerAccount,
   normalizePermissions,
+  normalizeRole,
 } from "@/lib/auth/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
@@ -61,9 +62,17 @@ async function loadProfile(userId: string, emailFallback: string): Promise<Admin
     isBanned: Boolean(data.is_banned),
     bannedReason: data.banned_reason ?? null,
     membershipTier: (data.membership_tier ?? "free").toLowerCase(),
-    role: data.role ?? "user",
+    role: normalizeRole(data.role),
     stripeCustomerId: data.stripe_customer_id ?? null,
     stripeSubscriptionId: data.stripe_subscription_id ?? null,
+  };
+}
+
+function accessOf(profile: AdminProfile) {
+  return {
+    email: profile.email,
+    role: profile.role,
+    permissions: profile.permissions,
   };
 }
 
@@ -90,25 +99,47 @@ export async function requireAdminSession(permission?: PermissionKey): Promise<A
     return { ok: false, status: 403, error: profile.bannedReason || "This account is banned." };
   }
 
+  const access = accessOf(profile);
+
+  // Owner is unrestricted.
+  if (isOwnerAccount(access)) {
+    return { ok: true, profile };
+  }
+
   if (permission) {
-    if (!hasPermission({ email: profile.email, permissions: profile.permissions }, permission)) {
+    if (!hasPermission(access, permission)) {
       return { ok: false, status: 403, error: "Missing permission." };
     }
-  } else if (!hasAnyAdminAccess({ email: profile.email, permissions: profile.permissions })) {
+  } else if (!hasAnyAdminAccess(access)) {
     return { ok: false, status: 403, error: "Admin access required." };
   }
 
   return { ok: true, profile };
 }
 
-/** Strict gate for Media Previews / A/B demo uploads. */
-export async function requireMasterOwnerSession(): Promise<AdminAuthResult> {
+/** Require at least one of the listed permissions (owner always passes). */
+export async function requireAnyPermission(permissions: PermissionKey[]): Promise<AdminAuthResult> {
+  const auth = await requireAdminSession();
+  if (!auth.ok) return auth;
+  const access = accessOf(auth.profile);
+  if (isOwnerAccount(access)) return auth;
+  if (permissions.some((key) => hasPermission(access, key))) return auth;
+  return { ok: false, status: 403, error: "Missing permission." };
+}
+
+/** Strict gate for owner-only actions (Team & Permissions, never grantable). */
+export async function requireOwnerSession(): Promise<AdminAuthResult> {
   const auth = await requireAdminSession();
   if (!auth.ok) return auth;
   if (!isOwnerAccount({ email: auth.profile.email, role: auth.profile.role })) {
-    return { ok: false, status: 403, error: "Master Owner access required." };
+    return { ok: false, status: 403, error: "Owner access required." };
   }
   return auth;
+}
+
+/** @deprecated Prefer requireOwnerSession or permission-scoped requireAdminSession. */
+export async function requireMasterOwnerSession(): Promise<AdminAuthResult> {
+  return requireOwnerSession();
 }
 
 export async function requireUserNotBanned(): Promise<AdminAuthResult | { ok: true; userId: string | null; email: string }> {

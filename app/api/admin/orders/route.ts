@@ -1,20 +1,10 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
-import { hasPermission, isMasterOwner } from "@/lib/auth/permissions";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { money } from "@/lib/format";
 
 export async function GET() {
-  const auth = await requireAdminSession();
+  const auth = await requireAdminSession("promos_orders");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
-
-  const access = { email: auth.profile.email, permissions: auth.profile.permissions };
-  const allowed =
-    isMasterOwner(access.email) ||
-    hasPermission(access, "manage_users") ||
-    hasPermission(access, "manage_uploads");
-  if (!allowed) {
-    return Response.json({ ok: false, error: "Missing orders permission." }, { status: 403 });
-  }
 
   const admin = createAdminClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
@@ -57,17 +47,8 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminSession();
+  const auth = await requireAdminSession("promos_orders");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
-
-  const access = { email: auth.profile.email, permissions: auth.profile.permissions };
-  const allowed =
-    isMasterOwner(access.email) ||
-    hasPermission(access, "manage_users") ||
-    hasPermission(access, "manage_uploads");
-  if (!allowed) {
-    return Response.json({ ok: false, error: "Missing orders permission." }, { status: 403 });
-  }
 
   const body = (await request.json().catch(() => null)) as { id?: string; status?: string } | null;
   const id = body?.id?.trim();

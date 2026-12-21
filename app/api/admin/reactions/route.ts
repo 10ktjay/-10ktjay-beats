@@ -2,7 +2,7 @@ import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export async function GET(request: Request) {
-  const auth = await requireAdminSession("live_react_studio");
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const admin = createAdminClient();

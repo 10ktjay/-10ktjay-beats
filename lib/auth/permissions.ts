@@ -1,13 +1,18 @@
 export const MASTER_OWNER_EMAIL = "toryg54@gmail.com";
 
+/** OCC + Admin permission keys (profiles.permissions jsonb). */
 export const PERMISSION_KEYS = [
-  "manage_users",
-  "manage_memberships",
-  "manage_uploads",
-  "live_react_studio",
-  "manage_reactions",
-  "manage_qa",
-  "manage_stories",
+  "pricing_view",
+  "pricing_edit",
+  "beats_view",
+  "beats_edit",
+  "promos_orders",
+  "media_previews",
+  "homepage",
+  "faq",
+  "newsletter",
+  "legal_email",
+  "moderation_users",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -15,14 +20,62 @@ export type PermissionKey = (typeof PERMISSION_KEYS)[number];
 export type PermissionsMap = Partial<Record<PermissionKey, boolean>>;
 
 export const PERMISSION_LABELS: Record<PermissionKey, string> = {
-  manage_users: "Manage users",
-  manage_memberships: "Manage memberships",
-  manage_uploads: "Manage uploads",
-  live_react_studio: "Live Reaction Desk",
-  manage_reactions: "Manage reactions",
-  manage_qa: "Moderate Q&A",
-  manage_stories: "Moderate stories",
+  pricing_view: "Master Sale & Pricing · View",
+  pricing_edit: "Master Sale & Pricing · Edit",
+  beats_view: "Beats / Vault Upload · View",
+  beats_edit: "Beats / Vault Upload · Edit",
+  promos_orders: "Promos & Orders",
+  media_previews: "Media Previews",
+  homepage: "Homepage",
+  faq: "FAQ",
+  newsletter: "Newsletter",
+  legal_email: "Legal & Email",
+  moderation_users: "Moderation & Users",
 };
+
+/** Checklist groups for Team & Permissions UI. */
+export const PERMISSION_CHECKLIST: Array<{
+  id: string;
+  label: string;
+  keys: PermissionKey[];
+}> = [
+  {
+    id: "pricing",
+    label: "Master Sale & Pricing",
+    keys: ["pricing_view", "pricing_edit"],
+  },
+  {
+    id: "beats",
+    label: "Beats / Vault Upload",
+    keys: ["beats_view", "beats_edit"],
+  },
+  { id: "promos", label: "Promos & Orders", keys: ["promos_orders"] },
+  { id: "media", label: "Media Previews", keys: ["media_previews"] },
+  { id: "homepage", label: "Homepage", keys: ["homepage"] },
+  { id: "faq", label: "FAQ", keys: ["faq"] },
+  { id: "newsletter", label: "Newsletter", keys: ["newsletter"] },
+  { id: "legal", label: "Legal & Email", keys: ["legal_email"] },
+  { id: "moderation", label: "Moderation & Users", keys: ["moderation_users"] },
+];
+
+/** Map legacy keys (pre–Owner RBAC) onto the current set when reading jsonb. */
+const LEGACY_PERMISSION_ALIASES: Record<string, PermissionKey[]> = {
+  manage_users: ["moderation_users"],
+  manage_memberships: ["moderation_users"],
+  manage_uploads: ["beats_view", "beats_edit"],
+  live_react_studio: ["moderation_users"],
+  manage_reactions: ["moderation_users"],
+  manage_qa: ["moderation_users"],
+  manage_stories: ["moderation_users"],
+};
+
+export type ProfileRole = "owner" | "admin" | "user";
+
+export function normalizeRole(value: string | null | undefined): ProfileRole {
+  const role = (value ?? "").trim().toLowerCase();
+  if (role === "owner" || role === "admin") return role;
+  return "user";
+}
 
 export function isMasterOwner(email: string | null | undefined) {
   return (email ?? "").trim().toLowerCase() === MASTER_OWNER_EMAIL;
@@ -31,8 +84,14 @@ export function isMasterOwner(email: string | null | undefined) {
 /** Master Owner email or profiles.role === 'owner'. */
 export function isOwnerAccount(input: { email?: string | null; role?: string | null }) {
   if (isMasterOwner(input.email)) return true;
-  return (input.role ?? "").trim().toLowerCase() === "owner";
+  return normalizeRole(input.role) === "owner";
 }
+
+export type AccessInput = {
+  email?: string | null;
+  role?: string | null;
+  permissions?: PermissionsMap | null;
+};
 
 export function normalizePermissions(value: unknown): PermissionsMap {
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
@@ -41,55 +100,144 @@ export function normalizePermissions(value: unknown): PermissionsMap {
   for (const key of PERMISSION_KEYS) {
     if (record[key] === true) out[key] = true;
   }
+  for (const [legacy, mapped] of Object.entries(LEGACY_PERMISSION_ALIASES)) {
+    if (record[legacy] === true) {
+      for (const key of mapped) out[key] = true;
+    }
+  }
   return out;
 }
 
-export function hasPermission(
-  input: { email?: string | null; permissions?: PermissionsMap | null },
-  key: PermissionKey,
-) {
-  if (isMasterOwner(input.email)) return true;
+/** Serialize only current keys (drops legacy aliases) for DB writes. */
+export function serializePermissions(map: PermissionsMap | null | undefined): Record<PermissionKey, boolean> {
+  const out = {} as Record<PermissionKey, boolean>;
+  for (const key of PERMISSION_KEYS) {
+    out[key] = Boolean(map?.[key]);
+  }
+  return out;
+}
+
+export function allPermissionsEnabled(): PermissionsMap {
+  const out: PermissionsMap = {};
+  for (const key of PERMISSION_KEYS) out[key] = true;
+  return out;
+}
+
+export function hasPermission(input: AccessInput, key: PermissionKey) {
+  if (isOwnerAccount(input)) return true;
   return Boolean(input.permissions?.[key]);
 }
 
-export function hasAnyAdminAccess(input: {
-  email?: string | null;
-  permissions?: PermissionsMap | null;
-}) {
-  if (isMasterOwner(input.email)) return true;
+export function hasAnyAdminAccess(input: AccessInput) {
+  if (isOwnerAccount(input)) return true;
+  if (normalizeRole(input.role) === "admin") return true;
   return PERMISSION_KEYS.some((key) => Boolean(input.permissions?.[key]));
 }
 
-export function canAccessAdminTab(
-  input: { email?: string | null; permissions?: PermissionsMap | null },
-  tab: "users" | "uploads" | "qa" | "stories" | "live" | "submissions" | "bookings",
-) {
-  if (isMasterOwner(input.email)) return true;
+/** True when the account may open Owner Command Center (any OCC section). */
+export function hasAnyOccAccess(input: AccessInput) {
+  if (isOwnerAccount(input)) return true;
+  return (
+    hasPermission(input, "pricing_view") ||
+    hasPermission(input, "pricing_edit") ||
+    hasPermission(input, "beats_view") ||
+    hasPermission(input, "beats_edit") ||
+    hasPermission(input, "promos_orders") ||
+    hasPermission(input, "media_previews") ||
+    hasPermission(input, "homepage") ||
+    hasPermission(input, "faq") ||
+    hasPermission(input, "newsletter") ||
+    hasPermission(input, "legal_email")
+  );
+}
+
+export type OccTabId =
+  | "pricing"
+  | "beats"
+  | "media"
+  | "homepage"
+  | "faq"
+  | "ops"
+  | "newsletter"
+  | "legal"
+  | "team";
+
+export function canAccessOccTab(input: AccessInput, tab: OccTabId) {
+  if (isOwnerAccount(input)) return true;
   switch (tab) {
+    case "team":
+      return false;
+    case "pricing":
+      return hasPermission(input, "pricing_view") || hasPermission(input, "pricing_edit");
+    case "beats":
+      return hasPermission(input, "beats_view") || hasPermission(input, "beats_edit");
+    case "media":
+      return hasPermission(input, "media_previews");
+    case "homepage":
+      return hasPermission(input, "homepage");
+    case "faq":
+      return hasPermission(input, "faq");
+    case "ops":
+      return hasPermission(input, "promos_orders");
+    case "newsletter":
+      return hasPermission(input, "newsletter");
+    case "legal":
+      return hasPermission(input, "legal_email");
+    default:
+      return false;
+  }
+}
+
+export function canEditOccTab(input: AccessInput, tab: Exclude<OccTabId, "team">) {
+  if (isOwnerAccount(input)) return true;
+  switch (tab) {
+    case "pricing":
+      return hasPermission(input, "pricing_edit");
+    case "beats":
+      return hasPermission(input, "beats_edit");
+    case "media":
+      return hasPermission(input, "media_previews");
+    case "homepage":
+      return hasPermission(input, "homepage");
+    case "faq":
+      return hasPermission(input, "faq");
+    case "ops":
+      return hasPermission(input, "promos_orders");
+    case "newsletter":
+      return hasPermission(input, "newsletter");
+    case "legal":
+      return hasPermission(input, "legal_email");
+    default:
+      return false;
+  }
+}
+
+export type AdminTabAccess =
+  | "users"
+  | "uploads"
+  | "qa"
+  | "stories"
+  | "live"
+  | "submissions"
+  | "bookings"
+  | "team";
+
+export function canAccessAdminTab(input: AccessInput, tab: AdminTabAccess) {
+  if (isOwnerAccount(input)) return true;
+  switch (tab) {
+    case "team":
+      return false;
     case "users":
-      return hasPermission(input, "manage_users") || hasPermission(input, "manage_memberships");
+      return hasPermission(input, "moderation_users");
     case "uploads":
-      return hasPermission(input, "manage_uploads");
+      return hasPermission(input, "beats_view") || hasPermission(input, "beats_edit");
     case "bookings":
-      return hasPermission(input, "manage_uploads") || hasPermission(input, "manage_users");
+      return hasPermission(input, "promos_orders");
     case "qa":
-      return hasPermission(input, "manage_qa");
     case "stories":
-      return hasPermission(input, "manage_stories");
     case "live":
-      return (
-        hasPermission(input, "live_react_studio") ||
-        hasPermission(input, "manage_reactions") ||
-        hasPermission(input, "manage_qa") ||
-        hasPermission(input, "manage_stories")
-      );
     case "submissions":
-      return (
-        hasPermission(input, "live_react_studio") ||
-        hasPermission(input, "manage_reactions") ||
-        hasPermission(input, "manage_qa") ||
-        hasPermission(input, "manage_stories")
-      );
+      return hasPermission(input, "moderation_users");
     default:
       return false;
   }

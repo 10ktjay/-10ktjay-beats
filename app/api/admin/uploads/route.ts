@@ -1,4 +1,4 @@
-import { requireAdminSession } from "@/lib/auth/require-admin";
+import { requireAdminSession, requireAnyPermission } from "@/lib/auth/require-admin";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { publicUrlForKey } from "@/lib/r2";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
@@ -32,7 +32,7 @@ function requireServiceAdmin() {
 }
 
 export async function GET() {
-  const auth = await requireAdminSession("manage_uploads");
+  const auth = await requireAnyPermission(["beats_view","beats_edit"]);
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const gate = requireServiceAdmin();
@@ -55,7 +55,7 @@ export async function GET() {
  * { kind, title, status, metadata, fileKey?, previewKey?, coverKey?, fileUrl?, previewUrl?, coverUrl? }
  */
 export async function POST(request: Request) {
-  const auth = await requireAdminSession("manage_uploads");
+  const auth = await requireAdminSession("beats_edit");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const gate = requireServiceAdmin();

@@ -59,7 +59,7 @@ function toMapArtist(row: ReactionRow): MapArtist {
 
 export function LiveReactDesk() {
   const { user, loading } = useAuth();
-  const access = { email: user?.email, permissions: user?.permissions };
+  const access = { email: user?.email, role: user?.role, permissions: user?.permissions };
   const [filter, setFilter] = useState<"queued" | "completed">("queued");
   const [rows, setRows] = useState<ReactionRow[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -123,7 +123,7 @@ export function LiveReactDesk() {
   }
 
   return (
-    <SignInGate title="Sign in for Live Reaction Desk" description="Owner or live_react_studio permission required.">
+    <SignInGate title="Sign in for Live Reaction Desk" description="Owner or Moderation & Users permission required.">
       {!canAccessAdminTab(access, "live") ? (
         <section className="mx-auto max-w-md px-4 py-16 text-center">
           <h1 className="font-display text-2xl font-semibold text-foreground">Desk locked</h1>

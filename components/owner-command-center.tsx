@@ -11,7 +11,15 @@ import {
 } from "@/components/owner-master-sale";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
 import { OwnerNewsletterBroadcast } from "@/components/owner-newsletter-broadcast";
+import { TeamPermissionsPanel } from "@/components/team-permissions-panel";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
+import { useAuth } from "@/components/auth-provider";
+import {
+  canAccessOccTab,
+  canEditOccTab,
+  isOwnerAccount,
+  type OccTabId,
+} from "@/lib/auth/permissions";
 import { money } from "@/lib/format";
 import type {
   FaqRow,
@@ -124,15 +132,7 @@ function promoStatusBits(promo: PromoRow) {
   return bits;
 }
 
-type TabId =
-  | "pricing"
-  | "beats"
-  | "media"
-  | "homepage"
-  | "faq"
-  | "ops"
-  | "newsletter"
-  | "legal";
+type TabId = OccTabId;
 
 type SubId = string;
 
@@ -145,6 +145,7 @@ const DEFAULT_SUB: Record<TabId, SubId> = {
   ops: "promos",
   legal: "legal",
   newsletter: "compose",
+  team: "members",
 };
 
 const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
@@ -156,6 +157,7 @@ const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
   ops: ["promos", "bookings", "orders"],
   legal: ["legal", "email"],
   newsletter: ["compose", "subscribers"],
+  team: ["members"],
 };
 
 function isSubForTab(tab: TabId, value: string | null | undefined): value is SubId {
@@ -209,6 +211,7 @@ const TABS: Array<{ id: TabId; label: string; shortLabel?: string }> = [
   { id: "faq", label: "FAQ Manager", shortLabel: "FAQ" },
   { id: "ops", label: "Promos & Orders", shortLabel: "Orders" },
   { id: "legal", label: "Legal & Email", shortLabel: "Legal" },
+  { id: "team", label: "Team & Permissions", shortLabel: "Team" },
 ];
 
 const TAB_IDS = new Set<TabId>(TABS.map((item) => item.id));
@@ -274,6 +277,17 @@ function swapOrder<T extends { sort_order: number }>(items: T[], index: number, 
 }
 
 export function OwnerCommandCenter() {
+  const { user } = useAuth();
+  const access = useMemo(
+    () => ({ email: user?.email, role: user?.role, permissions: user?.permissions }),
+    [user?.email, user?.role, user?.permissions],
+  );
+  const owner = isOwnerAccount(access);
+  const visibleTabs = useMemo(
+    () => TABS.filter((item) => canAccessOccTab(access, item.id)),
+    [access],
+  );
+
   const [tab, setTab] = useState<TabId>("newsletter");
   const [sub, setSub] = useState<SubId>(DEFAULT_SUB.newsletter);
   const [saleCat, setSaleCat] = useState<SaleCategoryId>("packages");
@@ -368,8 +382,13 @@ export function OwnerCommandCenter() {
   }, [flash]);
 
   useEffect(() => {
+    const needsCms = visibleTabs.some((item) => item.id !== "team");
+    if (!needsCms) {
+      setLoading(false);
+      return;
+    }
     void load();
-  }, [load]);
+  }, [load, visibleTabs]);
 
   useEffect(() => {
     setVisitedTabs((prev) => {
@@ -435,6 +454,7 @@ export function OwnerCommandCenter() {
   }, []);
 
   function selectTab(next: TabId) {
+    if (!canAccessOccTab(access, next)) return;
     subByTabRef.current[tab] = sub;
     const remembered = subByTabRef.current[next];
     const resolved = isSubForTab(next, remembered) ? remembered : DEFAULT_SUB[next];
@@ -455,7 +475,18 @@ export function OwnerCommandCenter() {
     writeUrl(tab, sub, next);
   }
 
-  const showTab = (id: TabId) => !loading && visitedTabs.has(id);
+  useEffect(() => {
+    if (!visibleTabs.length) return;
+    if (!visibleTabs.some((item) => item.id === tab)) {
+      selectTab(visibleTabs[0].id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only re-home when ACL or tab set changes
+  }, [visibleTabs, tab]);
+
+  const showTab = (id: TabId) =>
+    !loading && visitedTabs.has(id) && canAccessOccTab(access, id);
+
+  const canEdit = (id: Exclude<TabId, "team">) => canEditOccTab(access, id);
 
   const sortedPackages = useMemo(
     () => [...packages].sort((a, b) => a.sort_order - b.sort_order),
@@ -468,6 +499,10 @@ export function OwnerCommandCenter() {
   );
 
   async function saveSettings(next: SiteSettings, options?: { reset?: boolean; okMessage?: string }) {
+    if (!canEdit("pricing") && !canEdit("homepage") && !canEdit("legal")) {
+      flash("error", "Missing edit permission.");
+      return;
+    }
     const reset = Boolean(options?.reset);
     setPending(true);
     const previous = settingsRef.current;
@@ -634,6 +669,10 @@ export function OwnerCommandCenter() {
   }
 
   async function saveSections(next: SiteSection[], reset = false) {
+    if (!canEdit("homepage")) {
+      flash("error", "Missing edit permission.");
+      return;
+    }
     const previous = sections;
     if (!reset) setSections(next);
     try {
@@ -745,6 +784,10 @@ export function OwnerCommandCenter() {
   }
 
   async function savePromo(event: FormEvent) {
+    if (!canEdit("ops")) {
+      flash("error", "Missing edit permission.");
+      return;
+    }
     event.preventDefault();
     setPending(true);
     try {
@@ -849,18 +892,24 @@ export function OwnerCommandCenter() {
   }
 
   return (
-    <section className="card-surface overflow-hidden rounded-2xl border border-white/12 bg-[#0f0f13]/88 backdrop-blur-xl">
+    <section className="card-surface overflow-hidden rounded-2xl border border-white/12 bg-[#0D0D0D]/92 backdrop-blur-xl">
       <div className="border-b border-white/10 px-4 py-4 sm:px-5">
-        <p className="text-[10px] font-bold tracking-[0.2em] text-[#C81D48] uppercase">Owner only</p>
-        <h2 className="mt-1 font-display text-2xl font-semibold text-[#F3F4F6]">Owner Command Center</h2>
+        <p className="text-[10px] font-bold tracking-[0.2em] text-[#E11D2E] uppercase">
+          {owner ? "Owner Command Center" : "Command Center"}
+        </p>
+        <h2 className="mt-1 font-display text-2xl font-semibold text-[#F3F4F6]">
+          {owner ? "Owner Command Center" : "Site Command Center"}
+        </h2>
         <p className="mt-1 text-sm text-[#D1D5DB]">
-          Live control for packages, beats, media, homepage, FAQ, promos, orders, and legal defaults.
+          {owner
+            ? "Live control for packages, beats, media, homepage, FAQ, promos, orders, legal, and team permissions."
+            : "Sections granted by the owner. Unauthorized tabs stay hidden."}
         </p>
       </div>
 
       <div className="border-b border-white/10 px-3 py-2.5">
         <div className="-mx-1 flex flex-wrap gap-1.5 sm:flex-nowrap sm:overflow-x-auto sm:pb-0.5 sm:pe-3 [scrollbar-width:thin]">
-          {TABS.map((item) => (
+          {visibleTabs.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -868,8 +917,8 @@ export function OwnerCommandCenter() {
               title={item.label}
               className={
                 tab === item.id
-                  ? "shrink-0 rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white"
-                  : "shrink-0 rounded-full border border-white/12 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#D1D5DB] hover:border-[#C81D48]/40"
+                  ? "shrink-0 rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white"
+                  : "shrink-0 rounded-full border border-white/12 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#D1D5DB] hover:border-[#E11D2E]/40"
               }
             >
               <span className="sm:hidden">{item.shortLabel ?? item.label}</span>
@@ -883,7 +932,12 @@ export function OwnerCommandCenter() {
 
       <div className="space-y-4 p-4 sm:p-5">
         {toast ? <Banner tone={toast.tone}>{toast.message}</Banner> : null}
-        {loading ? <p className="text-sm text-[#D1D5DB]">Loading command center…</p> : null}
+        {loading && tab !== "team" ? (
+          <p className="text-sm text-[#D1D5DB]">Loading command center…</p>
+        ) : null}
+        {tab !== "team" && !canEdit(tab as Exclude<TabId, "team">) && canAccessOccTab(access, tab) ? (
+          <Banner tone="ok">View only — edit actions are disabled for this section.</Banner>
+        ) : null}
 
         {showTab("pricing") ? (
           <div hidden={tab !== "pricing"} className="space-y-4">
@@ -1770,6 +1824,12 @@ export function OwnerCommandCenter() {
                 Save email
               </button>
             </OccSubPanel>
+          </div>
+        ) : null}
+
+        {showTab("team") || tab === "team" ? (
+          <div hidden={tab !== "team"}>
+            <TeamPermissionsPanel />
           </div>
         ) : null}
       </div>

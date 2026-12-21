@@ -3,7 +3,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 
 export async function POST(request: Request) {
-  const auth = await requireAdminSession("manage_memberships");
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const body = (await request.json().catch(() => null)) as { userId?: string } | null;

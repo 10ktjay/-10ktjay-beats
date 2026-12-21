@@ -1,4 +1,4 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
@@ -11,7 +11,7 @@ const SELECT = "id,title,raw_url,master_url,is_active,sort_order,created_at,raw_
  * Setting is_active=true deactivates other demos.
  */
 export async function PATCH(request: Request, context: Ctx) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("media_previews");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const { id } = await context.params;
@@ -61,7 +61,7 @@ export async function PATCH(request: Request, context: Ctx) {
 }
 
 export async function DELETE(_request: Request, context: Ctx) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("media_previews");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const { id } = await context.params;

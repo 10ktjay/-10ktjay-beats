@@ -61,7 +61,7 @@ export function SubmissionsDesk({
   embedded?: boolean;
 }) {
   const { user, loading } = useAuth();
-  const access = { email: user?.email, permissions: user?.permissions };
+  const access = { email: user?.email, role: user?.role, permissions: user?.permissions };
   const isOwner = isOwnerAccount({ email: user?.email, role: user?.role });
   const [filter, setFilter] = useState<FilterId>(streamSafe ? "pending" : "all");
   const [items, setItems] = useState<HubPin[]>([]);

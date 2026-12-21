@@ -32,12 +32,11 @@ export async function GET(request: Request) {
     profile = auth.profile;
   }
 
-  const access = { email: profile!.email, permissions: profile!.permissions };
-  const owner = isOwnerAccount({ email: profile!.email, role: profile!.role });
-  const canReact =
-    owner || hasPermission(access, "live_react_studio") || hasPermission(access, "manage_reactions");
-  const canQa = owner || hasPermission(access, "manage_qa");
-  const canStories = owner || hasPermission(access, "manage_stories");
+  const access = { email: profile!.email, role: profile!.role, permissions: profile!.permissions };
+  const owner = isOwnerAccount(access);
+  const canReact = owner || hasPermission(access, "moderation_users");
+  const canQa = owner || hasPermission(access, "moderation_users");
+  const canStories = owner || hasPermission(access, "moderation_users");
   if (!canReact && !canQa && !canStories) {
     return Response.json({ ok: false, error: "Missing submissions permission." }, { status: 403 });
   }
@@ -238,7 +237,7 @@ export async function GET(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const auth = await requireAdminSession();
+  const auth = await requireAdminSession("moderation_users");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
   const body = (await request.json().catch(() => null)) as {

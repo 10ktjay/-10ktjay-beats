@@ -13,7 +13,7 @@ import {
   type OrderRecord,
   type ReactSubmission,
 } from "@/lib/account-data";
-import { isOwnerAccount } from "@/lib/auth/permissions";
+import { hasAnyOccAccess } from "@/lib/auth/permissions";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, money } from "@/lib/format";
 import {
@@ -948,7 +948,11 @@ function AccountShell({ welcome }: { welcome: boolean }) {
         </div>
       )}
 
-      {isOwnerAccount({ email: user.email, role: user.role }) ? (
+      {hasAnyOccAccess({
+        email: user.email,
+        role: user.role,
+        permissions: user.permissions,
+      }) ? (
         <div className="mt-6">
           <OwnerCommandCenter />
         </div>

@@ -1,10 +1,10 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAnyPermission } from "@/lib/auth/require-admin";
 import { defaultMasterSale, DEFAULT_SITE_SETTINGS, mergeSettings } from "@/lib/site-cms";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 
 export async function PATCH(request: Request) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAnyPermission(["pricing_edit","homepage","legal_email"]);
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
   const admin = createAdminClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });

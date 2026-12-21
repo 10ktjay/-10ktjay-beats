@@ -2,7 +2,12 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { canAccessAdminTab, hasAnyAdminAccess, isOwnerAccount } from "@/lib/auth/permissions";
+import {
+  canAccessAdminTab,
+  hasAnyAdminAccess,
+  hasAnyOccAccess,
+  isOwnerAccount,
+} from "@/lib/auth/permissions";
 import { ADMIN_ACCENT, ADMIN_GLASS, ADMIN_TABS, type AdminTabId } from "@/lib/admin-ui";
 import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
@@ -14,6 +19,7 @@ import { UploadsPanel } from "@/components/admin/uploads-panel";
 import { BookPricesPanel } from "@/components/admin/book-prices-panel";
 import { SubmissionsDesk } from "@/components/admin/submissions-desk";
 import { OwnerCommandCenter } from "@/components/owner-command-center";
+import { TeamPermissionsPanel } from "@/components/team-permissions-panel";
 import { inputClass } from "@/components/ui";
 
 function readTabFromUrl(): AdminTabId {
@@ -40,11 +46,12 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
   }, [tab]);
 
   const access = useMemo(
-    () => ({ email: user?.email, permissions: user?.permissions }),
-    [user?.email, user?.permissions],
+    () => ({ email: user?.email, role: user?.role, permissions: user?.permissions }),
+    [user?.email, user?.role, user?.permissions],
   );
 
-  const owner = isOwnerAccount({ email: user?.email, role: user?.role });
+  const owner = isOwnerAccount(access);
+  const occAccess = hasAnyOccAccess(access);
 
   const tabs = useMemo(() => {
     return ADMIN_TABS.filter((item) => {
@@ -60,12 +67,14 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
         case "catalog":
           return canAccessAdminTab(access, "uploads");
         case "owner":
+          return occAccess;
+        case "team":
           return owner;
         default:
           return false;
       }
     });
-  }, [access, owner]);
+  }, [access, owner, occAccess]);
 
   useEffect(() => {
     if (tabs.length && !tabs.some((item) => item.id === tab)) {
@@ -105,7 +114,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                {owner ? (
+                {occAccess ? (
                   <>
                     <button
                       type="button"
@@ -113,7 +122,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
                       className="inline-flex rounded-full px-4 py-2.5 text-sm font-semibold text-white"
                       style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
                     >
-                      Owner Command Center
+                      {owner ? "Owner Command Center" : "Command Center"}
                     </button>
                     <Link
                       href="/account?tab=pricing&sub=manage"
@@ -194,10 +203,10 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
                 <BookPricesPanel />
               </div>
             ) : null}
-            {tab === "owner" && owner ? (
+            {tab === "owner" && occAccess ? (
               <div className="space-y-4">
                 <p className="text-sm text-[#A1A1AA]">
-                  Pricing, Master Sale, promos, and uploads — same Owner Command Center as{" "}
+                  Pricing, Master Sale, promos, and uploads — same Command Center as{" "}
                   <Link href="/account?tab=pricing&sub=manage" className="font-semibold text-white underline-offset-2 hover:underline">
                     /account
                   </Link>
@@ -206,6 +215,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
                 <OwnerCommandCenter />
               </div>
             ) : null}
+            {tab === "team" && owner ? <TeamPermissionsPanel /> : null}
             {tabs.length === 0 ? (
               <p className="text-sm text-[#A1A1AA]">No admin tabs available for this account.</p>
             ) : null}

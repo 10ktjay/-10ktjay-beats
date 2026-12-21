@@ -1,4 +1,4 @@
-import { requireMasterOwnerSession } from "@/lib/auth/require-admin";
+import { requireAdminSession } from "@/lib/auth/require-admin";
 import { parseAppliesTo, mapStudioPromoRow } from "@/lib/studio-promo";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -44,7 +44,7 @@ function serializePromo(row: Record<string, unknown>) {
 }
 
 export async function POST(request: Request) {
-  const auth = await requireMasterOwnerSession();
+  const auth = await requireAdminSession("promos_orders");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
   const admin = createAdminClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
