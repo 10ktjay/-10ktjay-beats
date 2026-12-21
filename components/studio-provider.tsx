@@ -22,11 +22,15 @@ import { CartDrawer } from "@/components/cart-drawer";
 import { ExitIntent } from "@/components/exit-intent";
 import { LicenseModal } from "@/components/license-modal";
 
+type StemPreset = "flat" | "club" | "vocal";
+
 type StudioContextValue = {
   track: Beat | null;
   playing: boolean;
   volume: number;
   loop: BeatSection | null;
+  stemPreset: StemPreset;
+  setStemPreset: (preset: StemPreset) => void;
   playTrack: (beat: Beat) => void;
   togglePlay: () => void;
   stopTrack: () => void;
@@ -34,6 +38,7 @@ type StudioContextValue = {
   seek: (time: number) => void;
   loopSection: (section: BeatSection) => void;
   clearLoop: () => void;
+  seekToast: string | null;
   audioRef: RefObject<HTMLAudioElement | null>;
   items: CartItem[];
   cartOpen: boolean;
@@ -66,14 +71,30 @@ export function useStudio() {
   return value;
 }
 
+function stemSrcFor(beat: Beat, preset: StemPreset): string {
+  if (preset === "club") return (beat.clubAudio || beat.audio || "").trim();
+  if (preset === "vocal") return (beat.vocalAudio || beat.layersAudio || beat.audio || "").trim();
+  return (beat.audio || "").trim();
+}
+
+function withStemAudio(beat: Beat, preset: StemPreset): Beat {
+  const audio = stemSrcFor(beat, preset);
+  return audio && audio !== beat.audio ? { ...beat, audio } : { ...beat, audio: audio || beat.audio };
+}
+
 export function StudioProvider({ children }: { children: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const pendingSeekRef = useRef<number | null>(null);
+  const preserveRef = useRef<{ time: number; playing: boolean } | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const pathname = usePathname();
   const [route, setRoute] = useState(pathname);
   const [track, setTrack] = useState<Beat | null>(null);
   const [playing, setPlaying] = useState(false);
   const [volume, setVolumeState] = useState(0.85);
   const [loop, setLoop] = useState<BeatSection | null>(null);
+  const [stemPreset, setStemPresetState] = useState<StemPreset>("flat");
+  const [seekToast, setSeekToast] = useState<string | null>(null);
   const [items, setItems] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [mastering, setMastering] = useState(false);
@@ -85,12 +106,28 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const settingsRef = useRef(siteSettings);
   settingsRef.current = siteSettings;
+  const playingRef = useRef(playing);
+  playingRef.current = playing;
+  const trackRef = useRef(track);
+  trackRef.current = track;
 
   if (route !== pathname) {
     setRoute(pathname);
     setCartOpen(false);
     setLicenseBeat(null);
   }
+
+  const showSeekToast = useCallback((message: string) => {
+    setSeekToast(message);
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setSeekToast(null), 1800);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -130,6 +167,37 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const applyPendingSeek = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || audio.readyState < 1) return;
+
+    const preserve = preserveRef.current;
+    if (preserve) {
+      pendingSeekRef.current = preserve.time;
+      setPlaying(preserve.playing);
+      preserveRef.current = null;
+    }
+
+    if (pendingSeekRef.current == null) return;
+    const next = pendingSeekRef.current;
+    pendingSeekRef.current = null;
+    const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+    const max = duration > 0 ? Math.max(0, duration - 1) : Math.max(0, next);
+    audio.currentTime = Math.min(Math.max(0, next), max);
+  }, []);
+
+  useEffect(() => {
+    const audio = audioRef.current;
+    if (!audio) return;
+    const onReady = () => applyPendingSeek();
+    audio.addEventListener("loadedmetadata", onReady);
+    audio.addEventListener("canplay", onReady);
+    return () => {
+      audio.removeEventListener("loadedmetadata", onReady);
+      audio.removeEventListener("canplay", onReady);
+    };
+  }, [applyPendingSeek]);
+
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
@@ -137,6 +205,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       audio.pause();
       audio.removeAttribute("src");
       delete audio.dataset.track;
+      pendingSeekRef.current = null;
+      preserveRef.current = null;
       return;
     }
 
@@ -146,7 +216,15 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    if (audio.dataset.track !== track.id || audio.getAttribute("src") !== src) {
+    const sameTrack = audio.dataset.track === track.id;
+    const sameSrc = audio.getAttribute("src") === src;
+    if (!sameTrack || !sameSrc) {
+      if (sameTrack && !sameSrc && preserveRef.current == null) {
+        preserveRef.current = {
+          time: audio.currentTime || 0,
+          playing: playingRef.current,
+        };
+      }
       audio.dataset.track = track.id;
       audio.crossOrigin = "anonymous";
       audio.muted = false;
@@ -205,20 +283,57 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener(AUDIO_EVENT, onClaim);
   }, []);
 
-  const playTrack = useCallback((beat: Beat) => {
-    if (track?.id === beat.id) {
-      setPlaying((on) => {
-        const next = !on;
-        if (next) claimAudio("store");
-        return next;
-      });
-      return;
-    }
-    setLoop(null);
-    setTrack(beat);
-    claimAudio("store");
-    setPlaying(true);
-  }, [track]);
+  const playTrack = useCallback(
+    (beat: Beat) => {
+      const nextBeat = withStemAudio(beat, stemPreset);
+      const current = trackRef.current;
+      if (current?.id === nextBeat.id && current.audio === nextBeat.audio) {
+        setPlaying((on) => {
+          const next = !on;
+          if (next) claimAudio("store");
+          return next;
+        });
+        return;
+      }
+
+      if (current?.id === nextBeat.id && current.audio !== nextBeat.audio) {
+        const audio = audioRef.current;
+        preserveRef.current = {
+          time: audio?.currentTime || 0,
+          playing: playingRef.current,
+        };
+        setLoop(null);
+        setTrack(nextBeat);
+        claimAudio("store");
+        return;
+      }
+
+      setLoop(null);
+      setStemPresetState("flat");
+      setTrack(withStemAudio(beat, "flat"));
+      claimAudio("store");
+      setPlaying(true);
+    },
+    [stemPreset],
+  );
+
+  const setStemPreset = useCallback(
+    (preset: StemPreset) => {
+      setStemPresetState(preset);
+      const current = trackRef.current;
+      if (!current) return;
+      const next = withStemAudio(current, preset);
+      if (next.audio === current.audio) return;
+      const audio = audioRef.current;
+      preserveRef.current = {
+        time: audio?.currentTime || 0,
+        playing: playingRef.current,
+      };
+      setTrack(next);
+      claimAudio("store");
+    },
+    [],
+  );
 
   const togglePlay = useCallback(() => {
     if (!track) return;
@@ -233,28 +348,40 @@ export function StudioProvider({ children }: { children: ReactNode }) {
     setPlaying(false);
     setLoop(null);
     setTrack(null);
+    setStemPresetState("flat");
+    pendingSeekRef.current = null;
+    preserveRef.current = null;
   }, []);
 
   const setVolume = useCallback((next: number) => {
     setVolumeState(Math.min(1, Math.max(0, next)));
   }, []);
 
-  const seek = useCallback((time: number) => {
-    const audio = audioRef.current;
-    if (!audio) return;
-    audio.currentTime = time;
-  }, []);
+  const seek = useCallback(
+    (time: number) => {
+      const audio = audioRef.current;
+      if (!audio) return;
+      if (audio.readyState >= 1 && Number.isFinite(audio.duration)) {
+        const max = audio.duration > 0 ? Math.max(0, audio.duration - 1) : Math.max(0, time);
+        audio.currentTime = Math.min(Math.max(0, time), max);
+        pendingSeekRef.current = null;
+        return;
+      }
+      pendingSeekRef.current = Math.max(0, time);
+      showSeekToast("Audio metadata not ready yet");
+    },
+    [showSeekToast],
+  );
 
   const loopSection = useCallback(
     (section: BeatSection) => {
       if (!track) return;
       setLoop(section);
-      const audio = audioRef.current;
-      if (audio && audio.dataset.track === track.id) audio.currentTime = section.start;
+      seek(section.start);
       claimAudio("store");
       setPlaying(true);
     },
-    [track],
+    [track, seek],
   );
 
   const clearLoop = useCallback(() => setLoop(null), []);
@@ -302,6 +429,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       playing,
       volume,
       loop,
+      stemPreset,
+      setStemPreset,
       playTrack,
       togglePlay,
       stopTrack,
@@ -309,6 +438,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       seek,
       loopSection,
       clearLoop,
+      seekToast,
       audioRef,
       items,
       cartOpen,
@@ -335,6 +465,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       playing,
       volume,
       loop,
+      stemPreset,
+      setStemPreset,
       playTrack,
       togglePlay,
       stopTrack,
@@ -342,6 +474,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       seek,
       loopSection,
       clearLoop,
+      seekToast,
       items,
       cartOpen,
       mastering,
