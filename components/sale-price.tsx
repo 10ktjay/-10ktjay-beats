@@ -15,8 +15,10 @@ export function SalePrice({
   strikeClassName?: string;
   showLabel?: boolean;
 }) {
+  const amountLabel = priced.amount === 0 ? "Free" : money(priced.amount);
+
   if (!priced.onSale) {
-    return <span className={cx(amountClassName, className)}>{money(priced.amount)}</span>;
+    return <span className={cx(amountClassName, className)}>{amountLabel}</span>;
   }
 
   return (
@@ -24,7 +26,7 @@ export function SalePrice({
       <span className={cx("text-muted line-through decoration-white/35", strikeClassName)}>
         {money(priced.regular)}
       </span>
-      <span className={cx("font-semibold text-[#E11D2E]", amountClassName)}>{money(priced.amount)}</span>
+      <span className={cx("font-semibold text-[#E11D2E]", amountClassName)}>{amountLabel}</span>
       {showLabel && priced.label ? (
         <span className="micro-label text-[0.6875rem] tracking-[0.14em] text-[#E11D2E]">{priced.label}</span>
       ) : null}

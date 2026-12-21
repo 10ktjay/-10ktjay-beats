@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { canAccessAdminTab, hasAnyAdminAccess } from "@/lib/auth/permissions";
+import { canAccessAdminTab, hasAnyAdminAccess, isOwnerAccount } from "@/lib/auth/permissions";
 import { ADMIN_ACCENT, ADMIN_GLASS, ADMIN_TABS, type AdminTabId } from "@/lib/admin-ui";
 import { cx } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
@@ -13,6 +13,7 @@ import { UsersPanel } from "@/components/admin/users-panel";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
 import { BookPricesPanel } from "@/components/admin/book-prices-panel";
 import { SubmissionsDesk } from "@/components/admin/submissions-desk";
+import { OwnerCommandCenter } from "@/components/owner-command-center";
 import { inputClass } from "@/components/ui";
 
 function readTabFromUrl(): AdminTabId {
@@ -43,6 +44,8 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
     [user?.email, user?.permissions],
   );
 
+  const owner = isOwnerAccount({ email: user?.email, role: user?.role });
+
   const tabs = useMemo(() => {
     return ADMIN_TABS.filter((item) => {
       switch (item.id) {
@@ -56,11 +59,13 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
           return canAccessAdminTab(access, "users");
         case "catalog":
           return canAccessAdminTab(access, "uploads");
+        case "owner":
+          return owner;
         default:
           return false;
       }
     });
-  }, [access]);
+  }, [access, owner]);
 
   useEffect(() => {
     if (tabs.length && !tabs.some((item) => item.id === tab)) {
@@ -99,15 +104,42 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
                   Moderation, orders, users, and catalog — thumb-friendly on mobile.
                 </p>
               </div>
-              {canAccessAdminTab(access, "live") ? (
-                <Link
-                  href="/admin/live-react"
-                  className="inline-flex rounded-full px-4 py-2.5 text-sm font-semibold text-white"
-                  style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
-                >
-                  Open Live Stage
-                </Link>
-              ) : null}
+              <div className="flex flex-wrap items-center gap-2">
+                {owner ? (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setTab("owner")}
+                      className="inline-flex rounded-full px-4 py-2.5 text-sm font-semibold text-white"
+                      style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
+                    >
+                      Owner Command Center
+                    </button>
+                    <Link
+                      href="/account?tab=pricing&sub=manage"
+                      className="inline-flex rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/[0.06]"
+                    >
+                      OCC on Account
+                    </Link>
+                  </>
+                ) : null}
+                {canAccessAdminTab(access, "live") ? (
+                  <Link
+                    href="/admin/live-react"
+                    className="inline-flex rounded-full px-4 py-2.5 text-sm font-semibold text-white"
+                    style={{
+                      backgroundImage: owner
+                        ? undefined
+                        : `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})`,
+                      ...(owner
+                        ? { border: "1px solid rgba(255,255,255,0.15)" }
+                        : null),
+                    }}
+                  >
+                    Open Live Stage
+                  </Link>
+                ) : null}
+              </div>
             </div>
           </header>
 
@@ -160,6 +192,18 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
               <div className="space-y-8">
                 <UploadsPanel />
                 <BookPricesPanel />
+              </div>
+            ) : null}
+            {tab === "owner" && owner ? (
+              <div className="space-y-4">
+                <p className="text-sm text-[#A1A1AA]">
+                  Pricing, Master Sale, promos, and uploads — same Owner Command Center as{" "}
+                  <Link href="/account?tab=pricing&sub=manage" className="font-semibold text-white underline-offset-2 hover:underline">
+                    /account
+                  </Link>
+                  .
+                </p>
+                <OwnerCommandCenter />
               </div>
             ) : null}
             {tabs.length === 0 ? (

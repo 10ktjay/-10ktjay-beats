@@ -27,6 +27,23 @@ export async function PATCH(request: Request, context: Ctx) {
   if (typeof body.is_active === "boolean") patch.is_active = body.is_active;
   if (body.sort_order != null) patch.sort_order = Number(body.sort_order);
 
+  // sale_price_override: null/"" clears; 0 = Free; omit key = leave unchanged
+  if ("sale_price_override" in body || "salePrice" in body) {
+    const raw = "sale_price_override" in body ? body.sale_price_override : body.salePrice;
+    if (raw === null || raw === undefined || raw === "") {
+      patch.sale_price_override = null;
+    } else {
+      const n = Number(raw);
+      if (!Number.isFinite(n) || n < 0) {
+        return Response.json(
+          { ok: false, error: "Sale price override must be $0 or greater (or blank to clear)." },
+          { status: 400 },
+        );
+      }
+      patch.sale_price_override = Math.round(n * 100) / 100;
+    }
+  }
+
   const { data, error } = await admin.from("service_packages").update(patch).eq("id", id).select("*").single();
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
   return Response.json({ ok: true, package: mapPackageRow(data as Record<string, unknown>) });

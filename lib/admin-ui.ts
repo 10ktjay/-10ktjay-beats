@@ -9,6 +9,7 @@ export const ADMIN_TABS = [
   { id: "orders", label: "Orders & Bookings" },
   { id: "users", label: "Users" },
   { id: "catalog", label: "Catalog / Content" },
+  { id: "owner", label: "Owner Command Center" },
 ] as const;
 
 export type AdminTabId = (typeof ADMIN_TABS)[number]["id"];

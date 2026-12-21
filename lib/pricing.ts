@@ -67,7 +67,15 @@ export function itemOnSale(
   return Array.isArray(list) && list.includes(itemId);
 }
 
-/** Apply master sale (or per-item sale_price override) to a regular unit price. */
+/**
+ * True when salePriceOverride was explicitly provided (including 0 = Free).
+ * null / undefined / NaN = unset (fall through to Master Sale formula).
+ */
+export function hasSalePriceOverride(value: number | null | undefined): value is number {
+  return value != null && Number.isFinite(Number(value));
+}
+
+/** Apply master sale (or per-item sale_price override, including $0 Free) to a regular unit price. */
 export function applySalePrice(
   regularInput: number,
   sale: MasterSaleSettings | null | undefined,
@@ -78,15 +86,20 @@ export function applySalePrice(
   const regular = roundMoney(regularInput);
   const empty: PricedAmount = { regular, amount: regular, onSale: false, label: "" };
   if (regular <= 0) return empty;
-  if (!itemOnSale(sale, category, itemId, options?.now)) return empty;
 
   const label = (sale?.label || "SALE").trim() || "SALE";
-  const override = Number(options?.salePriceOverride);
-  let amount = regular;
 
-  if (Number.isFinite(override) && override > 0) {
-    amount = roundMoney(override);
-  } else if (sale?.mode === "fixed") {
+  // Explicit per-item override (incl. $0 Free) always wins when set — no Master Sale tick required.
+  if (hasSalePriceOverride(options?.salePriceOverride)) {
+    const amount = roundMoney(Math.max(0, Number(options.salePriceOverride)));
+    if (!(amount < regular)) return empty;
+    return { regular, amount, onSale: true, label };
+  }
+
+  if (!itemOnSale(sale, category, itemId, options?.now)) return empty;
+
+  let amount = regular;
+  if (sale?.mode === "fixed") {
     amount = roundMoney(Math.max(0, Number(sale.fixed_price) || 0));
   } else {
     const pct = Math.min(100, Math.max(0, Number(sale?.percent_off) || 0));

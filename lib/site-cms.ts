@@ -207,6 +207,8 @@ export function mapPackageRow(row: Record<string, unknown>): ServicePackageRow {
           }
         })()
       : [];
+  const overrideRaw = row.sale_price_override;
+  const overrideNum = overrideRaw == null || overrideRaw === "" ? NaN : Number(overrideRaw);
   return {
     id: String(row.id),
     category: (row.category as MixPackage["category"]) || "mix",
@@ -217,6 +219,7 @@ export function mapPackageRow(row: Record<string, unknown>): ServicePackageRow {
     days: Number(row.days ?? 1),
     daysMax: row.days_max == null ? undefined : Number(row.days_max),
     rush: Number(row.rush ?? 0),
+    salePrice: Number.isFinite(overrideNum) ? Math.round(overrideNum * 100) / 100 : null,
     is_popular: Boolean(row.is_popular),
     is_active: row.is_active !== false,
     sort_order: Number(row.sort_order ?? 0),
@@ -260,5 +263,6 @@ export function toMixPackage(row: ServicePackageRow): MixPackage {
     rush: row.rush,
     summary: row.summary,
     includes: row.includes,
+    salePrice: row.salePrice ?? null,
   };
 }
