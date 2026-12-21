@@ -1,13 +1,13 @@
 import type { Metadata } from "next";
-import { BookStudio } from "@/components/book-studio";
+import { HomeStore } from "@/components/home-store";
 import { BRAND_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: { absolute: BRAND_NAME },
-  description: `Book mixing & mastering or remote video editing, visualizers, and short-form clips with ${BRAND_NAME}.`,
+  description: `Untagged type beats, mixing, and Listen & React from ${BRAND_NAME}.`,
 };
 
-/** Landing page = Book Me (Mixing / Video). Beats catalog lives at /beats. */
+/** Full homepage (hero, services, packs, FAQ). Beats catalog → /beats. Book Me → /book. */
 export default function Page() {
-  return <BookStudio />;
+  return <HomeStore />;
 }

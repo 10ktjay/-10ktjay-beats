@@ -7,7 +7,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { path: "", changeFrequency: "daily", priority: 1 },
     { path: "/beats", changeFrequency: "daily", priority: 0.95 },
     { path: "/react", changeFrequency: "daily", priority: 0.8 },
-    { path: "/book", changeFrequency: "weekly", priority: 0.5 },
+    { path: "/book", changeFrequency: "weekly", priority: 0.9 },
     { path: "/members", changeFrequency: "weekly", priority: 0.7 },
     { path: "/licensing", changeFrequency: "weekly", priority: 0.9 },
     { path: "/privacy", changeFrequency: "weekly", priority: 0.4 },

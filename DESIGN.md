@@ -2,7 +2,7 @@
 
 High-end agency / editorial showcase for [10kundergroundmix.com](https://www.10kundergroundmix.com). Stack stays Next.js (App Router) + Supabase RLS + Cloudflare R2 + Vercel. Primary nav order: **Book Me → Reactions → Beats → Vault → Contact**.
 
-**URL map:** `/` = Book Me · `/beats` = Beats catalog + lease compare · `/book` redirects to `/` (preserves `?tab=video`).
+**URL map:** `/` = full homepage (no beat grid) · `/beats` = Beats catalog + lease compare · `/book` = Book Me (A/B + TV).
 
 ## Brand anchors
 
