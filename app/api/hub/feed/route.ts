@@ -228,24 +228,13 @@ export async function GET(request: Request) {
     return noStore({ ok: false, error: errors.join(" · "), warnings, pins: [] }, { status: 500 });
   }
 
-  // Drop obvious smoke-test submissions so they never appear on the public map.
-  const publicPins = pins.filter((pin) => !isSmokeTestPin(pin));
-  publicPins.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  // Public visibility is owned by Approve & Show / Mark Completed / Hide (is_hidden),
+  // not by title heuristics — "Test" Queued must show when unhidden, same as "Text" Completed.
+  pins.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   return noStore({
     ok: true,
-    pins: publicPins,
+    pins,
     warnings: warnings.length ? warnings : undefined,
     partialErrors: errors.length ? errors : undefined,
   });
-}
-
-/** Staging leftovers like title/author "Test" — hide from public feed until moderated.
- *  Do not treat legitimate titles like "Text" as smoke tests. */
-function isSmokeTestPin(pin: HubPin) {
-  const title = (pin.title ?? "").trim().toLowerCase();
-  const author = (pin.authorName ?? "").trim().toLowerCase();
-  const body = (pin.body ?? "").trim().toLowerCase();
-  if (title === "test" && (author === "test" || author === "")) return true;
-  if (title === "test" && body === "test") return true;
-  return false;
 }

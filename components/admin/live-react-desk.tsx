@@ -244,20 +244,21 @@ export function LiveReactDesk() {
                 </div>
 
                 <div className="relative min-h-[320px] bg-canvas">
-                  {mapArtists.length ? (
-                    <LiveMap
-                      artists={mapArtists}
-                      selectedId={active.id}
-                      onSelect={() => undefined}
-                      focusZoom={6}
-                    />
-                  ) : (
-                    <div className="grid h-full min-h-[320px] place-items-center px-6 text-center text-sm text-muted">
+                  {/* Keep LiveMap mounted for the selected row — marker layer only updates.
+                      Remounting on filter/row changes re-triggers Leaflet init races. */}
+                  <LiveMap
+                    artists={mapArtists}
+                    selectedId={mapArtists[0]?.id ?? null}
+                    onSelect={() => undefined}
+                    focusZoom={6}
+                  />
+                  {mapArtists.length === 0 ? (
+                    <div className="absolute inset-0 grid place-items-center bg-canvas/90 px-6 text-center text-sm text-muted">
                       {(active.location_text || active.location)
                         ? "No pin yet — location needs lat/lng (run Live Desk geocode backfill)."
                         : "No location on this reaction."}
                     </div>
-                  )}
+                  ) : null}
                 </div>
               </div>
             ) : (

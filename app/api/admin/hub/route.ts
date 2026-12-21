@@ -311,14 +311,28 @@ export async function PATCH(request: Request) {
 
   if (kind === "reaction") {
     if (action === "complete") {
+      // Mark Completed must not hide pins — geocode like Approve & Show so queued Atlanta rows stay mappable.
+      const coords = await resolveCoordsForId(admin, "reactions", id);
       const { data, error } = await admin
         .from("reactions")
-        .update({ status: "completed", completed_at: now })
+        .update({
+          status: "completed",
+          completed_at: now,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+        })
         .eq("id", id)
-        .select("id,status,completed_at")
+        .select("id,status,completed_at,lat,lng,is_hidden")
         .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
       if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
+      return Response.json({
+        ok: true,
+        status: data.status,
+        completedAt: data.completed_at,
+        lat: data.lat,
+        lng: data.lng,
+        isHidden: Boolean(data.is_hidden),
+      });
     }
     if (action === "approve") {
       // Reactions are public when consenting + not hidden (any queue status).
@@ -366,14 +380,27 @@ export async function PATCH(request: Request) {
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
     if (action === "complete") {
+      const coords = await resolveCoordsForId(admin, "qa_questions", id);
       const { data, error } = await admin
         .from("qa_questions")
-        .update({ status: "completed", completed_at: now })
+        .update({
+          status: "completed",
+          completed_at: now,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+        })
         .eq("id", id)
-        .select("id,status,completed_at")
+        .select("id,status,completed_at,lat,lng,is_hidden")
         .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
       if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
+      return Response.json({
+        ok: true,
+        status: data.status,
+        completedAt: data.completed_at,
+        lat: data.lat,
+        lng: data.lng,
+        isHidden: Boolean(data.is_hidden),
+      });
     }
   }
 
@@ -407,14 +434,27 @@ export async function PATCH(request: Request) {
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
     }
     if (action === "complete") {
+      const coords = await resolveCoordsForId(admin, "anonymous_stories", id);
       const { data, error } = await admin
         .from("anonymous_stories")
-        .update({ status: "completed", completed_at: now })
+        .update({
+          status: "completed",
+          completed_at: now,
+          ...(coords ? { lat: coords.lat, lng: coords.lng } : {}),
+        })
         .eq("id", id)
-        .select("id,status,completed_at")
+        .select("id,status,completed_at,lat,lng,is_hidden")
         .maybeSingle();
       if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
       if (!data) return Response.json({ ok: false, error: "Submission not found." }, { status: 404 });
+      return Response.json({
+        ok: true,
+        status: data.status,
+        completedAt: data.completed_at,
+        lat: data.lat,
+        lng: data.lng,
+        isHidden: Boolean(data.is_hidden),
+      });
     }
   }
 

@@ -226,13 +226,15 @@ export function SubmissionsDesk({
       }
 
       if (action === "complete") {
-        const completedAt = new Date().toISOString();
+        const completedAt = data.completedAt ?? new Date().toISOString();
         const patched: HubPin = {
           ...target,
           status: "completed",
           completedAt,
-          // Preserve visibility — Complete never changes is_hidden.
-          isHidden: Boolean(target.isHidden),
+          // Preserve visibility — Complete never changes is_hidden; may geocode for the pin.
+          isHidden: typeof data.isHidden === "boolean" ? data.isHidden : Boolean(target.isHidden),
+          lat: typeof data.lat === "number" ? data.lat : target.lat,
+          lng: typeof data.lng === "number" ? data.lng : target.lng,
         };
         setActiveKey(targetKey);
         setItems((prev) => {
@@ -301,6 +303,8 @@ export function SubmissionsDesk({
         isHidden?: boolean;
         status?: string | null;
         completedAt?: string | null;
+        lat?: number | null;
+        lng?: number | null;
       } | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? `Visibility update failed (${response.status}).`);
@@ -314,6 +318,8 @@ export function SubmissionsDesk({
         // Keep completed/queued status exactly as returned (or as before).
         status: data.status ?? target.status,
         completedAt: data.completedAt ?? target.completedAt,
+        lat: typeof data.lat === "number" ? data.lat : target.lat,
+        lng: typeof data.lng === "number" ? data.lng : target.lng,
       };
 
       setActiveKey(targetKey);

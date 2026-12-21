@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
+import { useEffect, useRef, useState } from "react";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { MapArtist } from "@/lib/types";
 
 /** Free OpenStreetMap raster tiles — no API key. Dark styling via CSS filter. */
 const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
-const DEFAULT_CENTER: [number, number] = [39.5, -96];
+const DEFAULT_CENTER: L.LatLngExpression = [39.5, -96];
 const DEFAULT_ZOOM = 4;
+/** ~1 m — treat coords within this as the same city pin. */
+const OVERLAP_EPS = 1e-5;
+/** ~45 m ring so stacked Atlanta pins stay separately clickable. */
+const OFFSET_RADIUS_DEG = 0.0004;
+
+type LeafletEl = HTMLElement & { _leaflet_id?: number | null };
 
 function isFiniteCoord(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
@@ -26,125 +31,102 @@ function hasPlottableCoords(artist: MapArtist) {
   );
 }
 
+function clearLeafletId(el: HTMLElement | null | undefined) {
+  if (!el) return;
+  const node = el as LeafletEl;
+  if (node._leaflet_id != null) {
+    delete node._leaflet_id;
+  }
+}
+
 function pinsSignature(artists: MapArtist[]) {
   return artists.map((artist) => `${artist.id}:${artist.lat},${artist.lng}`).join("|");
 }
 
-function usePinIcons() {
-  return useMemo(
-    () => ({
-      pin: L.divIcon({
-        className: "amber-pin",
-        html: '<span class="pin-glow"></span><span class="pin-core"></span>',
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      }),
-      active: L.divIcon({
-        className: "amber-pin is-active",
-        html: '<span class="pin-glow"></span><span class="pin-core"></span>',
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      }),
-    }),
-    [],
-  );
-}
+/**
+ * Spread pins that share the same lat/lng into a small ring so each stays clickable
+ * (common for multiple Atlanta submissions geocoded to the same city point).
+ */
+export function offsetOverlappingPins(artists: MapArtist[]): MapArtist[] {
+  const groups = new Map<string, MapArtist[]>();
+  for (const artist of artists) {
+    const key = `${Math.round(artist.lat / OVERLAP_EPS)}:${Math.round(artist.lng / OVERLAP_EPS)}`;
+    const bucket = groups.get(key);
+    if (bucket) bucket.push(artist);
+    else groups.set(key, [artist]);
+  }
 
-function FlyTo({
-  artist,
-  focusZoom,
-}: {
-  artist: MapArtist | null;
-  focusZoom?: number;
-}) {
-  const map = useMap();
-  useEffect(() => {
-    if (!artist || !hasPlottableCoords(artist)) return;
-    try {
-      const zoom = focusZoom ?? Math.max(map.getZoom(), 5);
-      map.flyTo([artist.lat, artist.lng], zoom, { duration: 0.6 });
-    } catch {
-      /* map may already be torn down */
+  const out: MapArtist[] = [];
+  for (const group of groups.values()) {
+    if (group.length === 1) {
+      out.push(group[0]);
+      continue;
     }
-  }, [artist, focusZoom, map]);
-  return null;
+    group.forEach((artist, index) => {
+      const angle = (2 * Math.PI * index) / group.length - Math.PI / 2;
+      out.push({
+        ...artist,
+        lat: artist.lat + OFFSET_RADIUS_DEG * Math.cos(angle),
+        lng: artist.lng + OFFSET_RADIUS_DEG * Math.sin(angle),
+      });
+    });
+  }
+  return out;
 }
 
 /**
- * Reframe the map when the pin set changes.
- * - 0 pins: leave the current view alone (fitBounds on empty bounds throws).
- * - 1 pin: setView (fitBounds needs ≥2 points for a valid box).
- * - 2+ pins: fitBounds when the box is valid.
+ * Frame the map for a pin set.
+ * - 0 pins: no-op
+ * - 1 pin or fully overlapping box: setView (fitBounds on a zero-area box throws / no-ops badly)
+ * - 2+ distinct pins: fitBounds when valid
  */
-function FitToPins({ artists }: { artists: MapArtist[] }) {
-  const map = useMap();
-  const signature = pinsSignature(artists);
+function frameMap(map: L.Map, artists: MapArtist[], focusZoom?: number) {
+  if (artists.length === 0) return;
 
-  useEffect(() => {
-    if (artists.length === 0) return;
+  if (artists.length === 1) {
+    const only = artists[0];
+    map.setView([only.lat, only.lng], Math.max(map.getZoom(), focusZoom ?? 5), { animate: true });
+    return;
+  }
 
-    try {
-      if (artists.length === 1) {
-        const only = artists[0];
-        if (!hasPlottableCoords(only)) return;
-        map.setView([only.lat, only.lng], Math.max(map.getZoom(), 5), { animate: true });
-        return;
-      }
+  const points = artists.map((artist) => L.latLng(artist.lat, artist.lng));
+  const bounds = L.latLngBounds(points);
+  if (!bounds.isValid()) return;
 
-      const points = artists
-        .filter(hasPlottableCoords)
-        .map((artist) => L.latLng(artist.lat, artist.lng));
-      if (points.length < 2) {
-        if (points.length === 1) {
-          map.setView(points[0], Math.max(map.getZoom(), 5), { animate: true });
-        }
-        return;
-      }
+  const sw = bounds.getSouthWest();
+  const ne = bounds.getNorthEast();
+  const overlapping =
+    Math.abs(sw.lat - ne.lat) < OVERLAP_EPS && Math.abs(sw.lng - ne.lng) < OVERLAP_EPS;
+  if (overlapping) {
+    map.setView(bounds.getCenter(), Math.max(map.getZoom(), focusZoom ?? 5), { animate: true });
+    return;
+  }
 
-      const bounds = L.latLngBounds(points);
-      if (!bounds.isValid()) return;
-      map.fitBounds(bounds, { padding: [48, 48], maxZoom: 8, animate: true });
-    } catch {
-      /* invalid bounds or map already torn down */
-    }
-    // signature captures the pin set; artists is read for coords
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [signature, map]);
-
-  return null;
+  map.fitBounds(bounds, { padding: [48, 48], maxZoom: 8, animate: true });
 }
 
-/** Fixes blank/black tiles when the map mounts in a hidden or flex-sized container. */
-function InvalidateOnMount() {
-  const map = useMap();
-  useEffect(() => {
-    const run = () => {
-      try {
-        map.invalidateSize({ pan: false });
-      } catch {
-        /* map may already be torn down */
-      }
-    };
-    run();
-    const t1 = window.setTimeout(run, 100);
-    const t2 = window.setTimeout(run, 400);
-    window.addEventListener("resize", run);
-    const ro =
-      typeof ResizeObserver !== "undefined"
-        ? new ResizeObserver(() => run())
-        : null;
-    const el = map.getContainer();
-    ro?.observe(el);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-      window.removeEventListener("resize", run);
-      ro?.disconnect();
-    };
-  }, [map]);
-  return null;
+function makeIcons() {
+  return {
+    pin: L.divIcon({
+      className: "amber-pin",
+      html: '<span class="pin-glow"></span><span class="pin-core"></span>',
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    }),
+    active: L.divIcon({
+      className: "amber-pin is-active",
+      html: '<span class="pin-glow"></span><span class="pin-core"></span>',
+      iconSize: [28, 28],
+      iconAnchor: [14, 14],
+    }),
+  };
 }
 
+/**
+ * Imperative Leaflet map — avoids react-leaflet MapContainer remount races on
+ * Next.js client navigations ("Map container is already initialized").
+ * Map is created once; filter/pin changes only rewrite the marker layer.
+ */
 export default function LiveMap({
   artists,
   selectedId,
@@ -156,56 +138,129 @@ export default function LiveMap({
   onSelect: (id: string) => void;
   focusZoom?: number;
 }) {
-  // Client-only gate: avoids Leaflet touching window/document during SSR/hydration.
-  // Mount once — do not remount MapContainer when the filter/pin set changes.
-  const [mounted, setMounted] = useState(false);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const markersRef = useRef<L.LayerGroup | null>(null);
+  const iconsRef = useRef<ReturnType<typeof makeIcons> | null>(null);
+  const onSelectRef = useRef(onSelect);
+  const focusZoomRef = useRef(focusZoom);
+  const prevPinsSigRef = useRef<string>("");
+  const prevSelectedRef = useRef<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+
+  onSelectRef.current = onSelect;
+  focusZoomRef.current = focusZoom;
+
+  // Create map once; always destroy + clear _leaflet_id on unmount (client-nav safe).
   useEffect(() => {
-    setMounted(true);
+    const el = containerRef.current;
+    if (!el) return;
+
+    clearLeafletId(el);
+    el.replaceChildren();
+
+    let map: L.Map;
+    try {
+      map = L.map(el, { scrollWheelZoom: true });
+    } catch {
+      // Stale _leaflet_id from a prior SPA mount — clear and retry.
+      clearLeafletId(el);
+      el.replaceChildren();
+      map = L.map(el, { scrollWheelZoom: true });
+    }
+
+    map.setView(DEFAULT_CENTER, DEFAULT_ZOOM);
+    L.tileLayer(OSM_TILES, {
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+      maxZoom: 19,
+      className: "live-map-tiles",
+      errorTileUrl: "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7",
+    }).addTo(map);
+
+    const markers = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    markersRef.current = markers;
+    iconsRef.current = makeIcons();
+    setMapReady(true);
+
+    const invalidate = () => {
+      try {
+        map.invalidateSize({ pan: false });
+      } catch {
+        /* torn down */
+      }
+    };
+    invalidate();
+    const t1 = window.setTimeout(invalidate, 100);
+    const t2 = window.setTimeout(invalidate, 400);
+    window.addEventListener("resize", invalidate);
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(() => invalidate()) : null;
+    ro?.observe(el);
+
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+      window.removeEventListener("resize", invalidate);
+      ro?.disconnect();
+      setMapReady(false);
+      try {
+        map.remove();
+      } catch {
+        /* already removed */
+      }
+      mapRef.current = null;
+      markersRef.current = null;
+      iconsRef.current = null;
+      clearLeafletId(el);
+    };
   }, []);
 
-  const icons = usePinIcons();
-  const plottable = useMemo(
-    () => (Array.isArray(artists) ? artists.filter(hasPlottableCoords) : []),
-    [artists],
-  );
-  const selected = plottable.find((artist) => artist.id === selectedId) ?? null;
-  const initial = selected ?? plottable[0] ?? null;
+  // Markers-only updates — never recreate L.map when the filter/pin set changes.
+  useEffect(() => {
+    if (!mapReady) return;
+    const map = mapRef.current;
+    const markers = markersRef.current;
+    const icons = iconsRef.current;
+    if (!map || !markers || !icons) return;
 
-  if (!mounted) {
-    return (
-      <div className="grid h-full place-items-center text-sm text-muted" style={{ background: "#0d0d0d" }}>
-        Loading map…
-      </div>
-    );
-  }
+    const plottable = (Array.isArray(artists) ? artists : []).filter(hasPlottableCoords);
+    const spaced = offsetOverlappingPins(plottable);
+    const signature = pinsSignature(spaced);
+    const pinsChanged = signature !== prevPinsSigRef.current;
+    const selectedChanged = selectedId !== prevSelectedRef.current;
+
+    markers.clearLayers();
+    for (const artist of spaced) {
+      const marker = L.marker([artist.lat, artist.lng], {
+        icon: artist.id === selectedId ? icons.active : icons.pin,
+        title: artist.name,
+      });
+      marker.on("click", () => onSelectRef.current(artist.id));
+      markers.addLayer(marker);
+    }
+
+    try {
+      if (pinsChanged) {
+        frameMap(map, spaced, focusZoomRef.current);
+      }
+      const selected = spaced.find((artist) => artist.id === selectedId) ?? null;
+      if (selected && (selectedChanged || pinsChanged)) {
+        const zoom = focusZoomRef.current ?? Math.max(map.getZoom(), 5);
+        map.flyTo([selected.lat, selected.lng], zoom, { duration: 0.6 });
+      }
+    } catch {
+      /* invalid bounds or map already torn down */
+    }
+
+    prevPinsSigRef.current = signature;
+    prevSelectedRef.current = selectedId;
+  }, [artists, selectedId, mapReady]);
 
   return (
-    <MapContainer
-      center={initial ? [initial.lat, initial.lng] : DEFAULT_CENTER}
-      zoom={focusZoom ?? DEFAULT_ZOOM}
-      scrollWheelZoom
+    <div
+      ref={containerRef}
       className="live-map h-full w-full"
       style={{ background: "#0d0d0d", height: "100%", width: "100%" }}
-    >
-      <TileLayer
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        url={OSM_TILES}
-        maxZoom={19}
-        className="live-map-tiles"
-        errorTileUrl="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"
-      />
-      <InvalidateOnMount />
-      <FitToPins artists={plottable} />
-      <FlyTo artist={selected} focusZoom={focusZoom} />
-      {plottable.map((artist) => (
-        <Marker
-          key={artist.id}
-          position={[artist.lat, artist.lng]}
-          icon={artist.id === selectedId ? icons.active : icons.pin}
-          eventHandlers={{ click: () => onSelect(artist.id) }}
-          title={artist.name}
-        />
-      ))}
-    </MapContainer>
+    />
   );
 }
