@@ -119,25 +119,14 @@ export function mapFaqRow(row: Record<string, unknown>): FaqRow {
   };
 }
 
-/** Insert recommended FAQs without deleting existing rows. */
-export async function insertRecommendedFaqs(
-  admin: SupabaseClient,
-  options?: { onlyIfEmpty?: boolean },
-): Promise<{ inserted: FaqRow[]; skipped: boolean; reason?: string }> {
-  const { count } = await admin.from("faqs").select("id", { count: "exact", head: true });
-  const existing = count ?? 0;
-  if (options?.onlyIfEmpty && existing > 0) {
-    return { inserted: [], skipped: true, reason: "FAQs already exist." };
-  }
+function faqQuestionKey(question: string) {
+  return question.trim().toLowerCase();
+}
 
-  const { data: maxRow } = await admin
-    .from("faqs")
-    .select("sort_order")
-    .order("sort_order", { ascending: false })
-    .limit(1)
-    .maybeSingle();
-  const startOrder = existing > 0 ? Number(maxRow?.sort_order ?? existing - 1) + 1 : 0;
-  const rows = recommendedFaqInsertRows(startOrder);
+async function insertFaqRows(
+  admin: SupabaseClient,
+  rows: ReturnType<typeof recommendedFaqInsertRows>,
+): Promise<FaqRow[]> {
   let { data, error } = await admin.from("faqs").insert(rows).select("*");
   if (error && /category/i.test(error.message)) {
     // Column not pasted yet — insert without category so seed still works.
@@ -150,10 +139,96 @@ export async function insertRecommendedFaqs(
     ({ data, error } = await admin.from("faqs").insert(legacy).select("*"));
   }
   if (error) throw new Error(error.message);
-  return {
-    inserted: (data ?? []).map((row) => mapFaqRow(row as Record<string, unknown>)),
-    skipped: false,
-  };
+  return (data ?? []).map((row) => mapFaqRow(row as Record<string, unknown>));
+}
+
+/**
+ * Upsert the 12 recommended FAQs by question text.
+ * Matching rows get answer/category/sort_order refreshed; missing ones append.
+ * Custom questions that are not in the recommended set are left untouched.
+ */
+export async function insertRecommendedFaqs(
+  admin: SupabaseClient,
+  options?: { onlyIfEmpty?: boolean },
+): Promise<{
+  inserted: FaqRow[];
+  updated: FaqRow[];
+  skipped: boolean;
+  reason?: string;
+}> {
+  const { data: existingRows, error: loadError } = await admin
+    .from("faqs")
+    .select("*")
+    .order("sort_order", { ascending: true });
+  if (loadError) throw new Error(loadError.message);
+
+  const existing = (existingRows ?? []).map((row) => mapFaqRow(row as Record<string, unknown>));
+  if (options?.onlyIfEmpty && existing.length > 0) {
+    return { inserted: [], updated: [], skipped: true, reason: "FAQs already exist." };
+  }
+
+  const byQuestion = new Map(existing.map((row) => [faqQuestionKey(row.question), row]));
+  const maxOrder = existing.reduce((max, row) => Math.max(max, row.sort_order), -1);
+  let nextOrder = maxOrder + 1;
+
+  const toInsert: ReturnType<typeof recommendedFaqInsertRows> = [];
+  const updated: FaqRow[] = [];
+
+  for (const faq of DEFAULT_FAQS) {
+    const match = byQuestion.get(faqQuestionKey(faq.question));
+    if (match) {
+      const patch = {
+        question: faq.question,
+        answer: faq.answer,
+        category: faq.category,
+        is_active: true,
+        sort_order: faq.sort_order,
+      };
+      let { data, error } = await admin.from("faqs").update(patch).eq("id", match.id).select("*").single();
+      if (error && /category/i.test(error.message)) {
+        const legacy = {
+          question: patch.question,
+          answer: patch.answer,
+          is_active: patch.is_active,
+          sort_order: patch.sort_order,
+        };
+        ({ data, error } = await admin.from("faqs").update(legacy).eq("id", match.id).select("*").single());
+      }
+      if (error) throw new Error(error.message);
+      if (data) updated.push(mapFaqRow(data as Record<string, unknown>));
+      continue;
+    }
+
+    toInsert.push({
+      question: faq.question,
+      answer: faq.answer,
+      category: faq.category,
+      is_active: true,
+      sort_order: existing.length === 0 ? faq.sort_order : nextOrder++,
+    });
+  }
+
+  const inserted = toInsert.length ? await insertFaqRows(admin, toInsert) : [];
+  return { inserted, updated, skipped: false };
+}
+
+/** Delete every FAQ row and insert the 12 recommended FAQs (clean storefront set). */
+export async function replaceRecommendedFaqs(admin: SupabaseClient): Promise<{
+  deleted: number;
+  inserted: FaqRow[];
+}> {
+  const { data: before, error: beforeError } = await admin.from("faqs").select("id");
+  if (beforeError) throw new Error(beforeError.message);
+  const ids = (before ?? []).map((row) => String((row as { id: string }).id));
+  const deleted = ids.length;
+
+  if (deleted > 0) {
+    const { error: deleteError } = await admin.from("faqs").delete().in("id", ids);
+    if (deleteError) throw new Error(deleteError.message);
+  }
+
+  const inserted = await insertFaqRows(admin, recommendedFaqInsertRows());
+  return { deleted, inserted };
 }
 
 export async function loadFaqs(admin: SupabaseClient, activeOnly = false): Promise<FaqRow[]> {
