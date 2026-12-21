@@ -34,7 +34,7 @@ function requireServiceAdmin() {
   return { error: null, admin };
 }
 
-export async function GET() {
+export async function GET(request: Request) {
   const auth = await requireAnyPermission(["beats_view","beats_edit"]);
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
@@ -42,14 +42,45 @@ export async function GET() {
   if (gate.error) return gate.error;
   const admin = gate.admin!;
 
-  const { data, error } = await admin
+  const url = new URL(request.url);
+  const hiddenOnly = url.searchParams.get("hidden") === "1" || url.searchParams.get("filter") === "hidden";
+  const includeDeleted = url.searchParams.get("deleted") === "1";
+
+  const selectFull =
+    "id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at,is_hidden,hidden_at,deleted_at";
+  const selectCore = "id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at";
+
+  let query = admin
     .from("uploads")
-    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
+    .select(selectFull)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
-    .limit(100);
+    .limit(150);
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (hiddenOnly) {
+    query = query.eq("is_hidden", true).is("deleted_at", null);
+  } else if (!includeDeleted) {
+    query = query.is("deleted_at", null).neq("status", "deleted");
+  }
+
+  const { data, error } = await query;
+
+  if (error) {
+    // Schema lag: fall back without visibility columns.
+    const fallback = await admin
+      .from("uploads")
+      .select(selectCore)
+      .order("sort_order", { ascending: true })
+      .order("created_at", { ascending: false })
+      .limit(150);
+    if (fallback.error) return Response.json({ ok: false, error: fallback.error.message }, { status: 500 });
+    return Response.json({
+      ok: true,
+      uploads: fallback.data ?? [],
+      warning: "Visibility columns missing — run PASTE_MEDIA_VISIBILITY.sql for Hide/Delete.",
+    });
+  }
+
   return Response.json({ ok: true, uploads: data ?? [] });
 }
 

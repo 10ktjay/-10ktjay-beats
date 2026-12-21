@@ -21,6 +21,9 @@ export type VideoPreview = {
   og_title?: string | null;
   og_description?: string | null;
   og_image_url?: string | null;
+  is_hidden?: boolean | null;
+  hidden_at?: string | null;
+  deleted_at?: string | null;
 };
 
 export type CaseStudyTags = {

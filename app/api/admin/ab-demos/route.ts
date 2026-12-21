@@ -16,15 +16,25 @@ export async function GET() {
   const admin = createServiceRoleClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
 
-  const { data, error } = await admin
+  const full = await admin
+    .from("ab_demos")
+    .select("id,title,raw_url,master_url,is_active,sort_order,created_at,is_hidden,hidden_at,deleted_at")
+    .is("deleted_at", null)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false })
+    .limit(20);
+
+  if (!full.error) return Response.json({ ok: true, demos: full.data ?? [] });
+
+  const core = await admin
     .from("ab_demos")
     .select("id,title,raw_url,master_url,is_active,sort_order,created_at")
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(20);
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
-  return Response.json({ ok: true, demos: data ?? [] });
+  if (core.error) return Response.json({ ok: false, error: core.error.message }, { status: 500 });
+  return Response.json({ ok: true, demos: core.data ?? [] });
 }
 
 /**

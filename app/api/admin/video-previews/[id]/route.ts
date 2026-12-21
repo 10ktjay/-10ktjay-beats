@@ -1,19 +1,23 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { purgeR2Keys, requireServiceAdmin, swapSortOrder } from "@/lib/admin-upload-mutate";
+import { writeAuditLog } from "@/lib/audit-log";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 import {
   defaultAspectForCategory,
   isVideoAspect,
   isVideoPreviewCategory,
 } from "@/lib/video-previews";
+import { hidePatch, restorePatch, softDeleteRowPatch } from "@/lib/visibility";
 
 type Ctx = { params: Promise<{ id: string }> };
 
 const SELECT =
+  "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url,is_hidden,hidden_at,deleted_at";
+const SELECT_CORE =
   "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url";
 
 /**
- * PATCH: { title?, category?, aspect?, aspect_ratio?, is_featured?, sort_order?, case_*, og_*, move?: "up"|"down" }
+ * PATCH: { title?, category?, aspect?, aspect_ratio?, is_featured?, sort_order?, case_*, og_*, move?: "up"|"down", visibility?: "hide"|"show" }
  */
 export async function PATCH(request: Request, context: Ctx) {
   const auth = await requireAdminSession("media_previews");
@@ -41,9 +45,36 @@ export async function PATCH(request: Request, context: Ctx) {
     og_description?: string | null;
     og_image_url?: string | null;
     move?: "up" | "down";
+    visibility?: "hide" | "show";
   } | null;
 
   if (!body) return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
+
+  if (body.visibility === "hide" || body.visibility === "show") {
+    const hiding = body.visibility === "hide";
+    const { data, error } = await admin
+      .from("video_previews")
+      .update(hiding ? hidePatch() : restorePatch())
+      .eq("id", id)
+      .select(SELECT)
+      .single();
+    if (error) {
+      const hint = /is_hidden|hidden_at|deleted_at/i.test(error.message)
+        ? " Run supabase/PASTE_MEDIA_VISIBILITY.sql in Supabase."
+        : "";
+      return Response.json({ ok: false, error: `${error.message}${hint}` }, { status: 500 });
+    }
+    await writeAuditLog({
+      actor: { id: auth.profile.id, email: auth.profile.email, role: auth.profile.role },
+      action: hiding ? "item_hidden" : "item_restored",
+      targetType: "video_previews",
+      targetId: id,
+      after: { is_hidden: data.is_hidden, hidden_at: data.hidden_at },
+      request,
+    });
+    revalidateStorefront();
+    return Response.json({ ok: true, preview: data, visibility: hiding ? "hidden" : "visible" });
+  }
 
   if (body.move === "up" || body.move === "down") {
     const result = await swapSortOrder(admin, "video_previews", id, body.move);
@@ -109,7 +140,7 @@ export async function PATCH(request: Request, context: Ctx) {
   return Response.json({ ok: true, preview: data });
 }
 
-export async function DELETE(_request: Request, context: Ctx) {
+export async function DELETE(request: Request, context: Ctx) {
   const auth = await requireAdminSession("media_previews");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
@@ -120,19 +151,59 @@ export async function DELETE(_request: Request, context: Ctx) {
   if (gate.error) return gate.error;
   const admin = gate.admin!;
 
-  const { data: row, error: loadError } = await admin
-    .from("video_previews")
-    .select("id,r2_key,video_url,thumbnail_url")
-    .eq("id", id)
-    .maybeSingle();
-
-  if (loadError) return Response.json({ ok: false, error: loadError.message }, { status: 500 });
+  let row: Record<string, unknown> | null = null;
+  {
+    const full = await admin.from("video_previews").select(SELECT).eq("id", id).maybeSingle();
+    if (!full.error) {
+      row = full.data as Record<string, unknown> | null;
+    } else {
+      const core = await admin.from("video_previews").select(SELECT_CORE).eq("id", id).maybeSingle();
+      if (core.error) return Response.json({ ok: false, error: core.error.message }, { status: 500 });
+      row = core.data as Record<string, unknown> | null;
+    }
+  }
   if (!row) return Response.json({ ok: false, error: "Preview not found." }, { status: 404 });
 
-  const deletedKeys = await purgeR2Keys(row.r2_key, row.video_url, row.thumbnail_url);
+  const deletedKeys = await purgeR2Keys(
+    typeof row.r2_key === "string" ? row.r2_key : null,
+    typeof row.video_url === "string" ? row.video_url : null,
+    typeof row.thumbnail_url === "string" ? row.thumbnail_url : null,
+  );
 
-  const { error } = await admin.from("video_previews").delete().eq("id", id);
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  const { data, error } = await admin
+    .from("video_previews")
+    .update({
+      ...softDeleteRowPatch(),
+      is_featured: false,
+      r2_key: null,
+      video_url: "deleted",
+      thumbnail_url: null,
+    })
+    .eq("id", id)
+    .select(SELECT)
+    .single();
+
+  if (error) {
+    // Fall back to hard delete when visibility columns are missing.
+    const hard = await admin.from("video_previews").delete().eq("id", id);
+    if (hard.error) {
+      const hint = /is_hidden|hidden_at|deleted_at/i.test(error.message)
+        ? " Run supabase/PASTE_MEDIA_VISIBILITY.sql in Supabase."
+        : "";
+      return Response.json({ ok: false, error: `${error.message}${hint}` }, { status: 500 });
+    }
+  }
+
+  await writeAuditLog({
+    actor: { id: auth.profile.id, email: auth.profile.email, role: auth.profile.role },
+    action: "item_deleted",
+    targetType: "video_previews",
+    targetId: id,
+    before: { title: row.title, r2_key: row.r2_key },
+    after: { deletedKeys, deleted_at: data?.deleted_at ?? null },
+    request,
+  });
+
   revalidateStorefront();
-  return Response.json({ ok: true, deletedKeys });
+  return Response.json({ ok: true, deletedKeys, preview: data ?? null });
 }

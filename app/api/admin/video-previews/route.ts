@@ -21,17 +21,30 @@ export async function GET() {
   const admin = createServiceRoleClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
 
-  const { data, error } = await admin
+  const selectFull =
+    "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url,is_hidden,hidden_at,deleted_at";
+  const selectCore =
+    "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url";
+
+  const full = await admin
     .from("video_previews")
-    .select(
-      "id,title,category,aspect_ratio,video_url,thumbnail_url,is_featured,sort_order,created_at,r2_key,case_format,case_deliverables,case_turnaround,case_result,og_title,og_description,og_image_url",
-    )
+    .select(selectFull)
+    .is("deleted_at", null)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false })
     .limit(100);
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
-  return Response.json({ ok: true, previews: data ?? [] });
+  if (!full.error) return Response.json({ ok: true, previews: full.data ?? [] });
+
+  const core = await admin
+    .from("video_previews")
+    .select(selectCore)
+    .order("sort_order", { ascending: true })
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (core.error) return Response.json({ ok: false, error: core.error.message }, { status: 500 });
+  return Response.json({ ok: true, previews: core.data ?? [] });
 }
 
 /**

@@ -1,5 +1,7 @@
 import { getR2ObjectStream, isR2Configured } from "@/lib/r2";
 import { isPublicMediaKey } from "@/lib/r2-public-media";
+import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { isMediaKeyPubliclyAllowed } from "@/lib/visibility";
 
 type Ctx = { params: Promise<{ key: string[] }> };
 
@@ -49,6 +51,13 @@ export async function GET(request: Request, context: Ctx) {
 
   if (!isR2Configured()) {
     return new Response("Media storage is not configured.", { status: 503 });
+  }
+
+  // Block previews/clips that belong to hidden or soft-deleted catalog rows.
+  const admin = createServiceRoleClient();
+  if (admin) {
+    const allowed = await isMediaKeyPubliclyAllowed(admin, key);
+    if (!allowed) return new Response("Not found", { status: 404 });
   }
 
   const range = request.headers.get("range");

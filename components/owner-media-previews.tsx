@@ -20,6 +20,8 @@ type AbDemo = {
   is_active: boolean;
   sort_order?: number;
   created_at: string;
+  is_hidden?: boolean | null;
+  hidden_at?: string | null;
 };
 
 type MediaSub = "ab" | "video" | "library";
@@ -366,8 +368,24 @@ export function OwnerMediaPreviews({
     await load();
   }
 
+  async function setPreviewVisibility(id: string, visibility: "hide" | "show") {
+    setError("");
+    const response = await fetch(`/api/admin/video-previews/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visibility }),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not update visibility."));
+      return;
+    }
+    setNote(visibility === "hide" ? "Preview hidden from /book." : "Preview restored.");
+    await load();
+  }
+
   async function removePreview(id: string) {
-    if (!window.confirm("Delete this video preview and its R2 object(s)?")) return;
+    if (!window.confirm("Delete this video preview? Soft-deletes the row and removes R2 object(s).")) return;
     setError("");
     const response = await fetch(`/api/admin/video-previews/${id}`, { method: "DELETE" });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
@@ -375,7 +393,7 @@ export function OwnerMediaPreviews({
       setError(formatHttpError(response, data, "Could not delete preview."));
       return;
     }
-    setNote("Preview deleted (R2 cleaned when present).");
+    setNote("Preview deleted (soft-delete + R2 cleaned when present).");
     await load();
   }
 
@@ -409,8 +427,24 @@ export function OwnerMediaPreviews({
     await load();
   }
 
+  async function setDemoVisibility(id: string, visibility: "hide" | "show") {
+    setError("");
+    const response = await fetch(`/api/admin/ab-demos/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visibility }),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, "Could not update visibility."));
+      return;
+    }
+    setNote(visibility === "hide" ? "A/B demo hidden." : "A/B demo restored.");
+    await load();
+  }
+
   async function removeDemo(id: string, title: string) {
-    if (!window.confirm(`Delete A/B demo “${title}” and its R2 audio objects?`)) return;
+    if (!window.confirm(`Delete A/B demo “${title}”? Soft-deletes and removes R2 audio objects.`)) return;
     setError("");
     const response = await fetch(`/api/admin/ab-demos/${id}`, { method: "DELETE" });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
@@ -418,7 +452,7 @@ export function OwnerMediaPreviews({
       setError(formatHttpError(response, data, "Could not delete A/B demo."));
       return;
     }
-    setNote("A/B demo deleted (R2 cleaned when present).");
+    setNote("A/B demo deleted (soft-delete + R2 cleaned when present).");
     await load();
   }
 
@@ -537,7 +571,10 @@ export function OwnerMediaPreviews({
               {demos.map((demo) => (
                 <li key={demo.id} className="rounded-xl border border-white/10 bg-black/40 px-3 py-2">
                   <p className="text-sm font-semibold text-foreground">{demo.title}</p>
-                  <p className="text-[11px] text-muted">{demo.is_active ? "Active" : "Inactive"}</p>
+                  <p className="text-[11px] text-muted">
+                    {demo.is_active ? "Active" : "Inactive"}
+                    {demo.is_hidden || demo.hidden_at ? " · hidden" : ""}
+                  </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <button
                       type="button"
@@ -551,6 +588,15 @@ export function OwnerMediaPreviews({
                     </button>
                     <button type="button" className={ghostButton + " h-7 px-2 text-[11px]"} onClick={() => void moveDemo(demo.id, "down")}>
                       ↓
+                    </button>
+                    <button
+                      type="button"
+                      className={ghostButton + " h-7 px-2 text-[11px]"}
+                      onClick={() =>
+                        void setDemoVisibility(demo.id, demo.is_hidden || demo.hidden_at ? "show" : "hide")
+                      }
+                    >
+                      {demo.is_hidden || demo.hidden_at ? "Restore" : "Hide"}
                     </button>
                     <button
                       type="button"
@@ -700,7 +746,9 @@ export function OwnerMediaPreviews({
                   <div className="min-w-0">
                     <p className="truncate font-semibold text-foreground">{item.title}</p>
                     <p className="text-xs text-secondary">
-                      {item.category} · {item.aspect_ratio} · {item.is_featured ? "Featured" : "Hidden"}
+                      {item.category} · {item.aspect_ratio} ·{" "}
+                      {item.is_featured ? "Featured" : "Unfeatured"}
+                      {item.is_hidden || item.hidden_at ? " · hidden" : ""}
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -719,6 +767,18 @@ export function OwnerMediaPreviews({
                       onClick={() => void toggleFeatured(item)}
                     >
                       {item.is_featured ? "Unfeature" : "Feature"}
+                    </button>
+                    <button
+                      type="button"
+                      className={ghostButton + " h-8 px-3 text-xs"}
+                      onClick={() =>
+                        void setPreviewVisibility(
+                          item.id,
+                          item.is_hidden || item.hidden_at ? "show" : "hide",
+                        )
+                      }
+                    >
+                      {item.is_hidden || item.hidden_at ? "Restore" : "Hide"}
                     </button>
                     <button
                       type="button"

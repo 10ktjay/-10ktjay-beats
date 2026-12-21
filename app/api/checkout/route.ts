@@ -28,6 +28,7 @@ import {
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder } from "@/lib/supabase/studio";
 import type { LicenseId } from "@/lib/types";
+import { isPubliclyUnavailable } from "@/lib/visibility";
 import { createClientOrNull } from "@/utils/supabase/server";
 import type Stripe from "stripe";
 
@@ -76,12 +77,15 @@ async function resolveBeatLicenseRegular(
   if (beatId.startsWith("upload-")) {
     const { data } = await admin
       .from("uploads")
-      .select("title,metadata,status")
+      .select("title,metadata,status,is_hidden,hidden_at,deleted_at")
       .eq("id", bareId)
       .eq("status", "published")
       .maybeSingle();
+    if (!data || isPubliclyUnavailable(data)) {
+      return { regular: sheetPrice, salePrice: null };
+    }
     const meta =
-      data?.metadata && typeof data.metadata === "object"
+      data.metadata && typeof data.metadata === "object"
         ? (data.metadata as Record<string, unknown>)
         : {};
     const key =
@@ -92,10 +96,12 @@ async function resolveBeatLicenseRegular(
 
   const { data } = await admin
     .from("beats")
-    .select("title,price_basic,price_premium,price_exclusive,is_published")
+    .select("title,price_basic,price_premium,price_exclusive,is_published,is_hidden,hidden_at,deleted_at")
     .eq("id", bareId)
     .maybeSingle();
-  if (!data) return { regular: sheetPrice, salePrice: null };
+  if (!data || data.is_published === false || isPubliclyUnavailable(data)) {
+    return { regular: sheetPrice, salePrice: null };
+  }
   const col =
     license === "basic"
       ? data.price_basic

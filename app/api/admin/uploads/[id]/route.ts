@@ -5,13 +5,46 @@ import { applyPrimaryAsPreviewMetadata, resolveBeatPreviewSource } from "@/lib/b
 import { applyPreviewClipValidation, previewClipChanged } from "@/lib/preview-clip-validate";
 import { revalidateStorefront } from "@/lib/revalidate-storefront";
 import { syncBeatFromUpload } from "@/lib/sync-beat-from-upload";
+import { syncBeatVisibilityFromUpload } from "@/lib/sync-beat-visibility";
+import { hidePatch, restorePatch, softDeleteUploadPatch } from "@/lib/visibility";
 
 type Ctx = { params: Promise<{ id: string }> };
 const KINDS = ["beat", "pack", "vault", "photo"] as const;
 
+const UPLOAD_SELECT =
+  "id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at,is_hidden,hidden_at,deleted_at";
+const UPLOAD_SELECT_CORE =
+  "id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at";
+
+type UploadRecord = {
+  id: string;
+  kind?: string | null;
+  title?: string | null;
+  metadata?: Record<string, unknown> | null;
+  r2_key?: string | null;
+  cover_url?: string | null;
+  preview_url?: string | null;
+  status?: string | null;
+  sort_order?: number | null;
+  created_at?: string | null;
+  is_hidden?: boolean | null;
+  hidden_at?: string | null;
+  deleted_at?: string | null;
+};
+
+async function selectUpload(
+  admin: NonNullable<ReturnType<typeof requireServiceAdmin>["admin"]>,
+  id: string,
+): Promise<{ data: UploadRecord | null; error: { message: string } | null }> {
+  const full = await admin.from("uploads").select(UPLOAD_SELECT).eq("id", id).maybeSingle();
+  if (!full.error) return { data: full.data as UploadRecord | null, error: null };
+  const core = await admin.from("uploads").select(UPLOAD_SELECT_CORE).eq("id", id).maybeSingle();
+  return { data: (core.data as UploadRecord | null) ?? null, error: core.error };
+}
+
 /**
  * PATCH body:
- * { title?, status?, kind?, metadata?, sort_order?, move?: "up"|"down" }
+ * { title?, status?, kind?, metadata?, sort_order?, move?: "up"|"down", visibility?: "hide"|"show" }
  */
 export async function PATCH(request: Request, context: Ctx) {
   const auth = await requireAdminSession("beats_edit");
@@ -31,6 +64,7 @@ export async function PATCH(request: Request, context: Ctx) {
     metadata?: Record<string, unknown>;
     sort_order?: number;
     move?: "up" | "down";
+    visibility?: "hide" | "show";
   } | null;
 
   if (!body) return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
@@ -38,23 +72,71 @@ export async function PATCH(request: Request, context: Ctx) {
   if (body.move === "up" || body.move === "down") {
     const result = await swapSortOrder(admin, "uploads", id, body.move);
     if (!result.ok) return Response.json({ ok: false, error: result.error }, { status: 500 });
-    const { data, error } = await admin
-      .from("uploads")
-      .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
-      .eq("id", id)
-      .single();
+    const { data, error } = await selectUpload(admin, id);
     if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
     revalidateStorefront();
     return Response.json({ ok: true, upload: data, moved: result.moved });
   }
 
-  const { data: existing, error: existingError } = await admin
-    .from("uploads")
-    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
-    .eq("id", id)
-    .maybeSingle();
+  const { data: existing, error: existingError } = await selectUpload(admin, id);
   if (existingError) return Response.json({ ok: false, error: existingError.message }, { status: 500 });
   if (!existing) return Response.json({ ok: false, error: "Upload not found." }, { status: 404 });
+
+  // OCC Hide / Restore — keep R2 + row; remove or restore on all public surfaces.
+  if (body.visibility === "hide" || body.visibility === "show") {
+    if (existing.deleted_at || existing.status === "deleted") {
+      return Response.json(
+        { ok: false, error: "Deleted items cannot be restored via Hide — they stay soft-deleted." },
+        { status: 400 },
+      );
+    }
+    const hiding = body.visibility === "hide";
+    const visibilityPatch = hiding ? hidePatch() : restorePatch();
+    const { data, error } = await admin
+      .from("uploads")
+      .update(visibilityPatch)
+      .eq("id", id)
+      .select(UPLOAD_SELECT)
+      .single();
+    if (error) {
+      const hint = /is_hidden|hidden_at|deleted_at/i.test(error.message)
+        ? " Run supabase/PASTE_MEDIA_VISIBILITY.sql in Supabase."
+        : "";
+      return Response.json({ ok: false, error: `${error.message}${hint}` }, { status: 500 });
+    }
+
+    if (String(data.kind || "") === "beat") {
+      await syncBeatVisibilityFromUpload(admin, {
+        title: String(data.title || existing.title || ""),
+        action: hiding ? "hide" : "restore",
+      });
+    }
+
+    await writeAuditLog({
+      actor: { id: auth.profile.id, email: auth.profile.email, role: auth.profile.role },
+      action: hiding ? "item_hidden" : "item_restored",
+      targetType: "uploads",
+      targetId: id,
+      before: {
+        is_hidden: existing.is_hidden ?? false,
+        hidden_at: existing.hidden_at ?? null,
+        status: existing.status,
+      },
+      after: {
+        is_hidden: data.is_hidden ?? hiding,
+        hidden_at: data.hidden_at ?? null,
+        status: data.status,
+      },
+      request,
+    });
+
+    revalidateStorefront();
+    return Response.json({
+      ok: true,
+      upload: data,
+      visibility: hiding ? "hidden" : "visible",
+    });
+  }
 
   const patch: Record<string, unknown> = {};
   if (typeof body.title === "string" && body.title.trim().length >= 2) patch.title = body.title.trim();
@@ -119,10 +201,36 @@ export async function PATCH(request: Request, context: Ctx) {
     .from("uploads")
     .update(patch)
     .eq("id", id)
-    .select("id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at")
+    .select(UPLOAD_SELECT)
     .single();
 
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  if (error) {
+    // Retry without visibility columns when migration lags.
+    const retry = await admin
+      .from("uploads")
+      .update(patch)
+      .eq("id", id)
+      .select(UPLOAD_SELECT_CORE)
+      .single();
+    if (retry.error) return Response.json({ ok: false, error: retry.error.message }, { status: 500 });
+    const dataCore = retry.data;
+    let warning: string | undefined;
+    if (String(dataCore.kind || "") === "beat") {
+      const synced = await syncBeatFromUpload(admin, {
+        title: String(dataCore.title || ""),
+        status: String(dataCore.status || "draft"),
+        cover_url: dataCore.cover_url,
+        preview_url: dataCore.preview_url,
+        r2_key: typeof dataCore.r2_key === "string" ? dataCore.r2_key : null,
+        metadata: (dataCore.metadata && typeof dataCore.metadata === "object"
+          ? dataCore.metadata
+          : {}) as Record<string, unknown>,
+      });
+      if (!synced.ok) warning = `Upload saved, but beats sync failed: ${synced.error}`;
+    }
+    revalidateStorefront();
+    return Response.json({ ok: true, upload: dataCore, warning });
+  }
 
   let warning: string | undefined;
   const kind = String(data.kind || "");
@@ -164,7 +272,11 @@ export async function PATCH(request: Request, context: Ctx) {
   return Response.json({ ok: true, upload: data, warning });
 }
 
-export async function DELETE(_request: Request, context: Ctx) {
+/**
+ * Soft-delete: set deleted_at + status=deleted, purge R2 objects, audit item_deleted.
+ * Row is kept for audit; public queries exclude it.
+ */
+export async function DELETE(request: Request, context: Ctx) {
   const auth = await requireAdminSession("beats_edit");
   if (!auth.ok) return Response.json({ ok: false, error: auth.error }, { status: auth.status });
 
@@ -175,16 +287,19 @@ export async function DELETE(_request: Request, context: Ctx) {
   if (gate.error) return gate.error;
   const admin = gate.admin!;
 
-  const { data: row, error: loadError } = await admin
-    .from("uploads")
-    .select("id,r2_key,cover_url,preview_url,metadata")
-    .eq("id", id)
-    .maybeSingle();
+  const { data: row, error: loadError } = await selectUpload(admin, id);
 
   if (loadError) return Response.json({ ok: false, error: loadError.message }, { status: 500 });
   if (!row) return Response.json({ ok: false, error: "Upload not found." }, { status: 404 });
 
-  const meta = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<string, unknown>;
+  if (row.deleted_at || row.status === "deleted") {
+    return Response.json({ ok: true, alreadyDeleted: true, deletedKeys: [] });
+  }
+
+  const meta = (row.metadata && typeof row.metadata === "object" ? row.metadata : {}) as Record<
+    string,
+    unknown
+  >;
   const deletedKeys = await purgeR2Keys(
     row.r2_key,
     row.cover_url,
@@ -192,11 +307,68 @@ export async function DELETE(_request: Request, context: Ctx) {
     typeof meta.file_r2_key === "string" ? meta.file_r2_key : null,
     typeof meta.preview_r2_key === "string" ? meta.preview_r2_key : null,
     typeof meta.cover_r2_key === "string" ? meta.cover_r2_key : null,
+    typeof meta.layers_preview_r2_key === "string" ? meta.layers_preview_r2_key : null,
+    typeof meta.club_preview_r2_key === "string" ? meta.club_preview_r2_key : null,
+    typeof meta.vocal_preview_r2_key === "string" ? meta.vocal_preview_r2_key : null,
   );
 
-  const { error } = await admin.from("uploads").delete().eq("id", id);
-  if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
+  const softPatch = {
+    ...softDeleteUploadPatch(),
+    // Clear public URLs after R2 revoke so stale signed/public links stop resolving from the row.
+    r2_key: null,
+    preview_url: null,
+    cover_url: null,
+    metadata: {
+      ...meta,
+      file_r2_key: null,
+      preview_r2_key: null,
+      cover_r2_key: null,
+      layers_preview_r2_key: null,
+      deleted_r2_keys: deletedKeys,
+    },
+  };
+
+  const { data, error } = await admin
+    .from("uploads")
+    .update(softPatch)
+    .eq("id", id)
+    .select(UPLOAD_SELECT)
+    .single();
+
+  if (error) {
+    const hint = /is_hidden|hidden_at|deleted_at|uploads_status_check/i.test(error.message)
+      ? " Run supabase/PASTE_MEDIA_VISIBILITY.sql in Supabase."
+      : "";
+    return Response.json({ ok: false, error: `${error.message}${hint}` }, { status: 500 });
+  }
+
+  if (String(row.kind || "") === "beat") {
+    await syncBeatVisibilityFromUpload(admin, {
+      title: String(row.title || ""),
+      action: "delete",
+    });
+  }
+
+  await writeAuditLog({
+    actor: { id: auth.profile.id, email: auth.profile.email, role: auth.profile.role },
+    action: "item_deleted",
+    targetType: "uploads",
+    targetId: id,
+    before: {
+      title: row.title,
+      kind: row.kind,
+      status: row.status,
+      is_hidden: row.is_hidden ?? false,
+      r2_key: row.r2_key,
+    },
+    after: {
+      status: data.status,
+      deleted_at: data.deleted_at,
+      deletedKeys,
+    },
+    request,
+  });
 
   revalidateStorefront();
-  return Response.json({ ok: true, deletedKeys });
+  return Response.json({ ok: true, upload: data, deletedKeys });
 }

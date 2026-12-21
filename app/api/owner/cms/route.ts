@@ -47,23 +47,50 @@ export async function GET() {
       .order("created_at", { ascending: false })
       .limit(40);
 
-    const { data: beats } = await admin
+    const beatsFull = await admin
       .from("beats")
       .select(
-        "id,title,genre,bpm,key,price_basic,price_premium,price_exclusive,is_published,sort_order,is_featured,created_at",
+        "id,title,genre,bpm,key,price_basic,price_premium,price_exclusive,is_published,sort_order,is_featured,created_at,is_hidden,hidden_at,deleted_at",
       )
+      .or("is_hidden.is.null,is_hidden.eq.false")
+      .is("deleted_at", null)
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false })
       .limit(60);
+    const beats = beatsFull.error
+      ? (
+          await admin
+            .from("beats")
+            .select(
+              "id,title,genre,bpm,key,price_basic,price_premium,price_exclusive,is_published,sort_order,is_featured,created_at",
+            )
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false })
+            .limit(60)
+        ).data
+      : beatsFull.data;
 
-    const { data: uploads } = await admin
+    const uploadsFull = await admin
       .from("uploads")
-      .select("id,kind,title,status,metadata,created_at")
+      .select("id,kind,title,status,metadata,created_at,is_hidden,hidden_at,deleted_at")
+      .is("deleted_at", null)
+      .neq("status", "deleted")
+      .or("is_hidden.is.null,is_hidden.eq.false")
       .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false })
       .limit(200);
-
-    const uploadRows = uploads ?? [];
+    const uploadRows =
+      (uploadsFull.error
+        ? (
+            await admin
+              .from("uploads")
+              .select("id,kind,title,status,metadata,created_at")
+              .neq("status", "deleted")
+              .order("sort_order", { ascending: true })
+              .order("created_at", { ascending: false })
+              .limit(200)
+          ).data
+        : uploadsFull.data) ?? [];
     const saleCatalog = {
       packages: packages.map((pkg) => ({
         id: pkg.id,

@@ -504,6 +504,26 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const openLicense = useCallback((beat: Beat) => setLicenseBeat(beat), []);
   const closeLicense = useCallback(() => setLicenseBeat(null), []);
 
+  /** Drop Now Playing / cart / license sheet when a beat leaves the live catalog (hidden/deleted). */
+  const setCatalogBeatsSafe = useCallback(
+    (beats: Beat[]) => {
+      setCatalogBeats(beats);
+      const ids = new Set(beats.map((beat) => beat.id));
+      setTrack((current) => {
+        if (!current || ids.has(current.id)) return current;
+        setPlaying(false);
+        setLoop(null);
+        setStemPresetState("flat");
+        pendingSeekRef.current = null;
+        preserveRef.current = null;
+        return null;
+      });
+      setItems((prev) => prev.filter((item) => ids.has(item.beatId)));
+      setLicenseBeat((current) => (current && !ids.has(current.id) ? null : current));
+    },
+    [],
+  );
+
   const value = useMemo<StudioContextValue>(
     () => ({
       track,
@@ -538,7 +558,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       catalogQuery,
       setCatalogQuery,
       catalogBeats,
-      setCatalogBeats,
+      setCatalogBeats: setCatalogBeatsSafe,
       siteSettings,
       buyerCustomPrices,
     }),
@@ -570,6 +590,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       closeLicense,
       catalogQuery,
       catalogBeats,
+      setCatalogBeatsSafe,
       buyerCustomPrices,
       siteSettings,
     ],

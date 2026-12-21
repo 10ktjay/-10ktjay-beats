@@ -184,12 +184,27 @@ export async function applyAssistantAction(input: {
 
   if (action === "upload.delete") {
     const { id } = input.data as z.infer<(typeof actionSchemas)["upload.delete"]>;
-    const { data: before } = await admin.from("uploads").select("id,title,kind,status").eq("id", id).maybeSingle();
+    const { data: before } = await admin
+      .from("uploads")
+      .select("id,title,kind,status,is_hidden,deleted_at")
+      .eq("id", id)
+      .maybeSingle();
     if (!before) return { ok: false as const, error: "Upload not found." };
-    const { error } = await admin.from("uploads").delete().eq("id", id);
+    const { softDeleteUploadPatch } = await import("@/lib/visibility");
+    const { error } = await admin
+      .from("uploads")
+      .update(softDeleteUploadPatch())
+      .eq("id", id);
     if (error) return { ok: false as const, error: error.message };
-    await writeAuditLog({ actor, action, targetType: "uploads", targetId: id, before, request });
-    return { ok: true as const, message: `Deleted ${before.title}.` };
+    await writeAuditLog({
+      actor,
+      action: "item_deleted",
+      targetType: "uploads",
+      targetId: id,
+      before,
+      request,
+    });
+    return { ok: true as const, message: `Soft-deleted ${before.title} (removed from public surfaces).` };
   }
 
   if (action === "team.promote" || action === "team.revoke" || action === "team.permissions") {

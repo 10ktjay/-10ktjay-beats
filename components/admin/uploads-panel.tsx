@@ -42,7 +42,12 @@ type UploadRow = {
   cover_url?: string | null;
   preview_url?: string | null;
   r2_key?: string | null;
+  is_hidden?: boolean | null;
+  hidden_at?: string | null;
+  deleted_at?: string | null;
 };
+
+type ListFilter = "all" | "hidden";
 
 export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?: boolean }) {
   const { user } = useAuth();
@@ -98,24 +103,28 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
   });
   const [editIsFreebie, setEditIsFreebie] = useState(false);
   const [editSaving, setEditSaving] = useState(false);
+  const [listFilter, setListFilter] = useState<ListFilter>("all");
 
   const load = useCallback(async () => {
     try {
-      const response = await fetch("/api/admin/uploads");
+      const qs = listFilter === "hidden" ? "?hidden=1" : "";
+      const response = await fetch(`/api/admin/uploads${qs}`);
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
         uploads?: UploadRow[];
         error?: string;
+        warning?: string;
       } | null;
       if (!response.ok || !data?.ok) {
         setError(formatHttpError(response, data, "Could not load uploads."));
         return;
       }
       setUploads(data.uploads ?? []);
+      if (data.warning) setNote(data.warning);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Uploads API unreachable.");
     }
-  }, []);
+  }, [listFilter]);
 
   useEffect(() => {
     void load();
@@ -406,8 +415,34 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
     await load();
   }
 
+  async function setUploadVisibility(item: UploadRow, visibility: "hide" | "show") {
+    setError("");
+    const response = await fetch(`/api/admin/uploads/${item.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ visibility }),
+    });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
+    if (!response.ok || !data?.ok) {
+      setError(formatHttpError(response, data, visibility === "hide" ? "Could not hide." : "Could not restore."));
+      return;
+    }
+    setNote(
+      visibility === "hide"
+        ? "Hidden from all public surfaces (R2 kept). Use Hidden filter to restore."
+        : "Restored to public catalog.",
+    );
+    await load();
+  }
+
   async function deleteUpload(item: UploadRow) {
-    if (!window.confirm(`Delete “${item.title}”? This removes the database row and R2 object(s).`)) return;
+    if (
+      !window.confirm(
+        `Delete “${item.title}”? This soft-deletes the record, blocks reads/downloads, and removes R2 object(s). This cannot be undone from Hide.`,
+      )
+    ) {
+      return;
+    }
     setError("");
     const response = await fetch(`/api/admin/uploads/${item.id}`, { method: "DELETE" });
     const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string } | null;
@@ -415,7 +450,7 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
       setError(formatHttpError(response, data, "Could not delete upload."));
       return;
     }
-    setNote("Upload deleted (including R2 objects when present).");
+    setNote("Upload deleted (soft-delete + R2 revoked when present).");
     if (editing?.id === item.id) setEditing(null);
     await load();
   }
@@ -704,15 +739,34 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
             Refresh
           </button>
         </div>
+        <div className="mt-3 flex flex-wrap gap-1.5">
+          {(["all", "hidden"] as const).map((filter) => (
+            <button
+              key={filter}
+              type="button"
+              onClick={() => setListFilter(filter)}
+              className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold capitalize ${
+                listFilter === filter ? "border-gold bg-gold text-white" : "border-line text-secondary"
+              }`}
+            >
+              {filter === "all" ? "All" : "Hidden"}
+            </button>
+          ))}
+        </div>
         <ul className="mt-3 max-h-[70vh] space-y-2 overflow-y-auto text-sm">
           {uploads.length === 0 ? (
-            <li className="text-muted">No uploads yet.</li>
+            <li className="text-muted">
+              {listFilter === "hidden" ? "No hidden uploads." : "No uploads yet."}
+            </li>
           ) : (
-            uploads.map((item) => (
+            uploads.map((item) => {
+              const hidden = item.is_hidden === true || Boolean(item.hidden_at);
+              return (
               <li key={item.id} className="rounded-xl border border-line bg-canvas px-3 py-2">
                 <p className="font-semibold text-foreground">{item.title}</p>
                 <p className="text-xs text-muted">
                   {item.kind} · {item.status}
+                  {hidden ? " · hidden" : ""}
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <button type="button" className={ghostButton + " h-7 px-2 text-[11px]"} onClick={() => openEdit(item)}>
@@ -734,6 +788,13 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
                   </button>
                   <button
                     type="button"
+                    className={ghostButton + " h-7 px-2 text-[11px]"}
+                    onClick={() => void setUploadVisibility(item, hidden ? "show" : "hide")}
+                  >
+                    {hidden ? "Restore" : "Hide"}
+                  </button>
+                  <button
+                    type="button"
                     className="inline-flex h-7 items-center rounded-full border border-[#E11D2E]/45 px-2 text-[11px] font-semibold text-[#E11D2E] hover:bg-[#E11D2E]/10"
                     onClick={() => void deleteUpload(item)}
                   >
@@ -741,7 +802,8 @@ export function UploadsPanel({ hideMediaPreviews = false }: { hideMediaPreviews?
                   </button>
                 </div>
               </li>
-            ))
+              );
+            })
           )}
         </ul>
       </aside>

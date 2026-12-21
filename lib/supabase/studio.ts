@@ -28,6 +28,11 @@ import {
   type ProfilePatch,
   type ProfileRow,
 } from "@/lib/supabase/types";
+import {
+  applyPublicVisibilityFilterNoStatus,
+  filterPubliclyVisible,
+  withOptionalVisibility,
+} from "@/lib/visibility";
 
 function isMissingColumnError(message: string) {
   const lower = message.toLowerCase();
@@ -72,21 +77,30 @@ async function selectProfileAfterWrite(client: SupabaseClient, userId: string) {
 export async function fetchBeats(client: SupabaseClient): Promise<Beat[]> {
   const baseSelect =
     "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url";
-  const published = await client
-    .from("beats")
-    .select(`${baseSelect},is_published,sort_order`)
-    .eq("is_published", true)
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false });
-  if (!published.error) {
-    return (published.data ?? [])
-      .map(mapBeatRow)
-      .filter((beat) => Boolean(beat.audio) && !beat.audio.startsWith("/audio/"));
-  }
-  const { data, error } = await client.from("beats").select(baseSelect).order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? [])
-    .map(mapBeatRow)
+  const result = await withOptionalVisibility({
+    withVisibility: () =>
+      applyPublicVisibilityFilterNoStatus(
+        client
+          .from("beats")
+          .select(`${baseSelect},is_published,sort_order,is_hidden,hidden_at,deleted_at`)
+          .eq("is_published", true)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false }),
+      ),
+    withoutVisibility: async () => {
+      const published = await client
+        .from("beats")
+        .select(`${baseSelect},is_published,sort_order`)
+        .eq("is_published", true)
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false });
+      if (!published.error) return published;
+      return client.from("beats").select(baseSelect).order("created_at", { ascending: false });
+    },
+  });
+  if (result.error) throw new Error(result.error);
+  return filterPubliclyVisible(result.data)
+    .map((row) => mapBeatRow(row as Parameters<typeof mapBeatRow>[0]))
     .filter((beat) => Boolean(beat.audio) && !beat.audio.startsWith("/audio/"));
 }
 
@@ -420,15 +434,53 @@ export async function insertReaction(
 }
 
 export async function fetchPublishedReleases(client: SupabaseClient): Promise<VaultRelease[]> {
-  const { data, error } = await client
-    .from("releases")
-    .select(
-      "id,creator_id,title,type,cover_url,release_date,min_tier,is_published,attestation_hash,created_at,tracks(id,release_id,track_number,title,duration_sec,r2_audio_key,waveform_json,allow_offline_download,created_at)",
-    )
-    .eq("is_published", true)
-    .order("created_at", { ascending: false });
-  if (error) throw error;
-  return (data ?? []).map(mapReleaseRow);
+  const select =
+    "id,creator_id,title,type,cover_url,release_date,min_tier,is_published,attestation_hash,created_at,is_hidden,hidden_at,deleted_at,tracks(id,release_id,track_number,title,duration_sec,r2_audio_key,waveform_json,allow_offline_download,created_at,deleted_at)";
+  const selectCore =
+    "id,creator_id,title,type,cover_url,release_date,min_tier,is_published,attestation_hash,created_at,tracks(id,release_id,track_number,title,duration_sec,r2_audio_key,waveform_json,allow_offline_download,created_at)";
+
+  const result = await withOptionalVisibility({
+    withVisibility: () =>
+      applyPublicVisibilityFilterNoStatus(
+        client.from("releases").select(select).eq("is_published", true).order("created_at", {
+          ascending: false,
+        }),
+      ),
+    withoutVisibility: () =>
+      client.from("releases").select(selectCore).eq("is_published", true).order("created_at", {
+        ascending: false,
+      }),
+  });
+  if (result.error) throw new Error(result.error);
+
+  return filterPubliclyVisible(result.data).map((row) => {
+    const raw = row as {
+      id: string;
+      creator_id: string | null;
+      title: string;
+      type: VaultRelease["type"];
+      cover_url: string | null;
+      release_date: string | null;
+      min_tier: AccountTierId | string;
+      is_published: boolean;
+      attestation_hash: string | null;
+      created_at: string;
+      tracks?: Array<{
+        id: string;
+        release_id: string;
+        track_number: number;
+        title: string;
+        duration_sec: number | null;
+        r2_audio_key: string | null;
+        waveform_json: unknown;
+        allow_offline_download: boolean;
+        created_at: string;
+        deleted_at?: string | null;
+      }> | null;
+    };
+    const tracks = (raw.tracks ?? []).filter((track) => !track.deleted_at);
+    return mapReleaseRow({ ...raw, tracks });
+  });
 }
 
 function mapReleaseRow(row: {

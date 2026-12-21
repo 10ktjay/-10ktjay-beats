@@ -3,6 +3,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { upsertSubscriber } from "@/lib/newsletter-subscribers";
 import { extractR2Key, getSignedR2Url, publicUrlForKey, R2_SIGNED_DOWNLOAD_TTL_SECONDS } from "@/lib/r2";
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
+import { isPubliclyUnavailable } from "@/lib/visibility";
 
 function metaNumber(meta: Record<string, unknown>, key: string) {
   const n = typeof meta[key] === "number" ? meta[key] : Number(meta[key]);
@@ -32,13 +33,13 @@ export async function POST(request: Request) {
 
   const { data: row, error } = await admin
     .from("uploads")
-    .select("id,kind,title,metadata,r2_key,status")
+    .select("id,kind,title,metadata,r2_key,status,is_hidden,hidden_at,deleted_at")
     .eq("id", uploadId)
     .eq("status", "published")
     .maybeSingle();
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
-  if (!row || (row.kind !== "pack" && row.kind !== "vault")) {
+  if (!row || isPubliclyUnavailable(row) || (row.kind !== "pack" && row.kind !== "vault")) {
     return Response.json({ ok: false, error: "Freebie not found." }, { status: 404 });
   }
 

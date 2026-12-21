@@ -6,6 +6,13 @@ import { mapBeatRow } from "@/lib/supabase/mappers";
 import type { BeatRow } from "@/lib/supabase/types";
 import { publicUrlForKey, resolvePlayableUrl } from "@/lib/r2";
 import type { Beat, StorefrontPack, StorefrontPhoto } from "@/lib/types";
+import {
+  applyPublicVisibilityFilter,
+  applyPublicVisibilityFilterNoStatus,
+  filterPubliclyVisible,
+  withOptionalVisibility,
+  type VisibilityRow,
+} from "@/lib/visibility";
 
 export type StorefrontCatalog = {
   beats: Beat[];
@@ -24,7 +31,7 @@ type UploadRow = {
   status: string;
   sort_order: number | null;
   created_at: string;
-};
+} & VisibilityRow;
 
 function catalogClient() {
   return createServiceRoleClient() ?? createAdminClient();
@@ -123,38 +130,52 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
     return { beats: [], packs: [], photos: [] };
   }
 
-  // Core upload select first; sort_order is optional if that migration lags.
+  // Core upload select first; sort_order / visibility columns optional if migrations lag.
   const uploadSelectWithOrder =
-    "id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at";
-  const uploadSelectCore = "id,kind,title,metadata,r2_key,cover_url,preview_url,status,created_at";
+    "id,kind,title,metadata,r2_key,cover_url,preview_url,status,sort_order,created_at,is_hidden,hidden_at,deleted_at";
+  const uploadSelectCore =
+    "id,kind,title,metadata,r2_key,cover_url,preview_url,status,created_at";
 
-  let uploadRows: UploadRow[] | null = null;
-  const uploadsOrdered = await client
-    .from("uploads")
-    .select(uploadSelectWithOrder)
-    .eq("status", "published")
-    .order("sort_order", { ascending: true })
-    .order("created_at", { ascending: false })
-    .limit(200);
+  const uploadsResult = await withOptionalVisibility<UploadRow>({
+    withVisibility: () =>
+      applyPublicVisibilityFilter(
+        client
+          .from("uploads")
+          .select(uploadSelectWithOrder)
+          .eq("status", "published")
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false })
+          .limit(200),
+      ),
+    withoutVisibility: async () => {
+      const ordered = await client
+        .from("uploads")
+        .select(uploadSelectCore + ",sort_order")
+        .eq("status", "published")
+        .order("sort_order", { ascending: true })
+        .order("created_at", { ascending: false })
+        .limit(200);
+      if (!ordered.error) return ordered;
+      console.error("[storefront:uploads]", ordered.error.message);
+      return client
+        .from("uploads")
+        .select(uploadSelectCore)
+        .eq("status", "published")
+        .order("created_at", { ascending: false })
+        .limit(200);
+    },
+  });
 
-  if (!uploadsOrdered.error) {
-    uploadRows = (uploadsOrdered.data ?? []) as UploadRow[];
-  } else {
-    console.error("[storefront:uploads]", uploadsOrdered.error.message);
-    const uploadsFallback = await client
-      .from("uploads")
-      .select(uploadSelectCore)
-      .eq("status", "published")
-      .order("created_at", { ascending: false })
-      .limit(200);
-    if (uploadsFallback.error) {
-      console.error("[storefront:uploads:fallback]", uploadsFallback.error.message);
-    } else {
-      uploadRows = (uploadsFallback.data ?? []) as UploadRow[];
-    }
+  if (uploadsResult.error) {
+    console.error("[storefront:uploads]", uploadsResult.error);
+  }
+  if (uploadsResult.visibilityColumnMissing) {
+    console.error(
+      "[storefront:uploads] visibility columns missing — run PASTE_MEDIA_VISIBILITY.sql",
+    );
   }
 
-  const uploads = uploadRows ?? [];
+  const uploads = filterPubliclyVisible(uploadsResult.data);
   const beatUploads = uploads.filter((row) => row.kind === "beat");
   const packUploads = uploads.filter((row) => row.kind === "pack" || row.kind === "vault");
   const photoUploads = uploads.filter((row) => row.kind === "photo");
@@ -208,34 +229,47 @@ export async function loadStorefrontCatalog(): Promise<StorefrontCatalog> {
     // (preview_start_sec / preview_mode) are enriched separately so a lagging
     // PASTE_PREVIEW_CLIP_WINDOW.sql never empties the catalog.
     const beatSelectCore =
-      "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order";
+      "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order,is_hidden,hidden_at,deleted_at";
     const beatSelectMinimal =
       "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url";
 
-    let rows: BeatRow[] = [];
-    const publishedCore = await client
-      .from("beats")
-      .select(beatSelectCore)
-      .order("sort_order", { ascending: true })
-      .order("created_at", { ascending: false })
-      .limit(100)
-      .eq("is_published", true);
+    const beatsResult = await withOptionalVisibility<BeatRow & VisibilityRow>({
+      withVisibility: () =>
+        applyPublicVisibilityFilterNoStatus(
+          client
+            .from("beats")
+            .select(beatSelectCore)
+            .eq("is_published", true)
+            .order("sort_order", { ascending: true })
+            .order("created_at", { ascending: false })
+            .limit(100),
+        ),
+      withoutVisibility: async () => {
+        const publishedCore = await client
+          .from("beats")
+          .select(
+            "id,title,slug,genre,mood,bpm,key,created_at,price_basic,price_premium,price_exclusive,cover_url,preview_url,is_published,sort_order",
+          )
+          .eq("is_published", true)
+          .order("sort_order", { ascending: true })
+          .order("created_at", { ascending: false })
+          .limit(100);
+        if (!publishedCore.error) return publishedCore;
+        console.error("[storefront:beats]", publishedCore.error.message);
+        return client
+          .from("beats")
+          .select(beatSelectMinimal)
+          .order("created_at", { ascending: false })
+          .limit(100);
+      },
+    });
 
-    if (!publishedCore.error) {
-      rows = (publishedCore.data ?? []) as BeatRow[];
-    } else {
-      console.error("[storefront:beats]", publishedCore.error.message);
-      const fallback = await client
-        .from("beats")
-        .select(beatSelectMinimal)
-        .order("created_at", { ascending: false })
-        .limit(100);
-      if (fallback.error) {
-        console.error("[storefront:beats:fallback]", fallback.error.message);
-        throw fallback.error;
-      }
-      rows = (fallback.data ?? []) as BeatRow[];
+    if (beatsResult.error) {
+      console.error("[storefront:beats]", beatsResult.error);
+      throw new Error(beatsResult.error);
     }
+
+    let rows: BeatRow[] = filterPubliclyVisible(beatsResult.data) as BeatRow[];
 
     // Optional clip enrichment — tolerate missing columns/table lag.
     if (rows.length > 0) {
