@@ -1,12 +1,12 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { StudioAbstract } from "@/components/studio-abstract";
 import { cx } from "@/lib/format";
 
 /**
- * Lazy studio/gear showcase for /book.
- * Mobile + prefers-reduced-motion: static portrait fallback (no tilt / glint track).
+ * Lazy abstract studio showcase for /book (no face photo).
+ * Mobile + prefers-reduced-motion: static mesh/bars (no tilt).
  */
 export function StudioShowcase() {
   const rootRef = useRef<HTMLElement | null>(null);
@@ -65,7 +65,7 @@ export function StudioShowcase() {
     >
       <span className="glass-glint-layer" aria-hidden="true" />
       <div
-        className="relative aspect-[16/10] w-full sm:aspect-[5/3]"
+        className="relative aspect-[16/10] w-full bg-[#0D0D0D] sm:aspect-[5/3]"
         style={
           interactive
             ? {
@@ -76,15 +76,7 @@ export function StudioShowcase() {
             : undefined
         }
       >
-        <Image
-          src="/images/owner-portrait.jpg"
-          alt=""
-          fill
-          sizes="(max-width: 768px) 100vw, 420px"
-          className="object-cover object-center opacity-90"
-          priority={false}
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-[#0D0D0D] via-[#0D0D0D]/35 to-transparent" />
+        <StudioAbstract compact />
         <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5">
           <p className="micro-label">Remote studio</p>
           <p className="mt-1 font-display text-lg font-bold tracking-[-0.02em] text-white">

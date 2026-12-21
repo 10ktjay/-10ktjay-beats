@@ -356,6 +356,51 @@ input:-webkit-autofill {
   pointer-events: none;
 }
 
+/* Face-free studio abstract (hero + /book showcase) */
+.studio-abstract {
+  background: #0d0d0d;
+}
+
+.studio-abstract-mesh {
+  background:
+    radial-gradient(ellipse 80% 60% at 20% 30%, rgba(225, 29, 46, 0.22), transparent 58%),
+    radial-gradient(ellipse 70% 50% at 85% 20%, rgba(158, 16, 50, 0.18), transparent 52%),
+    radial-gradient(ellipse 50% 40% at 55% 85%, rgba(225, 29, 46, 0.1), transparent 55%),
+    linear-gradient(160deg, #0d0d0d 0%, #121218 45%, #0a0a0c 100%);
+}
+
+.studio-abstract-glow {
+  border-radius: 999px;
+  filter: blur(48px);
+  opacity: 0.55;
+}
+
+.studio-abstract-glow-a {
+  top: 8%;
+  left: 12%;
+  width: min(42vw, 280px);
+  height: min(42vw, 280px);
+  background: rgba(225, 29, 46, 0.35);
+}
+
+.studio-abstract-glow-b {
+  right: 8%;
+  bottom: 18%;
+  width: min(36vw, 220px);
+  height: min(36vw, 220px);
+  background: rgba(158, 16, 50, 0.28);
+}
+
+.studio-abstract-bar {
+  width: clamp(0.28rem, 1vw, 0.55rem);
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e11d2e 0%, #9e1032 55%, #4a0516 100%);
+  opacity: 0.55;
+  transform-origin: bottom center;
+  animation: wave-breathe 3.4s ease-in-out infinite;
+  will-change: transform;
+}
+
 .hero-wave {
   display: flex;
   align-items: flex-end;
@@ -670,7 +715,8 @@ input:-webkit-autofill {
   .pulse-ring,
   .faq-panel,
   .tt-platter.is-spinning,
-  .hero-wave span {
+  .hero-wave span,
+  .studio-abstract-bar {
     animation: none !important;
   }
 

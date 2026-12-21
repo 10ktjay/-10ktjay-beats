@@ -1,12 +1,13 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, type ReactNode } from "react";
+import { StudioAbstract } from "@/components/studio-abstract";
 import { cx } from "@/lib/format";
 
 /**
- * Scroll-linked hero: studio background scales/fades into copy.
+ * Scroll-linked hero: abstract studio BG scales/fades into copy.
  * Sets --hero-y, --hero-scale, --hero-opacity. Disabled under prefers-reduced-motion.
+ * No face photography — portrait lives on Contact only.
  */
 export function HeroScroll({
   children,
@@ -35,7 +36,6 @@ export function HeroScroll({
       ticking = false;
       const y = Math.min(Math.max(window.scrollY, 0), 380);
       const t = y / 380;
-      /* GPU-friendly CSS vars only — no layout thrash */
       node.style.setProperty("--hero-y", `${(y * 0.26).toFixed(1)}px`);
       node.style.setProperty("--hero-scale", `${(1.07 - t * 0.09).toFixed(4)}`);
       node.style.setProperty("--hero-opacity", `${Math.max(0.32, 1 - t * 0.78).toFixed(3)}`);
@@ -56,17 +56,8 @@ export function HeroScroll({
   return (
     <section ref={ref} className={cx("hero-scroll", className)}>
       {showStudio ? (
-        <div className="hero-studio pointer-events-none absolute inset-0" aria-hidden="true">
-          <Image
-            src="/images/owner-portrait.jpg"
-            alt=""
-            fill
-            priority
-            sizes="100vw"
-            className="object-cover object-[center_22%] opacity-[0.34] sm:object-center"
-          />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#050507]/55 via-[#0D0D0D]/72 to-[#050507]" />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0D0D0D]/85 via-transparent to-[#0D0D0D]/55" />
+        <div className="hero-studio absolute inset-0" aria-hidden="true">
+          <StudioAbstract />
         </div>
       ) : null}
       {children}

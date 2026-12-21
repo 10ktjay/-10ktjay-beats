@@ -57,8 +57,10 @@ Do not introduce a second brand color. Gold / studio CSS aliases map to crimson 
 
 ## Showcase (/book)
 
-- Desktop: lazy interactive studio panel (idle-enabled tilt).
-- Mobile + `prefers-reduced-motion`: **static** portrait (or muted video asset when present) — no tilt.
+- Desktop: lazy interactive **abstract** studio panel (idle-enabled tilt) — red radials, EQ bars, waveform mesh. **No face photography** on `/` or `/book`; portrait remains on Contact only (`StudioAbstract`).
+- Mobile + `prefers-reduced-motion`: static abstract fallback — no tilt.
+- Mixing tab: Dual-Deck A/B Monitor sits under the Book Me hero/tabs, above mix/clip compare and prep.
+- Video tab: Recent work TV sits under hero/tabs, above pricing/compare and the booking form.
 
 ## Implementation map
 

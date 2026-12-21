@@ -149,23 +149,6 @@ export function HomeStore() {
 
       {sectionVisible("hero") ? (
       <HeroScroll className="relative overflow-hidden border-b border-white/[0.08]">
-        <div className="ambient-red absolute inset-0" aria-hidden="true" />
-        <div
-          className="hero-scroll-layer pointer-events-none absolute inset-x-0 bottom-0 hidden h-[48%] px-2 sm:block sm:px-8"
-          aria-hidden="true"
-        >
-          <div className="hero-wave mx-auto max-w-5xl">
-            {Array.from({ length: 18 }, (_, index) => (
-              <span
-                key={index}
-                style={{
-                  height: `${28 + ((index * 37) % 72)}%`,
-                  animationDelay: `${(index % 9) * 0.18}s`,
-                }}
-              />
-            ))}
-          </div>
-        </div>
         <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
           <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
           <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">

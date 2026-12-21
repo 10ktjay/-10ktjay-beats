@@ -314,6 +314,27 @@ function BookStudioInner() {
 
       <div id="book-packages" className="scroll-mt-24" />
 
+      {/* Players sit under Book Me hero / tabs — above compare, prep, and form */}
+      {tab === "mix" ? (
+        <div className="mt-8">
+          <ABPlayer />
+        </div>
+      ) : (
+        <div className="mt-8">
+          <h2 className="font-display text-lg font-semibold text-foreground">Recent work samples</h2>
+          <p className="mt-1 text-sm text-secondary">
+            Remote editing only — Short-Form Clips, Visualizer / Lyric Video, and Video Editing &amp; Color Grade using
+            your footage.
+          </p>
+          <VideoPreviewShowcase
+            onBookStyle={(nextPackageId) => {
+              setPackageId(nextPackageId);
+              document.getElementById("book-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
+        </div>
+      )}
+
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)] lg:items-start">
         <Reveal delayMs={40}>
           <PackageComparison
@@ -353,8 +374,7 @@ function BookStudioInner() {
             </ul>
           </div>
 
-          <div className="mt-6 space-y-4">
-            <ABPlayer />
+          <div className="mt-6">
             <PackageTable
               items={mixPackages.length ? mixPackages : PACKAGES}
               selectedId={packageId}
@@ -365,20 +385,7 @@ function BookStudioInner() {
       ) : (
         <>
           <div className="mt-6">
-            <h2 className="font-display text-lg font-semibold text-foreground">Video Production &amp; Clips</h2>
-            <p className="mt-1 text-sm text-secondary">
-              Remote editing only — Short-Form Clips (tiered), Visualizer / Lyric Video, and Video Editing &amp; Color
-              Grade using your footage.
-            </p>
-
-            <VideoPreviewShowcase
-              onBookStyle={(nextPackageId) => {
-                setPackageId(nextPackageId);
-                document.getElementById("book-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
-              }}
-            />
-
-            <h3 className="mt-5 text-sm font-semibold tracking-wide text-gold uppercase">Short-Form Clips</h3>
+            <h3 className="mt-0 text-sm font-semibold tracking-wide text-gold uppercase">Short-Form Clips</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {(clipPackages.length ? clipPackages : CLIP_PACKAGES).map((item) => (
                 <PackageCard
