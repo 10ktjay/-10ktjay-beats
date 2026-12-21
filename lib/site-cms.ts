@@ -169,7 +169,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   hero_headline: "10K UNDERGROUNDMIX",
   hero_subheadline:
     "Lease beats with clear tiers, or book mix/master and video clips — pricing up front, stems when you need them.",
-  hero_cta: "Shop leases",
+  hero_cta: "Shop beats",
   newsletter_title: "Don't miss a drop",
   newsletter_body: "Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.",
   legal_entity: "10K UNDERGROUNDMIX",

@@ -153,7 +153,7 @@ export function HomeStore() {
                     href="/beats"
                     className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white active:scale-[0.98] sm:px-5"
                   >
-                    {settings.hero_cta || "Shop leases"}
+                    {settings.hero_cta || "Shop beats"}
                   </Link>
                 </div>
               </Reveal>
