@@ -1,27 +1,48 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { MapContainer, Marker, TileLayer, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import type { MapArtist } from "@/lib/types";
 
-const pinIcon = L.divIcon({
-  className: "amber-pin",
-  html: '<span class="pin-glow"></span><span class="pin-core"></span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-});
-
-const activeIcon = L.divIcon({
-  className: "amber-pin is-active",
-  html: '<span class="pin-glow"></span><span class="pin-core"></span>',
-  iconSize: [28, 28],
-  iconAnchor: [14, 14],
-});
-
 /** Free OpenStreetMap raster tiles — no API key. Dark styling via CSS filter. */
 const OSM_TILES = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+function isFiniteCoord(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+function hasPlottableCoords(artist: MapArtist) {
+  return (
+    isFiniteCoord(artist.lat) &&
+    isFiniteCoord(artist.lng) &&
+    artist.lat >= -90 &&
+    artist.lat <= 90 &&
+    artist.lng >= -180 &&
+    artist.lng <= 180
+  );
+}
+
+function usePinIcons() {
+  return useMemo(
+    () => ({
+      pin: L.divIcon({
+        className: "amber-pin",
+        html: '<span class="pin-glow"></span><span class="pin-core"></span>',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      }),
+      active: L.divIcon({
+        className: "amber-pin is-active",
+        html: '<span class="pin-glow"></span><span class="pin-core"></span>',
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+      }),
+    }),
+    [],
+  );
+}
 
 function FlyTo({
   artist,
@@ -32,7 +53,7 @@ function FlyTo({
 }) {
   const map = useMap();
   useEffect(() => {
-    if (!artist) return;
+    if (!artist || !hasPlottableCoords(artist)) return;
     const zoom = focusZoom ?? Math.max(map.getZoom(), 5);
     map.flyTo([artist.lat, artist.lng], zoom, { duration: 0.6 });
   }, [artist, focusZoom, map]);
@@ -43,7 +64,13 @@ function FlyTo({
 function InvalidateOnMount() {
   const map = useMap();
   useEffect(() => {
-    const run = () => map.invalidateSize({ pan: false });
+    const run = () => {
+      try {
+        map.invalidateSize({ pan: false });
+      } catch {
+        /* map may already be torn down */
+      }
+    };
     run();
     const t1 = window.setTimeout(run, 100);
     const t2 = window.setTimeout(run, 400);
@@ -75,8 +102,27 @@ export default function LiveMap({
   onSelect: (id: string) => void;
   focusZoom?: number;
 }) {
-  const selected = artists.find((artist) => artist.id === selectedId) ?? null;
-  const initial = selected ?? artists[0] ?? null;
+  // Client-only gate: avoids Leaflet touching window/document during SSR/hydration.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const icons = usePinIcons();
+  const plottable = useMemo(
+    () => (Array.isArray(artists) ? artists.filter(hasPlottableCoords) : []),
+    [artists],
+  );
+  const selected = plottable.find((artist) => artist.id === selectedId) ?? null;
+  const initial = selected ?? plottable[0] ?? null;
+
+  if (!mounted) {
+    return (
+      <div className="grid h-full place-items-center text-sm text-muted" style={{ background: "#0d0d0d" }}>
+        Loading map…
+      </div>
+    );
+  }
 
   return (
     <MapContainer
@@ -95,11 +141,11 @@ export default function LiveMap({
       />
       <InvalidateOnMount />
       <FlyTo artist={selected} focusZoom={focusZoom} />
-      {artists.map((artist) => (
+      {plottable.map((artist) => (
         <Marker
           key={artist.id}
           position={[artist.lat, artist.lng]}
-          icon={artist.id === selectedId ? activeIcon : pinIcon}
+          icon={artist.id === selectedId ? icons.active : icons.pin}
           eventHandlers={{ click: () => onSelect(artist.id) }}
           title={artist.name}
         />

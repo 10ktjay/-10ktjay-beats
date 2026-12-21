@@ -8,8 +8,9 @@ import { ghostButton, primaryButton } from "@/components/ui";
 
 function identity(item: MediaAttachment) {
   if (item.r2_key) return `key:${item.r2_key}`;
-  if (item.url.startsWith("r2://")) return `key:${item.url.slice(5)}`;
-  return `url:${item.url}`;
+  const url = typeof item.url === "string" ? item.url : "";
+  if (url.startsWith("r2://")) return `key:${url.slice(5)}`;
+  return `url:${url || "missing"}`;
 }
 
 function uniqueMedia(media: MediaAttachment[]) {
@@ -25,7 +26,10 @@ function uniqueMedia(media: MediaAttachment[]) {
 }
 
 export function MediaStage({ media }: { media: MediaAttachment[] }) {
-  const items = useMemo(() => uniqueMedia(media), [media]);
+  const items = useMemo(
+    () => uniqueMedia(Array.isArray(media) ? media.filter((item) => item && typeof item.url === "string") : []),
+    [media],
+  );
 
   if (!items.length) {
     return (
@@ -40,7 +44,11 @@ export function MediaStage({ media }: { media: MediaAttachment[] }) {
       {items.map((item, index) => {
         const key = `${item.type}-${index}-${identity(item)}`;
         if (item.type === "audio") {
-          const playable = Boolean(item.url) && /^https?:\/\//i.test(item.url) && !item.url.startsWith("r2://");
+          const playable =
+            Boolean(item.url) &&
+            typeof item.url === "string" &&
+            /^https?:\/\//i.test(item.url) &&
+            !item.url.startsWith("r2://");
           return (
             <div key={key} className="rounded-xl border border-white/12 bg-[#0f0f13]/80 p-2 backdrop-blur-xl">
               {playable ? (

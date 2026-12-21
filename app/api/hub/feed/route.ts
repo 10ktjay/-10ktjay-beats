@@ -2,6 +2,7 @@ import { connection } from "next/server";
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 import {
+  coerceCoord,
   hubPinIsCompleted,
   mergeReactionMedia,
   parseMediaAttachments,
@@ -70,29 +71,40 @@ export async function GET(request: Request) {
       warnings.push("reactions.is_hidden missing — showing all consenting reactions until hide migration runs.");
     }
     for (const row of result.data) {
-      const media = await resolveMediaAttachments(mergeReactionMedia(row.media_attachments, row.track_url));
-      const rawStatus = (row.status as string | null) ?? "Queued";
-      const completedAt = (row.completed_at as string | null) ?? null;
-      const pin: HubPin = {
-        id: row.id as string,
-        kind: "reaction",
-        title: (row.track_title as string | null) ?? "Untitled",
-        body: (row.bio as string | null) ?? "",
-        authorName: (row.artist_name as string | null) ?? null,
-        locationText: ((row.location_text as string | null) || (row.location as string | null) || "") as string,
-        lat: (row.lat as number | null) ?? null,
-        lng: (row.lng as number | null) ?? null,
-        handle: (row.social_handle as string | null) ?? null,
-        media,
-        status: rawStatus,
-        createdAt: (row.created_at as string | null) ?? "",
-        completedAt,
-        isHidden: false,
-      };
-      if (hubPinIsCompleted(pin)) {
-        pin.status = "completed";
+      try {
+        if (!row?.id) continue;
+        const media = await resolveMediaAttachments(
+          mergeReactionMedia(row.media_attachments, row.track_url),
+        ).catch(() => [] as HubPin["media"]);
+        const rawStatus = (row.status as string | null) ?? "Queued";
+        const completedAt = (row.completed_at as string | null) ?? null;
+        const pin: HubPin = {
+          id: String(row.id),
+          kind: "reaction",
+          title: (row.track_title as string | null) ?? "Untitled",
+          body: (row.bio as string | null) ?? "",
+          authorName: (row.artist_name as string | null) ?? null,
+          locationText: ((row.location_text as string | null) || (row.location as string | null) || "") as string,
+          lat: coerceCoord(row.lat),
+          lng: coerceCoord(row.lng),
+          handle: (row.social_handle as string | null) ?? null,
+          media: Array.isArray(media) ? media : [],
+          status: rawStatus,
+          createdAt: (row.created_at as string | null) ?? "",
+          completedAt,
+          isHidden: false,
+        };
+        if (hubPinIsCompleted(pin)) {
+          pin.status = "completed";
+        }
+        pins.push(pin);
+      } catch (err) {
+        errors.push(
+          `reactions:${String((row as { id?: string })?.id ?? "?")}: ${
+            err instanceof Error ? err.message : "row skipped"
+          }`,
+        );
       }
-      pins.push(pin);
     }
   }
 
@@ -120,27 +132,39 @@ export async function GET(request: Request) {
       warnings.push("qa_questions.is_hidden missing — showing answered Q&A until hide migration runs.");
     }
     for (const row of result.data) {
-      const pin: HubPin = {
-        id: row.id as string,
-        kind: "qa",
-        title: (row.topic as string | null) ?? "Q&A",
-        body: `${row.question ?? ""}${row.answer ? `\n\n${row.answer}` : ""}`,
-        authorName: row.show_name === false ? null : ((row.author_name as string | null) ?? null),
-        locationText: (row.location_text as string | null) ?? "",
-        lat: (row.lat as number | null) ?? null,
-        lng: (row.lng as number | null) ?? null,
-        topic: (row.topic as string | null) ?? null,
-        media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
-        status: (row.status as string | null) ?? "answered",
-        createdAt: (row.created_at as string | null) ?? "",
-        completedAt: (row.completed_at as string | null) ?? null,
-        isHidden: false,
-      };
-      if (hubPinIsCompleted(pin) || pin.status === "answered") {
-        // answered counts as completed for the public badge
-        if (pin.status === "completed" || pin.completedAt) pin.status = "completed";
+      try {
+        if (!row?.id) continue;
+        const media = await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)).catch(
+          () => [] as HubPin["media"],
+        );
+        const pin: HubPin = {
+          id: String(row.id),
+          kind: "qa",
+          title: (row.topic as string | null) ?? "Q&A",
+          body: `${row.question ?? ""}${row.answer ? `\n\n${row.answer}` : ""}`,
+          authorName: row.show_name === false ? null : ((row.author_name as string | null) ?? null),
+          locationText: (row.location_text as string | null) ?? "",
+          lat: coerceCoord(row.lat),
+          lng: coerceCoord(row.lng),
+          topic: (row.topic as string | null) ?? null,
+          media: Array.isArray(media) ? media : [],
+          status: (row.status as string | null) ?? "answered",
+          createdAt: (row.created_at as string | null) ?? "",
+          completedAt: (row.completed_at as string | null) ?? null,
+          isHidden: false,
+        };
+        if (hubPinIsCompleted(pin) || pin.status === "answered") {
+          // answered counts as completed for the public badge
+          if (pin.status === "completed" || pin.completedAt) pin.status = "completed";
+        }
+        pins.push(pin);
+      } catch (err) {
+        errors.push(
+          `qa:${String((row as { id?: string })?.id ?? "?")}: ${
+            err instanceof Error ? err.message : "row skipped"
+          }`,
+        );
       }
-      pins.push(pin);
     }
   }
 
@@ -167,24 +191,36 @@ export async function GET(request: Request) {
       warnings.push("anonymous_stories.is_hidden missing — showing approved stories until hide migration runs.");
     }
     for (const row of result.data) {
-      const pin: HubPin = {
-        id: row.id as string,
-        kind: "story",
-        title: (row.topic as string | null) || "Story",
-        body: (row.story_text as string | null) ?? "",
-        authorName: row.show_name ? ((row.author_name as string | null) ?? null) : null,
-        locationText: (row.location_text as string | null) ?? "",
-        lat: (row.lat as number | null) ?? null,
-        lng: (row.lng as number | null) ?? null,
-        topic: (row.topic as string | null) ?? null,
-        media: await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)),
-        status: (row.status as string | null) ?? "approved",
-        createdAt: (row.created_at as string | null) ?? "",
-        completedAt: (row.completed_at as string | null) ?? null,
-        isHidden: false,
-      };
-      if (hubPinIsCompleted(pin)) pin.status = "completed";
-      pins.push(pin);
+      try {
+        if (!row?.id) continue;
+        const media = await resolveMediaAttachments(parseMediaAttachments(row.media_attachments)).catch(
+          () => [] as HubPin["media"],
+        );
+        const pin: HubPin = {
+          id: String(row.id),
+          kind: "story",
+          title: (row.topic as string | null) || "Story",
+          body: (row.story_text as string | null) ?? "",
+          authorName: row.show_name ? ((row.author_name as string | null) ?? null) : null,
+          locationText: (row.location_text as string | null) ?? "",
+          lat: coerceCoord(row.lat),
+          lng: coerceCoord(row.lng),
+          topic: (row.topic as string | null) ?? null,
+          media: Array.isArray(media) ? media : [],
+          status: (row.status as string | null) ?? "approved",
+          createdAt: (row.created_at as string | null) ?? "",
+          completedAt: (row.completed_at as string | null) ?? null,
+          isHidden: false,
+        };
+        if (hubPinIsCompleted(pin)) pin.status = "completed";
+        pins.push(pin);
+      } catch (err) {
+        errors.push(
+          `stories:${String((row as { id?: string })?.id ?? "?")}: ${
+            err instanceof Error ? err.message : "row skipped"
+          }`,
+        );
+      }
     }
   }
 
@@ -203,12 +239,13 @@ export async function GET(request: Request) {
   });
 }
 
-/** Staging leftovers like title/author "Test" — hide from public feed until moderated. */
+/** Staging leftovers like title/author "Test" — hide from public feed until moderated.
+ *  Do not treat legitimate titles like "Text" as smoke tests. */
 function isSmokeTestPin(pin: HubPin) {
-  const title = pin.title.trim().toLowerCase();
+  const title = (pin.title ?? "").trim().toLowerCase();
   const author = (pin.authorName ?? "").trim().toLowerCase();
   const body = (pin.body ?? "").trim().toLowerCase();
-  if ((title === "test" || title === "text") && (author === "test" || author === "text")) return true;
+  if (title === "test" && (author === "test" || author === "")) return true;
   if (title === "test" && body === "test") return true;
   return false;
 }

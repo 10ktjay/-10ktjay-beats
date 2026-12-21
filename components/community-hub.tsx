@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
+import { Suspense, startTransition, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
 import { hubPinIsCompleted, hubPinToMapArtist, kindLabel, type HubKind, type HubPin } from "@/lib/hub";
@@ -11,6 +11,7 @@ import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 import { LocationAutocomplete, type LocationValue } from "@/components/location-autocomplete";
 import { LinkLivePreview } from "@/components/link-live-preview";
 import { MediaStage } from "@/components/media-stage";
+import { SoftErrorBoundary } from "@/components/soft-error-boundary";
 
 const LiveMap = dynamic(() => import("@/components/live-map"), {
   ssr: false,
@@ -81,8 +82,20 @@ function CommunityHubInner() {
           );
           return;
         }
-        setPins(data.pins ?? []);
-        if (data.pins?.[0]) setSelectedId(`${data.pins[0].kind}:${data.pins[0].id}`);
+        const nextPins = (data.pins ?? [])
+          .filter((pin): pin is HubPin => Boolean(pin?.id && pin?.kind))
+          .map((pin) => ({
+            ...pin,
+            title: pin.title ?? "Untitled",
+            body: pin.body ?? "",
+            locationText: pin.locationText ?? "",
+            media: Array.isArray(pin.media) ? pin.media : [],
+            status: pin.status ?? "",
+            createdAt: pin.createdAt ?? "",
+          }));
+        setPins(nextPins);
+        if (nextPins[0]) setSelectedId(`${nextPins[0].kind}:${nextPins[0].id}`);
+        else setSelectedId(null);
         const notes = [...(data.warnings ?? []), ...(data.partialErrors ?? [])];
         if (notes.length) setFeedWarning(notes.join(" · "));
       })
@@ -99,19 +112,36 @@ function CommunityHubInner() {
 
   const mapArtists = useMemo(() => {
     // Never fall back to catalog demo artists on the public map.
-    return pins
-      .map(hubPinToMapArtist)
-      .filter(Boolean) as NonNullable<ReturnType<typeof hubPinToMapArtist>>[];
+    // Skip any pin that throws or lacks finite coords — one bad row must not crash /react.
+    const out: NonNullable<ReturnType<typeof hubPinToMapArtist>>[] = [];
+    for (const pin of pins) {
+      try {
+        const artist = hubPinToMapArtist(pin);
+        if (artist) out.push(artist);
+      } catch {
+        /* skip */
+      }
+    }
+    return out;
   }, [pins]);
 
   const selectedPin = pins.find((pin) => `${pin.kind}:${pin.id}` === selectedId) ?? null;
+  const selectedMedia = Array.isArray(selectedPin?.media) ? selectedPin.media : [];
 
   function setTab(next: TabId) {
-    const params = new URLSearchParams(searchParams.toString());
-    if (next === "submit") params.delete("tab");
-    else params.set("tab", next);
-    const query = params.toString();
-    router.replace(query ? `/react?${query}` : "/react");
+    startTransition(() => {
+      const params = new URLSearchParams(searchParams.toString());
+      if (next === "submit") params.delete("tab");
+      else params.set("tab", next);
+      const query = params.toString();
+      router.replace(query ? `/react?${query}` : "/react");
+    });
+  }
+
+  function setFilter(next: MapFilter) {
+    startTransition(() => {
+      setMapFilter(next);
+    });
   }
 
   return (
@@ -146,7 +176,7 @@ function CommunityHubInner() {
             <button
               key={item.id}
               type="button"
-              onClick={() => setMapFilter(item.id)}
+              onClick={() => setFilter(item.id)}
               className={cx(
                 "rounded-full border px-3 py-1 text-xs font-semibold",
                 mapFilter === item.id ? "border-gold bg-gold text-white" : "border-line text-secondary",
@@ -158,12 +188,15 @@ function CommunityHubInner() {
         </div>
         <div className="grid gap-0 lg:grid-cols-[minmax(0,1fr)_300px]">
           <div className="h-[22rem] lg:h-[28rem]">
-            <LiveMap
-              artists={mapArtists}
-              selectedId={selectedId ?? mapArtists[0]?.id ?? null}
-              onSelect={setSelectedId}
-              focusZoom={selectedPin ? 5 : 4}
-            />
+            <SoftErrorBoundary key={`map-${mapFilter}`} label="react-map">
+              <LiveMap
+                key={mapFilter}
+                artists={mapArtists}
+                selectedId={selectedId ?? mapArtists[0]?.id ?? null}
+                onSelect={setSelectedId}
+                focusZoom={selectedPin && mapArtists.some((a) => a.id === `${selectedPin.kind}:${selectedPin.id}`) ? 5 : 4}
+              />
+            </SoftErrorBoundary>
           </div>
           <aside className="border-t border-line p-4 lg:border-t-0 lg:border-l">
             {selectedPin ? (
@@ -178,11 +211,15 @@ function CommunityHubInner() {
                     </span>
                   ) : null}
                 </div>
-                <h2 className="font-display text-xl font-semibold text-foreground">{selectedPin.title}</h2>
+                <h2 className="font-display text-xl font-semibold text-foreground">
+                  {selectedPin.title || "Untitled"}
+                </h2>
                 <p className="text-xs text-muted">{selectedPin.locationText || "No location"}</p>
-                <p className="text-sm leading-6 text-secondary line-clamp-6">{selectedPin.body}</p>
+                <p className="text-sm leading-6 text-secondary line-clamp-6">{selectedPin.body || ""}</p>
                 <p className="text-xs text-muted">{selectedPin.authorName || "Anonymous"}</p>
-                <MediaStage media={selectedPin.media.slice(0, 2)} />
+                <SoftErrorBoundary label="react-media">
+                  <MediaStage media={selectedMedia.slice(0, 2)} />
+                </SoftErrorBoundary>
               </div>
             ) : (
               <p className="text-sm text-muted">Select a pin to preview the submission.</p>
@@ -255,9 +292,11 @@ function HubFeed({ pins, onSelect }: { pins: HubPin[]; onSelect: (pin: HubPin) =
               <p className="mt-2 text-xs text-muted">
                 {pin.authorName || "Anonymous"} · {pin.locationText || "—"}
               </p>
-              {pin.media?.length ? (
+              {Array.isArray(pin.media) && pin.media.length ? (
                 <div className="mt-3" onClick={(event) => event.stopPropagation()}>
-                  <MediaStage media={pin.media.slice(0, 1)} />
+                  <SoftErrorBoundary label="feed-media">
+                    <MediaStage media={pin.media.slice(0, 1)} />
+                  </SoftErrorBoundary>
                 </div>
               ) : null}
             </button>

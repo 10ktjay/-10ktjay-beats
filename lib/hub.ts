@@ -109,19 +109,40 @@ export function mergeReactionMedia(
   return dedupeMediaAttachments(media);
 }
 
+/** Coerce DB/JSON coords to a finite number, or null when unusable. */
+export function coerceCoord(value: unknown): number | null {
+  if (value == null || value === "") return null;
+  const n = typeof value === "number" ? value : Number(value);
+  return Number.isFinite(n) ? n : null;
+}
+
+export function hasValidMapCoords(lat: unknown, lng: unknown): boolean {
+  const la = coerceCoord(lat);
+  const ln = coerceCoord(lng);
+  if (la == null || ln == null) return false;
+  return la >= -90 && la <= 90 && ln >= -180 && ln <= 180;
+}
+
 /** Resolve r2:// keys / missing public URLs into playable http(s) URLs. */
 export async function resolveMediaAttachments(media: MediaAttachment[]): Promise<MediaAttachment[]> {
+  const list = Array.isArray(media) ? media : [];
   const resolved = await Promise.all(
-    media.map(async (item) => {
-      if (item.type === "link" && /^https?:\/\//i.test(item.url) && !item.url.startsWith("r2://")) {
-        return item;
+    list.map(async (item) => {
+      try {
+        if (!item || typeof item.url !== "string" || !item.url) return null;
+        if (item.type === "link" && /^https?:\/\//i.test(item.url) && !item.url.startsWith("r2://")) {
+          return item;
+        }
+        const url = await resolvePlayableUrl(item.url, item.r2_key);
+        if (!url) return item;
+        return { ...item, url };
+      } catch {
+        // One bad audio/video URL must never fail the whole feed.
+        return item && typeof item.url === "string" ? item : null;
       }
-      const url = await resolvePlayableUrl(item.url, item.r2_key);
-      if (!url) return item;
-      return { ...item, url };
     }),
   );
-  return dedupeMediaAttachments(resolved);
+  return dedupeMediaAttachments(resolved.filter((item): item is MediaAttachment => Boolean(item)));
 }
 
 export function hubPinIsCompleted(pin: HubPin) {
@@ -130,20 +151,26 @@ export function hubPinIsCompleted(pin: HubPin) {
 }
 
 export function hubPinToMapArtist(pin: HubPin): MapArtist | null {
-  if (pin.lat == null || pin.lng == null) return null;
-  const [city, ...rest] = pin.locationText.split(",").map((part) => part.trim());
+  if (!pin?.id || !pin.kind) return null;
+  const lat = coerceCoord(pin.lat);
+  const lng = coerceCoord(pin.lng);
+  if (!hasValidMapCoords(lat, lng) || lat == null || lng == null) return null;
+  const locationText = typeof pin.locationText === "string" ? pin.locationText : "";
+  const [city, ...rest] = locationText.split(",").map((part) => part.trim());
   const completed = hubPinIsCompleted(pin);
+  const body = typeof pin.body === "string" ? pin.body : "";
+  const title = typeof pin.title === "string" && pin.title.trim() ? pin.title : "Untitled";
   return {
     id: `${pin.kind}:${pin.id}`,
-    name: pin.authorName || (pin.kind === "story" ? "Anonymous" : pin.title),
+    name: pin.authorName || (pin.kind === "story" ? "Anonymous" : title),
     city: city || "Unknown",
     region: rest.join(", ") || pin.kind,
-    lat: pin.lat,
-    lng: pin.lng,
-    bio: pin.body.slice(0, 180),
+    lat,
+    lng,
+    bio: body.slice(0, 180),
     platform: "Instagram",
     handle: pin.handle || "@hub",
-    track: pin.title,
+    track: title,
     status: completed
       ? "Completed"
       : pin.kind === "reaction"
