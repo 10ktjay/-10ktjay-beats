@@ -11,6 +11,7 @@ import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { markNewsletterPromoUsed } from "@/lib/newsletter-promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import { incrementStudioPromoUses } from "@/lib/studio-promo";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
 import type { LicenseId } from "@/lib/types";
@@ -211,28 +212,38 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     const artistName = legalName || buyerEmail.split("@")[0] || "Licensee";
     const siteUrl = getConfiguredSiteUrl();
 
-    // Mark newsletter one-time codes used only after successful payment.
-    if (promoCode) {
-      await markNewsletterPromoUsed(promoCode).catch((err) =>
-        console.error("[newsletter-promo] mark used", err instanceof Error ? err.message : err),
-      );
-    }
-
+    let orderCreated = false;
     if (admin && userId) {
-      await insertOrder(admin, {
+      const inserted = await insertOrder(admin, {
         userId,
         orderNumber,
         items: labels,
         totalAmount: total,
         status: "paid",
       });
-      await insertActivity(admin, userId, {
-        kind: "order",
-        title: `Order ${orderNumber} paid`,
-        detail: `${labels.join(" · ")} · $${total.toFixed(2)}`,
-      }).catch(() => undefined);
+      orderCreated = inserted.created;
+      if (inserted.created) {
+        await insertActivity(admin, userId, {
+          kind: "order",
+          title: `Order ${orderNumber} paid`,
+          detail: `${labels.join(" · ")} · $${total.toFixed(2)}`,
+        }).catch(() => undefined);
+      }
     } else if (!admin) {
       console.info("[stripe:webhook] Supabase not configured — skipped cart persistence");
+    }
+
+    // Newsletter mark-used is idempotent; studio uses_count only bumps on first order insert.
+    if (promoCode) {
+      await markNewsletterPromoUsed(promoCode).catch((err) =>
+        console.error("[newsletter-promo] mark used", err instanceof Error ? err.message : err),
+      );
+    }
+    const studioPromoId = session.metadata?.studioPromoId || "";
+    if (studioPromoId && (orderCreated || !userId)) {
+      await incrementStudioPromoUses(studioPromoId).catch((err) =>
+        console.error("[studio-promo] mark used", err instanceof Error ? err.message : err),
+      );
     }
 
     const licenseDocs = buildLicenseDocuments(orderNumber, orderDate, items, artistName);

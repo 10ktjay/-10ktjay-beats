@@ -129,12 +129,22 @@ export async function loadFaqs(admin: SupabaseClient, activeOnly = false): Promi
 export async function loadPromos(admin: SupabaseClient): Promise<PromoRow[]> {
   const { data, error } = await admin.from("promo_codes").select("*").order("created_at", { ascending: false });
   if (error || !data) return [];
-  return data.map((row) => ({
-    id: String(row.id),
-    code: String(row.code),
-    label: String(row.label ?? ""),
-    percent_off: row.percent_off == null ? null : Number(row.percent_off),
-    amount_off: row.amount_off == null ? null : Number(row.amount_off),
-    is_active: row.is_active !== false,
-  }));
+  const { mapStudioPromoRow } = await import("@/lib/studio-promo");
+  return data.map((row) => {
+    const mapped = mapStudioPromoRow(row as Record<string, unknown>);
+    return {
+      id: mapped.id,
+      code: mapped.code,
+      label: mapped.label,
+      percent_off: mapped.percent_off,
+      amount_off: mapped.amount_off,
+      discount_type: mapped.discount_type,
+      custom_price: mapped.custom_price,
+      applies_to: mapped.applies_to,
+      expires_at: mapped.expires_at,
+      max_uses: mapped.max_uses,
+      uses_count: mapped.uses_count,
+      is_active: mapped.is_active,
+    };
+  });
 }

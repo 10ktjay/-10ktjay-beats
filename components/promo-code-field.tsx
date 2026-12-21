@@ -6,12 +6,20 @@ import { money } from "@/lib/format";
 import { inputClass, primaryButton } from "@/components/ui";
 import { useStudio } from "@/components/studio-provider";
 
-export function PromoCodeField({ subtotal }: { subtotal: number }) {
+export function PromoCodeField({
+  subtotal,
+  itemCount = 1,
+  categories = ["beats"],
+}: {
+  subtotal: number;
+  itemCount?: number;
+  categories?: string[];
+}) {
   const { promo, setPromo, clearPromo } = useStudio();
   const [draft, setDraft] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
-  const savings = discountFromPromo(subtotal, promo);
+  const savings = discountFromPromo(subtotal, promo, { itemCount });
 
   async function onApply(event: FormEvent) {
     event.preventDefault();
@@ -25,7 +33,7 @@ export function PromoCodeField({ subtotal }: { subtotal: number }) {
       const response = await fetch("/api/promo", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ code: draft }),
+        body: JSON.stringify({ code: draft, categories }),
       });
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
@@ -55,7 +63,13 @@ export function PromoCodeField({ subtotal }: { subtotal: number }) {
               {promo.code} · {formatPromoLabel(promo)}
             </p>
             {savings > 0 ? (
-              <p className="mt-1 text-xs text-secondary">Saving {money(savings)} on this cart</p>
+              <p className="mt-1 text-xs text-secondary">
+                {savings >= subtotal - 0.001
+                  ? "Free on this cart"
+                  : `Saving ${money(savings)} on this cart`}
+              </p>
+            ) : promo?.discountType === "custom" && (promo.customPrice ?? 0) <= 0 ? (
+              <p className="mt-1 text-xs text-secondary">Free on this cart</p>
             ) : null}
           </div>
           <button

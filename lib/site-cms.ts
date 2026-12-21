@@ -108,12 +108,21 @@ export type ServicePackageRow = MixPackage & {
   sort_order: number;
 };
 
+export type PromoDiscountType = "percent" | "custom";
+
 export type PromoRow = {
   id: string;
   code: string;
   label: string;
   percent_off: number | null;
   amount_off: number | null;
+  discount_type: PromoDiscountType;
+  custom_price: number | null;
+  /** ["all"] or category ids: packages | beats | packs | vault | photos */
+  applies_to: Array<"all" | SaleCategoryId>;
+  expires_at: string | null;
+  max_uses: number | null;
+  uses_count: number;
   is_active: boolean;
 };
 

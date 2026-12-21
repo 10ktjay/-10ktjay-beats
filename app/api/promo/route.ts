@@ -1,13 +1,56 @@
 import { lookupValidNewsletterPromo } from "@/lib/newsletter-promo";
-import { normalizePromoCode, type AppliedPromo } from "@/lib/promo";
+import { normalizePromoCode, promoAppliesToCategory, type AppliedPromo } from "@/lib/promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import {
+  lookupValidStudioPromo,
+  mapStudioPromoRow,
+  studioPromoRejection,
+} from "@/lib/studio-promo";
+import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
 
 export async function POST(request: Request) {
-  const body = (await request.json().catch(() => null)) as { code?: unknown } | null;
+  const body = (await request.json().catch(() => null)) as {
+    code?: unknown;
+    categories?: unknown;
+  } | null;
   const raw = typeof body?.code === "string" ? body.code : "";
   const code = normalizePromoCode(raw);
   if (!code) {
     return Response.json({ ok: false, error: "Enter a promo code." }, { status: 400 });
+  }
+
+  const categories = Array.isArray(body?.categories)
+    ? body.categories.map((c) => String(c))
+    : ["beats"];
+
+  // Owner Command Center promo_codes (SAVE20, custom free codes, etc.)
+  const studio = await lookupValidStudioPromo(code, { categories });
+  if (studio) {
+    return Response.json({
+      ok: true,
+      stubbed: true,
+      promo: studio.promo,
+    });
+  }
+
+  // Explicit rejection when the code exists but is expired/maxed/inactive/wrong category.
+  const db = createServiceRoleClient() ?? createAdminClient();
+  if (db) {
+    const { data } = await db.from("promo_codes").select("*").eq("code", code).maybeSingle();
+    if (data) {
+      const row = mapStudioPromoRow(data as Record<string, unknown>);
+      const rejection = studioPromoRejection(row);
+      if (rejection) {
+        return Response.json({ ok: false, error: rejection }, { status: 404 });
+      }
+      const applies = categories.some((cat) => promoAppliesToCategory(row.applies_to, cat));
+      if (!applies) {
+        return Response.json(
+          { ok: false, error: "That promo code does not apply to items in your cart." },
+          { status: 400 },
+        );
+      }
+    }
   }
 
   // Newsletter codes: server DB is source of truth (unused + not expired).
@@ -65,6 +108,7 @@ export async function POST(request: Request) {
       promotionCodeId: match.id,
       percentOff,
       amountOff,
+      discountType: "percent",
       label:
         percentOff != null
           ? `${percentOff}% off`

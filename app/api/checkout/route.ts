@@ -8,7 +8,7 @@ import {
   sheetFromSettings,
   type LicensePriceSheet,
 } from "@/lib/pricing";
-import { normalizePromoCode } from "@/lib/promo";
+import { applyPromoToUnitPrice, normalizePromoCode, promoAppliesToCategory } from "@/lib/promo";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import {
   dollarsToCents,
@@ -18,7 +18,13 @@ import {
   mapStripeError,
   truncateStripeMeta,
 } from "@/lib/stripe";
+import {
+  incrementStudioPromoUses,
+  lookupValidStudioPromo,
+  studioPromoIdFromPromotionCodeId,
+} from "@/lib/studio-promo";
 import { createAdminClient, createServiceRoleClient } from "@/lib/supabase/admin";
+import { insertActivity, insertOrder } from "@/lib/supabase/studio";
 import type { LicenseId } from "@/lib/types";
 import { createClientOrNull } from "@/utils/supabase/server";
 import type Stripe from "stripe";
@@ -203,9 +209,107 @@ export async function POST(request: Request) {
     const customerEmail =
       (typeof body?.email === "string" && body.email.trim()) || user?.email || undefined;
 
+    // Resolve studio / newsletter / Stripe promo before charging.
+    let studioPromoId: string | null = studioPromoIdFromPromotionCodeId(promotionCodeId);
+    let studioPromoLabel: string | null = null;
+    let appliedStudio = false;
+
+    if (promoCode) {
+      const studio = await lookupValidStudioPromo(promoCode, { categories: ["beats"] });
+      if (studio) {
+        if (!promoAppliesToCategory(studio.row.applies_to, "beats")) {
+          return Response.json(
+            { ok: false, error: "That promo code does not apply to items in your cart." },
+            { status: 400 },
+          );
+        }
+        for (const item of pricedItems) {
+          item.price = applyPromoToUnitPrice(item.price, studio.promo);
+        }
+        studioPromoId = studio.row.id;
+        studioPromoLabel = studio.promo.label;
+        appliedStudio = true;
+      } else if (promotionCodeId.startsWith("studio_")) {
+        return Response.json(
+          { ok: false, error: "That promo code is invalid, used, or expired." },
+          { status: 400 },
+        );
+      }
+    }
+
+    const masteringAmount = mastering ? roundMoney(priceSheet.mastering) : 0;
+    const beatsTotal = roundMoney(pricedItems.reduce((sum, item) => sum + item.price, 0));
+    const orderTotal = roundMoney(beatsTotal + masteringAmount);
+
+    // $0 / Free promo: complete without Stripe and increment uses_count.
+    if (orderTotal <= 0) {
+      if (promoCode && !appliedStudio) {
+        const newsletter = await lookupValidNewsletterPromo(promoCode);
+        if (!newsletter) {
+          return Response.json(
+            { ok: false, error: "That promo code is invalid or expired." },
+            { status: 400 },
+          );
+        }
+      }
+
+      if (studioPromoId) {
+        const bumped = await incrementStudioPromoUses(studioPromoId);
+        if (!bumped) {
+          return Response.json(
+            { ok: false, error: "That promo code is invalid, used, or expired." },
+            { status: 400 },
+          );
+        }
+      }
+
+      const orderNumber = `#10K-FREE-${Date.now().toString(36).toUpperCase().slice(-8)}`;
+      const labels = pricedItems.map((item) => {
+        const license = licenseById(item.license);
+        return `${item.title} · ${license.name} · Free`;
+      });
+      if (mastering) labels.push("Instant AI Mastering · Free");
+
+      const admin = createServiceRoleClient() ?? createAdminClient();
+      if (admin && user?.id) {
+        await insertOrder(admin, {
+          userId: user.id,
+          orderNumber,
+          items: labels,
+          totalAmount: 0,
+          status: "paid",
+        }).catch((err) => console.error("[checkout:free] order", err));
+        await insertActivity(admin, user.id, {
+          kind: "order",
+          title: `Order ${orderNumber} paid`,
+          detail: `${labels.join(" · ")} · $0.00 (promo ${promoCode || "free"})`,
+        }).catch(() => undefined);
+      }
+
+      console.info("[checkout:free] completed", {
+        items: pricedItems.map((item) => `${item.title}:${item.license}:0`),
+        mastering,
+        promo: promoCode || null,
+        userId: user?.id ?? null,
+        email: customerEmail ?? null,
+        orderNumber,
+      });
+
+      return Response.json({
+        ok: true,
+        free: true,
+        stubbed: false,
+        url: `${successUrl}&free=1`,
+        orderNumber,
+        message: studioPromoLabel
+          ? `Free order with ${promoCode} (${studioPromoLabel}). Redirecting to Your studio orders.`
+          : "Free order completed. Redirecting to Your studio orders.",
+      });
+    }
+
     if (!isStripeConfigured()) {
-      let stubLabel: string | null = null;
-      if (promoCode) {
+      let stubLabel: string | null = studioPromoLabel;
+      if (promoCode && !appliedStudio) {
         const newsletter = await lookupValidNewsletterPromo(promoCode);
         if (!newsletter) {
           return Response.json(
@@ -237,13 +341,15 @@ export async function POST(request: Request) {
       return Response.json({ ok: false, error: "Stripe is not available." }, { status: 500 });
     }
 
+    // Stripe requires unit_amount >= 1; free path above already handled $0.
     const lineItems: Stripe.Checkout.SessionCreateParams.LineItem[] = pricedItems.map((item) => {
       const license = licenseById(item.license);
+      const unitAmount = Math.max(1, dollarsToCents(item.price));
       return {
         quantity: 1,
         price_data: {
           currency: "usd",
-          unit_amount: dollarsToCents(item.price),
+          unit_amount: unitAmount,
           product_data: {
             name: truncateStripeMeta(`${item.title} · ${license.name}`, 120),
             description: truncateStripeMeta(license.detail || license.blurb, 200),
@@ -257,7 +363,7 @@ export async function POST(request: Request) {
     });
 
     if (mastering) {
-      const masteringCents = dollarsToCents(priceSheet.mastering);
+      const masteringCents = Math.max(1, dollarsToCents(priceSheet.mastering));
       lineItems.push({
         quantity: 1,
         price_data: {
@@ -275,12 +381,16 @@ export async function POST(request: Request) {
       });
     }
 
+    // Studio promos already baked into unit prices — never pass studio_/newsletter_/stub_ to Stripe.
     let resolvedPromotionId =
-      promotionCodeId.startsWith("stub_") || promotionCodeId.startsWith("newsletter_")
+      promotionCodeId.startsWith("stub_") ||
+      promotionCodeId.startsWith("newsletter_") ||
+      promotionCodeId.startsWith("studio_") ||
+      appliedStudio
         ? ""
         : promotionCodeId;
 
-    if (promoCode) {
+    if (promoCode && !appliedStudio) {
       const newsletter = await lookupValidNewsletterPromo(promoCode);
       // Prefer DB validation for 10K- newsletter codes (unused + not expired).
       if (promoCode.startsWith("10K-") || newsletter) {
@@ -298,7 +408,7 @@ export async function POST(request: Request) {
       }
     }
 
-    if (!resolvedPromotionId && promoCode) {
+    if (!resolvedPromotionId && promoCode && !appliedStudio) {
       try {
         const listed = await stripe.promotionCodes.list({ code: promoCode, active: true, limit: 1 });
         const match = listed.data[0];
@@ -343,7 +453,7 @@ export async function POST(request: Request) {
       client_reference_id: user?.id || undefined,
       ...(resolvedPromotionId
         ? { discounts: [{ promotion_code: resolvedPromotionId }] }
-        : { allow_promotion_codes: true }),
+        : { allow_promotion_codes: !appliedStudio }),
       metadata: {
         kind: "cart",
         userId: user?.id ?? "",
@@ -352,6 +462,7 @@ export async function POST(request: Request) {
         dob: truncateStripeMeta(dob || "", 20),
         mastering: mastering ? "1" : "0",
         promoCode: truncateStripeMeta(promoCode || "", 40),
+        studioPromoId: truncateStripeMeta(studioPromoId || "", 40),
         items: itemsMeta,
       },
     });
@@ -370,6 +481,7 @@ export async function POST(request: Request) {
       itemCount: pricedItems.length,
       mastering,
       sessionId: session.id,
+      studioPromo: Boolean(studioPromoId),
     });
 
     return Response.json({ ok: true, stubbed: false, url: session.url, sessionId: session.id });

@@ -296,9 +296,9 @@ export async function insertOrder(
     totalAmount: number;
     status?: string;
   },
-) {
+): Promise<{ order: OrderRecord; created: boolean }> {
   const existing = await findOrderByNumber(client, input.orderNumber).catch(() => null);
-  if (existing) return existing;
+  if (existing) return { order: existing, created: false };
 
   const { data, error } = await client
     .from("orders")
@@ -315,11 +315,11 @@ export async function insertOrder(
     // Unique race: another webhook delivery already inserted this order.
     if (/duplicate|unique/i.test(error.message)) {
       const again = await findOrderByNumber(client, input.orderNumber).catch(() => null);
-      if (again) return again;
+      if (again) return { order: again, created: false };
     }
     throw error;
   }
-  return mapOrderRow(data);
+  return { order: mapOrderRow(data), created: true };
 }
 
 export async function insertBooking(

@@ -25,9 +25,10 @@ export function CartDrawer() {
   const beatTotal = items.reduce((sum, item) => sum + item.price, 0);
   const multiBeatOff = multiBeatDiscountDollars(beatTotal, items.length, sheet.multiBeatDiscountPct);
   const upsell = mastering && hasItems ? sheet.mastering : 0;
-  const subtotal = Math.max(0, beatTotal - multiBeatOff) + upsell;
-  const discount = discountFromPromo(subtotal, promo);
-  const total = Math.max(0, subtotal - discount);
+  const beatSubtotal = Math.max(0, beatTotal - multiBeatOff);
+  const subtotal = beatSubtotal + upsell;
+  const discount = discountFromPromo(beatSubtotal, promo, { itemCount: Math.max(1, items.length) });
+  const total = Math.max(0, beatSubtotal - discount) + upsell;
 
   useEffect(() => {
     if (!cartOpen) {
@@ -91,6 +92,7 @@ export function CartDrawer() {
         ok?: boolean;
         url?: string;
         stubbed?: boolean;
+        free?: boolean;
         error?: string;
         message?: string;
       } | null;
@@ -99,7 +101,9 @@ export function CartDrawer() {
         console.error("[cart checkout]", data?.error ?? response.status);
         return;
       }
-      if (data.stubbed) {
+      if (data.free) {
+        setNote(data.message ?? "Free order completed — redirecting to Your studio orders.");
+      } else if (data.stubbed) {
         setNote(data.message ?? "Stripe stubbed — redirecting to Your studio orders.");
       }
       window.location.href = data.url;
@@ -188,7 +192,11 @@ export function CartDrawer() {
                 </span>
               </label>
 
-              <PromoCodeField subtotal={subtotal} />
+              <PromoCodeField
+                subtotal={beatSubtotal}
+                itemCount={Math.max(1, items.length)}
+                categories={["beats"]}
+              />
             </>
           )}
 

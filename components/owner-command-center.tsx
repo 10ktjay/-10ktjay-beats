@@ -15,13 +15,114 @@ import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/compone
 import { money } from "@/lib/format";
 import type {
   FaqRow,
+  PromoDiscountType,
   PromoRow,
   SaleCategoryId,
   ServicePackageRow,
   SiteSection,
   SiteSettings,
 } from "@/lib/site-cms";
-import { DEFAULT_SITE_SETTINGS, mergeMasterSale, mergeSettings } from "@/lib/site-cms";
+import { DEFAULT_SITE_SETTINGS, SALE_CATEGORIES, mergeMasterSale, mergeSettings } from "@/lib/site-cms";
+
+type PromoFormState = {
+  code: string;
+  label: string;
+  mode: PromoDiscountType;
+  percent_off: string;
+  custom_price: string;
+  applies_all: boolean;
+  applies_to: SaleCategoryId[];
+  expires_at: string;
+  max_uses: string;
+};
+
+const EMPTY_PROMO_FORM: PromoFormState = {
+  code: "",
+  label: "",
+  mode: "percent",
+  percent_off: "20",
+  custom_price: "0.00",
+  applies_all: true,
+  applies_to: [],
+  expires_at: "",
+  max_uses: "",
+};
+
+function toDatetimeLocalValue(iso: string | null | undefined) {
+  if (!iso) return "";
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+function fromDatetimeLocalValue(value: string) {
+  if (!value.trim()) return "";
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toISOString();
+}
+
+function promoFormFromRow(promo: PromoRow): PromoFormState {
+  const applies = promo.applies_to?.length ? promo.applies_to : ["all"];
+  const appliesAll = applies.includes("all");
+  return {
+    code: promo.code,
+    label: promo.label || "",
+    mode: promo.discount_type === "custom" ? "custom" : "percent",
+    percent_off: promo.percent_off != null ? String(promo.percent_off) : "20",
+    custom_price:
+      promo.custom_price != null ? Number(promo.custom_price).toFixed(2) : "0.00",
+    applies_all: appliesAll,
+    applies_to: appliesAll
+      ? []
+      : (applies.filter((v): v is SaleCategoryId => v !== "all") as SaleCategoryId[]),
+    expires_at: toDatetimeLocalValue(promo.expires_at),
+    max_uses: promo.max_uses != null && promo.max_uses > 0 ? String(promo.max_uses) : "",
+  };
+}
+
+function promoPayloadFromForm(form: PromoFormState) {
+  return {
+    code: form.code,
+    label: form.label || form.code,
+    discount_type: form.mode,
+    mode: form.mode,
+    percent_off: form.mode === "percent" ? Number(form.percent_off) || null : null,
+    custom_price: form.mode === "custom" ? Number(form.custom_price) || 0 : null,
+    applies_to: form.applies_all || form.applies_to.length === 0 ? ["all"] : form.applies_to,
+    expires_at: fromDatetimeLocalValue(form.expires_at) || null,
+    max_uses: form.max_uses.trim() === "" || Number(form.max_uses) <= 0 ? null : Number(form.max_uses),
+  };
+}
+
+function promoStatusBits(promo: PromoRow) {
+  const bits: string[] = [];
+  if (promo.discount_type === "custom") {
+    bits.push(
+      promo.custom_price != null && promo.custom_price <= 0
+        ? "Free"
+        : `$${Number(promo.custom_price ?? 0).toFixed(2)}`,
+    );
+  } else if (promo.percent_off != null) {
+    bits.push(`${promo.percent_off}%`);
+  } else if (promo.amount_off != null) {
+    bits.push(`$${promo.amount_off} off`);
+  }
+  const applies = promo.applies_to?.length ? promo.applies_to : ["all"];
+  bits.push(applies.includes("all") ? "All products" : applies.join(", "));
+  const max = promo.max_uses != null && promo.max_uses > 0 ? promo.max_uses : null;
+  bits.push(max != null ? `${promo.uses_count ?? 0}/${max} uses` : `${promo.uses_count ?? 0} uses`);
+  if (promo.expires_at) {
+    const ts = Date.parse(promo.expires_at);
+    if (Number.isFinite(ts)) {
+      bits.push(ts <= Date.now() ? "Expired" : `Expires ${new Date(ts).toLocaleString()}`);
+    }
+  } else {
+    bits.push("No expiry");
+  }
+  return bits;
+}
 
 type TabId =
   | "pricing"
@@ -205,7 +306,8 @@ export function OwnerCommandCenter() {
     includes: "",
   });
   const [newFaq, setNewFaq] = useState({ question: "", answer: "" });
-  const [newPromo, setNewPromo] = useState({ code: "", label: "", percent_off: "20" });
+  const [promoForm, setPromoForm] = useState<PromoFormState>(EMPTY_PROMO_FORM);
+  const [editingPromoId, setEditingPromoId] = useState<string | null>(null);
 
   const flash = useCallback((tone: "ok" | "error", message: string) => {
     setToast({ tone, message });
@@ -610,33 +712,51 @@ export function OwnerCommandCenter() {
     flash("ok", "FAQ deleted.");
   }
 
-  async function createPromo(event: FormEvent) {
+  function startEditPromo(promo: PromoRow) {
+    setEditingPromoId(promo.id);
+    setPromoForm(promoFormFromRow(promo));
+  }
+
+  function cancelEditPromo() {
+    setEditingPromoId(null);
+    setPromoForm(EMPTY_PROMO_FORM);
+  }
+
+  async function savePromo(event: FormEvent) {
     event.preventDefault();
     setPending(true);
     try {
-      const response = await fetch("/api/owner/promos", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          code: newPromo.code,
-          label: newPromo.label || newPromo.code,
-          percent_off: Number(newPromo.percent_off) || null,
-        }),
-      });
+      const payload = promoPayloadFromForm(promoForm);
+      const editing = Boolean(editingPromoId);
+      const response = await fetch(
+        editing ? `/api/owner/promos/${encodeURIComponent(editingPromoId!)}` : "/api/owner/promos",
+        {
+          method: editing ? "PATCH" : "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        },
+      );
       const data = (await response.json().catch(() => null)) as {
         ok?: boolean;
         promo?: PromoRow;
         error?: string;
       } | null;
       if (!response.ok || !data?.ok || !data.promo) {
-        flash("error", data?.error ?? "Promo create failed.");
+        flash("error", data?.error ?? (editing ? "Promo update failed." : "Promo create failed."));
         return;
       }
-      setPromos((rows) => [data.promo!, ...rows]);
-      setNewPromo({ code: "", label: "", percent_off: "20" });
-      flash("ok", "Promo saved.");
+      setPromos((rows) => {
+        if (editing) {
+          return rows.map((row) => (row.id === data.promo!.id ? data.promo! : row));
+        }
+        const withoutDup = rows.filter((row) => row.id !== data.promo!.id && row.code !== data.promo!.code);
+        return [data.promo!, ...withoutDup];
+      });
+      setEditingPromoId(null);
+      setPromoForm(EMPTY_PROMO_FORM);
+      flash("ok", editing ? "Promo updated." : "Promo saved.");
     } catch {
-      flash("error", "Promo create failed.");
+      flash("error", editingPromoId ? "Promo update failed." : "Promo create failed.");
     } finally {
       setPending(false);
     }
@@ -1330,56 +1450,198 @@ export function OwnerCommandCenter() {
               onChange={selectSub}
             />
             <OccSubPanel when="promos" active={sub} className="space-y-3">
-              <form onSubmit={createPromo} className="grid gap-2 rounded-xl border border-white/10 bg-black/30 p-3 sm:grid-cols-4">
-                <Field label="Code">
-                  <input
-                    className={inputClass}
-                    value={newPromo.code}
-                    onChange={(e) => setNewPromo((p) => ({ ...p, code: e.target.value }))}
-                    required
-                  />
-                </Field>
-                <Field label="Label">
-                  <input
-                    className={inputClass}
-                    value={newPromo.label}
-                    onChange={(e) => setNewPromo((p) => ({ ...p, label: e.target.value }))}
-                  />
-                </Field>
-                <Field label="% off">
-                  <input
-                    className={inputClass}
-                    type="number"
-                    value={newPromo.percent_off}
-                    onChange={(e) => setNewPromo((p) => ({ ...p, percent_off: e.target.value }))}
-                  />
-                </Field>
-                <div className="flex items-end">
+              <p className="text-xs leading-5 text-[#9CA3AF]">
+                All promo controls live here — create, edit, custom price, expiry, max uses, and product
+                targets. No separate admin page.
+              </p>
+              <form
+                onSubmit={savePromo}
+                className="space-y-3 rounded-xl border border-white/10 bg-black/30 p-3"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="text-sm font-medium text-[#F3F4F6]">
+                    {editingPromoId ? `Edit promo · ${promoForm.code || "…"}` : "Create promo"}
+                  </p>
+                  {editingPromoId ? (
+                    <button type="button" className={ghostButton} onClick={cancelEditPromo}>
+                      Cancel edit
+                    </button>
+                  ) : null}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field label="Code">
+                    <input
+                      className={inputClass}
+                      value={promoForm.code}
+                      onChange={(e) => setPromoForm((p) => ({ ...p, code: e.target.value }))}
+                      required
+                      disabled={Boolean(editingPromoId)}
+                    />
+                  </Field>
+                  <Field label="Label">
+                    <input
+                      className={inputClass}
+                      value={promoForm.label}
+                      onChange={(e) => setPromoForm((p) => ({ ...p, label: e.target.value }))}
+                    />
+                  </Field>
+                  <Field label="Mode">
+                    <div className="flex gap-2">
+                      {(["percent", "custom"] as const).map((mode) => (
+                        <button
+                          key={mode}
+                          type="button"
+                          className={promoForm.mode === mode ? primaryButton : ghostButton}
+                          onClick={() => setPromoForm((p) => ({ ...p, mode }))}
+                        >
+                          {mode === "percent" ? "% Off" : "Custom"}
+                        </button>
+                      ))}
+                    </div>
+                  </Field>
+                  {promoForm.mode === "percent" ? (
+                    <Field label="% off">
+                      <input
+                        className={inputClass}
+                        type="number"
+                        min={0}
+                        max={100}
+                        step={1}
+                        value={promoForm.percent_off}
+                        onChange={(e) => setPromoForm((p) => ({ ...p, percent_off: e.target.value }))}
+                      />
+                    </Field>
+                  ) : (
+                    <Field label="Custom price ($0.00 = Free)">
+                      <input
+                        className={inputClass}
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        value={promoForm.custom_price}
+                        onChange={(e) => setPromoForm((p) => ({ ...p, custom_price: e.target.value }))}
+                      />
+                    </Field>
+                  )}
+                </div>
+                <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                  <Field label="Expires at (optional)">
+                    <input
+                      className={inputClass}
+                      type="datetime-local"
+                      value={promoForm.expires_at}
+                      onChange={(e) => setPromoForm((p) => ({ ...p, expires_at: e.target.value }))}
+                    />
+                  </Field>
+                  <Field label="Max uses (1 = single-use, blank = unlimited)">
+                    <input
+                      className={inputClass}
+                      type="number"
+                      min={0}
+                      step={1}
+                      placeholder="Unlimited"
+                      value={promoForm.max_uses}
+                      onChange={(e) => setPromoForm((p) => ({ ...p, max_uses: e.target.value }))}
+                    />
+                  </Field>
+                  <div className="sm:col-span-2">
+                    <Field label="Applies to">
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className={promoForm.applies_all ? primaryButton : ghostButton}
+                          onClick={() =>
+                            setPromoForm((p) => ({ ...p, applies_all: true, applies_to: [] }))
+                          }
+                        >
+                          All
+                        </button>
+                        {SALE_CATEGORIES.map((cat) => {
+                          const on = !promoForm.applies_all && promoForm.applies_to.includes(cat.id);
+                          return (
+                            <button
+                              key={cat.id}
+                              type="button"
+                              className={on ? primaryButton : ghostButton}
+                              onClick={() =>
+                                setPromoForm((p) => {
+                                  const next = new Set(p.applies_all ? [] : p.applies_to);
+                                  if (next.has(cat.id)) next.delete(cat.id);
+                                  else next.add(cat.id);
+                                  const list = [...next] as SaleCategoryId[];
+                                  return {
+                                    ...p,
+                                    applies_all: list.length === 0,
+                                    applies_to: list,
+                                  };
+                                })
+                              }
+                            >
+                              {cat.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </Field>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
                   <button type="submit" className={primaryButton} disabled={pending}>
-                    Save promo
+                    {editingPromoId ? "Update" : "Save promo"}
                   </button>
+                  {editingPromoId ? (
+                    <p className="text-xs text-[#9CA3AF]">
+                      Saves custom price, timer, usage limit, and product targets.
+                    </p>
+                  ) : null}
                 </div>
               </form>
               <ul className="space-y-2">
-                {promos.map((promo) => (
-                  <li
-                    key={promo.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2"
-                  >
-                    <p className="text-sm text-[#F3F4F6]">
-                      <span className="font-semibold">{promo.code}</span> — {promo.label || "Promo"}
-                      {promo.percent_off != null ? ` · ${promo.percent_off}%` : ""}
-                      {promo.amount_off != null ? ` · $${promo.amount_off}` : ""}
-                    </p>
-                    <button
-                      type="button"
-                      className={ghostButton}
-                      onClick={() => void togglePromo(promo.id, !promo.is_active)}
+                {promos.map((promo) => {
+                  const bits = promoStatusBits(promo);
+                  const expired =
+                    Boolean(promo.expires_at) &&
+                    Number.isFinite(Date.parse(promo.expires_at!)) &&
+                    Date.parse(promo.expires_at!) <= Date.now();
+                  const maxed =
+                    promo.max_uses != null &&
+                    promo.max_uses > 0 &&
+                    (promo.uses_count ?? 0) >= promo.max_uses;
+                  return (
+                    <li
+                      key={promo.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 px-3 py-2"
                     >
-                      {promo.is_active ? "Active" : "Off"}
-                    </button>
-                  </li>
-                ))}
+                      <div className="min-w-0">
+                        <p className="text-sm text-[#F3F4F6]">
+                          <span className="font-semibold">{promo.code}</span> — {promo.label || "Promo"}
+                        </p>
+                        <p className="mt-0.5 text-xs text-[#9CA3AF]">{bits.join(" · ")}</p>
+                        {expired || maxed ? (
+                          <p className="mt-0.5 text-xs text-[#E11D2E]">
+                            {expired ? "Expired" : "Max uses reached"}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          className={ghostButton}
+                          onClick={() => startEditPromo(promo)}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className={ghostButton}
+                          onClick={() => void togglePromo(promo.id, !promo.is_active)}
+                        >
+                          {promo.is_active ? "Active" : "Off"}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </OccSubPanel>
             <OccSubPanel when="bookings" active={sub}>

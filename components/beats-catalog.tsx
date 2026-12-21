@@ -410,11 +410,17 @@ export function BeatsCatalog() {
             )}
             {(() => {
               const sideSubtotal = items.reduce((sum, item) => sum + item.price, 0);
-              const sideDiscount = discountFromPromo(sideSubtotal, promo);
+              const sideDiscount = discountFromPromo(sideSubtotal, promo, {
+                itemCount: Math.max(1, items.length),
+              });
               const sideTotal = Math.max(0, sideSubtotal - sideDiscount);
               return (
                 <div className="mt-4 space-y-3">
-                  <PromoCodeField subtotal={sideSubtotal} />
+                  <PromoCodeField
+                    subtotal={sideSubtotal}
+                    itemCount={Math.max(1, items.length)}
+                    categories={["beats"]}
+                  />
                   {items.length > 0 ? (
                     <div className="space-y-1 text-sm">
                       <div className="flex justify-between text-secondary">
