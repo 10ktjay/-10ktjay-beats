@@ -17,7 +17,7 @@ type FilterId = "all" | "clips" | "widescreen";
 
 const FILTERS: { id: FilterId; label: string; short: string }[] = [
   { id: "all", label: "All", short: "All" },
-  { id: "clips", label: "Short-Form · 9:16", short: "9:16" },
+  { id: "clips", label: "Video Clips · 9:16", short: "9:16" },
   { id: "widescreen", label: "Long-Form · 16:9", short: "16:9" },
 ];
 
@@ -111,7 +111,7 @@ export function VideoPreviewShowcase({
         <p className="text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">Video &amp; Clips Preview</p>
         <h3 className="mt-1 font-display text-xl font-semibold text-foreground">Showcase coming soon</h3>
         <p className="mt-2 text-sm text-secondary">
-          Short-form 9:16 and long-form 16:9 case studies will land here once the owner publishes previews.
+          Video clip 9:16 and long-form 16:9 case studies will land here once the owner publishes previews.
         </p>
       </section>
     );

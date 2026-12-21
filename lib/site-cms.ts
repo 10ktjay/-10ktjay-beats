@@ -168,7 +168,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   multi_beat_discount_pct: 0,
   hero_headline: "10K UNDERGROUNDMIX",
   hero_subheadline:
-    "Lease beats with clear tiers, or book mix/master and remote clips — pricing up front, stems when you need them.",
+    "Lease beats with clear tiers, or book mix/master and video clips — pricing up front, stems when you need them.",
   hero_cta: "Shop leases",
   newsletter_title: "Don't miss a drop",
   newsletter_body: "Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.",
@@ -235,7 +235,7 @@ export const DEFAULT_FAQS: Array<{
     category: "mixing-bookings",
     question: "How long does mixing / mastering take?",
     answer:
-      "Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Short-Form Clip and other video usually land in about 3–7 days depending on the tier.",
+      "Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips and other video packages usually land in about 3–7 days depending on the tier.",
     sort_order: 5,
   },
   {

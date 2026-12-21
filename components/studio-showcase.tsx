@@ -85,7 +85,7 @@ export function StudioShowcase() {
           <p className="mt-1 max-w-sm text-xs leading-5 text-[#CBD5E1]">
             {interactive
               ? "Hover for a light desk tilt — bookings stay flat-rate and remote."
-              : "Flat-rate remote mix, master, and short-form clip delivery."}
+              : "Flat-rate remote mix, master, and video clip delivery."}
           </p>
         </div>
       </div>

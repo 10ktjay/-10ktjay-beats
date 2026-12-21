@@ -129,7 +129,7 @@ export function HomeStore() {
           <HeroScroll className="relative z-[1]">
             <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
               <Reveal delayMs={0}>
-                <p className="micro-label">Leases · Mix &amp; Master · Remote Clips</p>
+                <p className="micro-label">Leases · Mix &amp; Master · Video Clips</p>
               </Reveal>
               <Reveal delayMs={50}>
                 <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
@@ -165,7 +165,7 @@ export function HomeStore() {
                     |
                   </span>
                   <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
-                  {money(PACKAGES[0]?.price ?? 65)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 80)}
+                  {money(PACKAGES[0]?.price ?? 65)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 10)}
                 </p>
               </Reveal>
             </div>

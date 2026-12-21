@@ -43,7 +43,7 @@ export function PackageComparison({
           onSelect={onSelect}
         />
         <CompareColumn
-          eyebrow="Short-Form Clips"
+          eyebrow="Video Clips"
           items={clipItems}
           selectedId={selectedId}
           onSelect={onSelect}

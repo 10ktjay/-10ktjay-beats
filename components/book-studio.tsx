@@ -255,7 +255,7 @@ function BookStudioInner() {
   }
 
   const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 65;
-  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 80;
+  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 10;
   const bundleFrom = (bundlePackages[0] ?? BUNDLE_PACKAGES[0])?.price ?? 700;
 
   return (
@@ -270,7 +270,7 @@ function BookStudioInner() {
           Book Me
         </h1>
         <p className="relative mt-3 max-w-2xl text-sm leading-6 text-[#E5E7EB] sm:text-base">
-          Flat-rate mix &amp; master, short-form clips, and remote video edits. Pick a package, send stems or footage,
+          Flat-rate mix &amp; master, video clips, and remote video edits. Pick a package, send stems or footage,
           pay 50% deposit or in full — no on-location shoots.
         </p>
         <div className="relative mt-5 flex flex-wrap gap-2 text-[11px] font-semibold sm:text-xs">
@@ -361,8 +361,7 @@ function BookStudioInner() {
         <div className="mt-8">
           <h2 className="font-display text-lg font-semibold text-foreground">Recent work samples</h2>
           <p className="mt-1 text-sm text-secondary">
-            Remote editing only — Short-Form Clips, Visualizer / Lyric Video, and Video Editing &amp; Color Grade using
-            your footage.
+            Remote editing only — Video Clips, Visualizer / Lyric Video, and Video Editing using your footage.
           </p>
           <VideoPreviewShowcase
             onBookStyle={(nextPackageId) => {
@@ -426,7 +425,7 @@ function BookStudioInner() {
       ) : (
         <>
           <div className="mt-6">
-            <h3 className="mt-0 text-sm font-semibold tracking-wide text-gold uppercase">Short-Form Clips</h3>
+            <h3 className="mt-0 text-sm font-semibold tracking-wide text-gold uppercase">Video Clips</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {(clipPackages.length ? clipPackages : CLIP_PACKAGES).map((item) => (
                 <PackageCard
@@ -657,7 +656,7 @@ function BookStudioInner() {
                 <p className="font-semibold text-foreground">Remote delivery only</p>
                 <p className="mt-2">
                   Share finished audio and client footage via the footage link. There is no shoot location — all video
-                  services are remote edit, color grade, visualizer, and short-form clips.
+                  services are remote edit, visualizer, and video clips.
                 </p>
               </div>
             </div>

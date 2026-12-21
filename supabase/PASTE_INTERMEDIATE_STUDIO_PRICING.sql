@@ -128,20 +128,8 @@ values
     50,
     4,
     now()
-  ),
-  (
-    'clip-single',
-    'video',
-    'Short-Form Clip',
-    'One vertical short-form cut with captions and a platform-ready export.',
-    '["Captions / text overlays","Platform-ready export","2–3 revisions"]'::jsonb,
-    80,
-    3,
-    null,
-    50,
-    10,
-    now()
   )
+  -- Video clip packages live in PASTE_VIDEO_CLIP_PACKAGES.sql (do not reintroduce $80 Short-Form Clip).
 on conflict (id) do update set
   category = excluded.category,
   name = excluded.name,
@@ -160,7 +148,7 @@ on conflict (id) do update set
 -- ---------------------------------------------------------------------------
 update public.faqs
 set
-  answer = 'Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Short-Form Clip and other video usually land in about 3–7 days depending on the tier.',
+  answer = 'Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Video clips and other video packages usually land in about 3–7 days depending on the tier.',
   updated_at = now()
 where lower(trim(question)) = lower(trim('How long does mixing / mastering take?'));
 
