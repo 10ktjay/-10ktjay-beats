@@ -267,8 +267,8 @@ function AccountShell({ welcome }: { welcome: boolean }) {
   async function onChangePassword(event: FormEvent) {
     event.preventDefault();
     setPasswordNote("");
-    if (newPassword.length < 6) {
-      setPasswordNote("Password must be at least 6 characters.");
+    if (newPassword.length < 8) {
+      setPasswordNote("Password must be at least 8 characters.");
       return;
     }
     if (newPassword !== confirmPassword) {
