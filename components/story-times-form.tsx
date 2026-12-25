@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { PATREON_FIRST_DIBS_NOTE, UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { isHttpUrl } from "@/lib/format";
+import { STUDIO_IMAGES, StudioHeaderShell } from "@/components/studio-photo-backdrop";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
 export function StoryTimesForm() {
@@ -59,12 +60,14 @@ export function StoryTimesForm() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
+      <StudioHeaderShell src={STUDIO_IMAGES.storyTimes}>
       <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Story Times</h1>
       <p className="mt-2 text-sm text-secondary">
         Send a topic or prompt for Story Time. {PATREON_FIRST_DIBS_NOTE} Talk it over in #qa-and-story-times.
       </p>
       <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+      </StudioHeaderShell>
 
       <form
         onSubmit={onSubmit}

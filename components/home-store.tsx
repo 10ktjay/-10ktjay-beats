@@ -25,6 +25,7 @@ import { PackageComparison } from "@/components/package-comparison";
 import { PreviewModeToggle } from "@/components/preview-mode-toggle";
 import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
+import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { useStudio } from "@/components/studio-provider";
 import { TipJarButton } from "@/components/tip-jar";
 import { playButton, primaryButton } from "@/components/ui";
@@ -212,7 +213,8 @@ export function HomeStore() {
       {sectionVisible("catalog") ? (
         <section id="leases" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
           <Reveal delayMs={60}>
-            <div className="glass-hairline rounded-2xl p-6 sm:p-8">
+            <div className="studio-header-card glass-hairline relative overflow-hidden rounded-2xl p-6 sm:p-8">
+              <StudioPhotoBackdrop src={STUDIO_IMAGES.beats} hoverZoom fadeOnScroll />
               <p className="micro-label">Beat leases</p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                 Shop the catalog

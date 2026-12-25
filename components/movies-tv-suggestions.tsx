@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { MOVIE_TV_GENRES, MOVIE_TV_TYPES, PATREON_FIRST_DIBS_NOTE } from "@/lib/community-options";
 import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { isHttpUrl } from "@/lib/format";
+import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 type CommentRow = {
@@ -196,9 +197,10 @@ export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: 
     <div className="space-y-6">
       <form
         onSubmit={onSubmit}
-        className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-6"
+        className="studio-header-card relative mx-auto max-w-3xl space-y-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-6"
       >
-        <div>
+        <StudioPhotoBackdrop src={STUDIO_IMAGES.qaCommunity} hoverZoom fadeOnScroll />
+        <div className="relative z-[1]">
           <p className="text-xs font-semibold tracking-wide text-gold uppercase">Movies, TV Shows &amp; Anime</p>
           <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Suggest a title</h2>
           <p className="mt-2 text-sm text-secondary">{PATREON_FIRST_DIBS_NOTE}</p>
@@ -207,7 +209,7 @@ export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: 
             <p className="mt-1 text-xs text-muted">Share this page: /reactions/movies-tv</p>
           ) : null}
         </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="relative z-[1] grid gap-4 sm:grid-cols-2">
           <Field label="Title" htmlFor="mtv-title">
             <input id="mtv-title" className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} required />
           </Field>

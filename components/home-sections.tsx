@@ -14,6 +14,7 @@ import type { HomeCarouselItem, HomeHighlights, HomeTestimonial } from "@/lib/ho
 import type { SiteSettings } from "@/lib/site-cms";
 import { PatreonTierCards } from "@/components/patreon-tier-cards";
 import { Reveal } from "@/components/reveal";
+import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 
 export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
   const video = VIDEO_PACKAGES.find((item) => item.id === "edit-grade");
@@ -28,7 +29,8 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
       </Reveal>
       <div className="mt-6 grid gap-3 md:grid-cols-3">
         <Reveal delayMs={50}>
-          <Link href="/beats" className="glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+          <Link href="/beats" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+            <StudioPhotoBackdrop src={STUDIO_IMAGES.beats} hoverZoom />
             <p className="micro-label">Beats</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">Shop beats</h3>
             <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
@@ -38,7 +40,8 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
           </Link>
         </Reveal>
         <Reveal delayMs={80}>
-          <Link href="/book" className="glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+          <Link href="/book" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+            <StudioPhotoBackdrop src={STUDIO_IMAGES.mixMaster} hoverZoom />
             <p className="micro-label">Mixing / Mastering</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">From {money(mixFrom)}</h3>
             <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
@@ -49,7 +52,8 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
           </Link>
         </Reveal>
         <Reveal delayMs={110}>
-          <Link href="/book?tab=video" className="glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+          <Link href="/book?tab=video" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+            <StudioPhotoBackdrop src={STUDIO_IMAGES.videoEditing} hoverZoom />
             <p className="micro-label">Clip Packs</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">
               {money(CLIP_PACKAGES[0]?.price ?? 14)} · 6 for {money(CLIP_PACKAGES[1]?.price ?? 60)} · 20 for{" "}
@@ -66,9 +70,21 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
   );
 }
 
+function studioOfferImage(item: HomeCarouselItem): string | null {
+  const title = item.title.toLowerCase();
+  if (item.id.includes("edit-grade") || title.includes("video editing")) return STUDIO_IMAGES.videoEditing;
+  if (item.href.includes("tab=video") && item.kind === "service") return STUDIO_IMAGES.videoEditing;
+  if (item.href === "/book" && item.kind === "service") return STUDIO_IMAGES.mixMaster;
+  if (item.id === "service-beats" || (item.kind === "service" && item.href === "/beats")) return STUDIO_IMAGES.beats;
+  if (title.includes("mix") || title.includes("master")) return STUDIO_IMAGES.mixMaster;
+  return null;
+}
+
 function offerImageCandidates(item: HomeCarouselItem): string[] {
-  const byKind = `/images/offers/${item.kind}.jpg`;
-  return item.imageUrl ? [item.imageUrl, byKind] : [byKind];
+  const studio = studioOfferImage(item);
+  if (item.imageUrl && studio) return [item.imageUrl, studio];
+  if (item.imageUrl) return [item.imageUrl];
+  return studio ? [studio] : [];
 }
 
 function OfferCardMedia({ item }: { item: HomeCarouselItem }) {
@@ -108,8 +124,9 @@ export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
   }
 
   return (
-    <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-carousel-heading">
-      <div className="flex items-end justify-between gap-3">
+    <section className="editorial-section relative mx-auto max-w-7xl overflow-hidden px-4 pt-0" aria-labelledby="home-carousel-heading">
+      <StudioPhotoBackdrop src={STUDIO_IMAGES.studioOverview} fadeOnScroll parallax />
+      <div className="relative z-[1] flex items-end justify-between gap-3">
         <div>
           <p className="micro-label">On the floor</p>
           <h2 id="home-carousel-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
@@ -137,18 +154,22 @@ export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
       </div>
       <div
         ref={scroller}
-        className="mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative z-[1] mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {cards.map((item) => (
           <Link
             key={item.id}
             href={item.href}
-            className="offer-card glass-soft w-[min(18.5rem,82vw)] shrink-0 snap-start overflow-hidden rounded-2xl"
+            className="offer-card studio-offer-card glass-soft w-[min(18.5rem,82vw)] shrink-0 snap-start overflow-hidden rounded-2xl"
           >
-            <div className="offer-card-media aspect-[16/10] bg-black/40">
+            {(() => {
+              const studioSrc = studioOfferImage(item);
+              return studioSrc ? <StudioPhotoBackdrop src={studioSrc} hoverZoom /> : null;
+            })()}
+            <div className="offer-card-media relative z-[1] aspect-[16/10] bg-black/40">
               <OfferCardMedia item={item} />
             </div>
-            <div className="p-4">
+            <div className="relative z-[1] p-4">
               <p className="truncate text-sm font-semibold text-white">{item.title}</p>
               <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#94A3B8]">{item.subtitle}</p>
             </div>
@@ -265,10 +286,11 @@ export function HomeCommunity() {
   return (
     <section
       id="community"
-      className="editorial-section mx-auto max-w-7xl px-4 pt-0"
+      className="editorial-section relative mx-auto max-w-7xl overflow-hidden px-4 pt-0"
       aria-labelledby="home-community-heading"
     >
-      <Reveal delayMs={40}>
+      <StudioPhotoBackdrop src={STUDIO_IMAGES.studioOverview} fadeOnScroll parallax />
+      <Reveal delayMs={40} className="relative z-[1]">
         <p className="micro-label">Community</p>
         <h2
           id="home-community-heading"

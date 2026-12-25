@@ -1,6 +1,13 @@
 import { PATREON_TIERS, PATREON_URL } from "@/lib/community";
 import { cx, money } from "@/lib/format";
+import { StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
+import { STUDIO_IMAGES } from "@/lib/studio-images";
 import { ghostButton, primaryButton, PopularBadge } from "@/components/ui";
+
+function mentionsPodcast(tier: (typeof PATREON_TIERS)[number]) {
+  const haystack = [tier.tagline, tier.details ?? "", ...(tier.perks ?? [])].join(" ").toLowerCase();
+  return haystack.includes("podcast");
+}
 
 export function PatreonTierCards({ className }: { className?: string }) {
   return (
@@ -11,11 +18,13 @@ export function PatreonTierCards({ className }: { className?: string }) {
           <article
             key={tier.id}
             className={cx(
-              "flex flex-col rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1 backdrop-blur-xl",
+              "relative flex flex-col overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-1 backdrop-blur-xl",
+              mentionsPodcast(tier) && "studio-header-card",
               isFree && "border-[#C81D48]/45",
               tier.best && "border-[#C81D48] shadow-[0_0_28px_rgba(158,16,50,0.25)]",
             )}
           >
+            {mentionsPodcast(tier) ? <StudioPhotoBackdrop src={STUDIO_IMAGES.storyTimes} hoverZoom /> : null}
             <div className="border-b border-white/10 px-5 py-5">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="font-display text-2xl font-semibold text-white">{tier.title ?? tier.name}</h2>

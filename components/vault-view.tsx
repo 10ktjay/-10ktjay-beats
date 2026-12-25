@@ -11,6 +11,7 @@ import { formatDuration, releaseTypeLabel, type VaultRelease } from "@/lib/vault
 import { FreebieModal } from "@/components/freebie-modal";
 import { PreviewModeToggle } from "@/components/preview-mode-toggle";
 import { Reveal } from "@/components/reveal";
+import { STUDIO_IMAGES, StudioHeaderShell } from "@/components/studio-photo-backdrop";
 import { TipJarButton } from "@/components/tip-jar";
 import { useStudio } from "@/components/studio-provider";
 import { playButton, primaryButton } from "@/components/ui";
@@ -42,6 +43,7 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
+      <StudioHeaderShell src={STUDIO_IMAGES.beats}>
       <Reveal delayMs={0}>
         <p className="micro-label">Members</p>
         <h1 className="mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold tracking-[-0.035em] text-white">
@@ -58,6 +60,7 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
           />
         </div>
       </Reveal>
+      </StudioHeaderShell>
 
       {packs.length > 0 ? (
         <Reveal delayMs={60}>

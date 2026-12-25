@@ -18,6 +18,7 @@ import { PreviewModeToggle } from "@/components/preview-mode-toggle";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
+import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { useStudio } from "@/components/studio-provider";
 import { TipJarButton } from "@/components/tip-jar";
 import { ghostButton, playButton, primaryButton } from "@/components/ui";
@@ -153,8 +154,9 @@ export function BeatsCatalog() {
         </div>
       </div>
 
-      <div className="editorial-section ambient-red relative">
-        <Reveal delayMs={40}>
+      <div className="editorial-section ambient-red relative overflow-hidden">
+        <StudioPhotoBackdrop src={STUDIO_IMAGES.beats} fadeOnScroll parallax />
+        <Reveal delayMs={40} className="relative z-[1]">
           <LicenseComparison
             prices={{
               basic: basic.price,

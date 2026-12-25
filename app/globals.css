@@ -211,7 +211,7 @@ input:-webkit-autofill {
   }
 }
 
-.glass-glint > *:not(.glass-glint-layer) {
+.glass-glint > *:not(.glass-glint-layer):not(.studio-photo-backdrop) {
   position: relative;
   z-index: 1;
 }
@@ -533,6 +533,7 @@ input:-webkit-autofill {
 
 .hero-carousel-photo {
   object-fit: cover;
+  pointer-events: none;
   transform: scale(1);
   transform-origin: 60% 40%;
 }
@@ -559,12 +560,13 @@ input:-webkit-autofill {
 .hero-carousel-overlay {
   position: absolute;
   inset: 0;
+  pointer-events: none;
   background: linear-gradient(
     90deg,
-    rgba(7, 7, 9, 0.94) 0%,
-    rgba(7, 7, 9, 0.78) 38%,
-    rgba(12, 12, 14, 0.42) 68%,
-    rgba(12, 12, 14, 0.18) 100%
+    rgba(7, 7, 9, 0.9) 0%,
+    rgba(7, 7, 9, 0.86) 40%,
+    rgba(7, 7, 9, 0.5) 70%,
+    rgba(7, 7, 9, 0.45) 100%
   );
 }
 
@@ -658,7 +660,7 @@ input:-webkit-autofill {
 
 .offer-card:hover .offer-card-photo,
 .offer-card:focus-visible .offer-card-photo {
-  transform: scale(1.06);
+  transform: scale(1.04);
 }
 
 .offer-card-fallback {
@@ -666,6 +668,101 @@ input:-webkit-autofill {
   background:
     radial-gradient(ellipse 80% 70% at 80% 20%, rgba(225, 29, 46, 0.28), transparent 58%),
     linear-gradient(155deg, #1a0a0c 0%, #2a0b12 46%, #0c0c0e 100%);
+}
+
+.studio-photo-backdrop {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+}
+
+.studio-photo-img,
+.studio-photo-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.studio-photo-img {
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0.52;
+  transform: scale(1);
+  transform-origin: 60% 40%;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-photo-fallback {
+  background:
+    radial-gradient(ellipse 70% 55% at 78% 28%, rgba(225, 29, 46, 0.28), transparent 62%),
+    linear-gradient(145deg, #1a0a0c 0%, #4a0516 48%, #070709 100%);
+}
+
+.studio-photo-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    90deg,
+    rgba(7, 7, 9, 0.9) 0%,
+    rgba(7, 7, 9, 0.86) 40%,
+    rgba(7, 7, 9, 0.5) 70%,
+    rgba(7, 7, 9, 0.45) 100%
+  );
+}
+
+.studio-photo-backdrop.is-fade-scroll {
+  opacity: 0;
+  transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.studio-photo-backdrop.is-fade-scroll.is-visible {
+  opacity: 1;
+}
+
+.studio-offer-card,
+.studio-header-card,
+.studio-section-shell {
+  position: relative;
+  overflow: hidden;
+}
+
+.studio-offer-card > :not(.studio-photo-backdrop),
+.studio-header-card > :not(.studio-photo-backdrop),
+.studio-section-shell > :not(.studio-photo-backdrop),
+.studio-header-shell > :not(.studio-photo-backdrop),
+.glass-glint > .studio-photo-backdrop ~ * {
+  position: relative;
+  z-index: 1;
+}
+
+.studio-offer-card:hover .studio-photo-img,
+.studio-offer-card:focus-visible .studio-photo-img,
+.studio-header-card:hover .studio-photo-img,
+.studio-header-card:focus-within .studio-photo-img,
+.offer-card:hover .studio-photo-img,
+.offer-card:focus-visible .studio-photo-img {
+  transform: scale(1.04);
+}
+
+.studio-offer-card,
+.studio-header-card {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.studio-offer-card:hover,
+.studio-offer-card:focus-visible,
+.studio-header-card:hover,
+.studio-header-card:focus-within {
+  border-color: rgba(225, 29, 46, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 18px rgba(225, 29, 46, 0.22);
 }
 
 .font-display {
@@ -1300,10 +1397,13 @@ input:-webkit-autofill {
 
   .hero-carousel-photo,
   .hero-carousel-photo.is-kenburns,
-  .offer-card-photo {
+  .offer-card-photo,
+  .studio-photo-img,
+  .studio-photo-backdrop.is-fade-scroll {
     animation: none !important;
     transform: none !important;
     transition: none !important;
+    opacity: 1 !important;
   }
 
   .hero-carousel-slide {

@@ -6,6 +6,7 @@ import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES, clipPackSaveVsSingles } from "
 import { cx, money } from "@/lib/format";
 import { HOME_VIDEO_EDITING_SUMMARY } from "@/lib/newsletter-lock";
 import type { MixPackage } from "@/lib/types";
+import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { SavingsBadge } from "@/components/ui";
 
 type Props = {
@@ -95,10 +96,14 @@ function CompareColumn({
   return (
     <GlassGlint
       className={cx(
-        "editorial-card rounded-2xl p-4 sm:p-5",
+        "studio-offer-card editorial-card rounded-2xl p-4 sm:p-5",
         accent && "shadow-[0_0_32px_rgba(225,29,46,0.12)]",
       )}
     >
+      <StudioPhotoBackdrop
+        src={eyebrow.toLowerCase().includes("mix") ? STUDIO_IMAGES.mixMaster : STUDIO_IMAGES.videoEditing}
+        hoverZoom
+      />
       <p className="micro-label">{eyebrow}</p>
       <LayoutGroup id={`package-tier-${eyebrow}`}>
         <ul className="mt-4 space-y-2">

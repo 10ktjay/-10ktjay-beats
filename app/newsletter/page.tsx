@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { NewsletterLockForm } from "@/components/newsletter-lock-form";
+import { StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
+import { STUDIO_IMAGES } from "@/lib/studio-images";
 import {
   NEWSLETTER_EYEBROW,
   NEWSLETTER_LOCK_HEADLINE,
@@ -20,7 +22,8 @@ export const metadata: Metadata = {
 export default function NewsletterPage() {
   return (
     <div className="mx-auto flex min-h-[70dvh] w-full max-w-lg flex-col justify-center px-4 py-12 sm:py-16">
-      <div className="panel-modal rounded-2xl p-6 sm:p-8">
+      <div className="studio-header-card panel-modal relative overflow-hidden rounded-2xl p-6 sm:p-8">
+        <StudioPhotoBackdrop src={STUDIO_IMAGES.storyTimes} hoverZoom fadeOnScroll />
         <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">{NEWSLETTER_EYEBROW}</p>
         <h1 className="mt-3 font-display text-3xl font-bold tracking-[-0.03em] text-white sm:text-4xl">
           {NEWSLETTER_LOCK_HEADLINE}

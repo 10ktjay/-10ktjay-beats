@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { PATREON_FIRST_DIBS_NOTE, UNIVERSAL_CATEGORIES } from "@/lib/community-options";
+import { STUDIO_IMAGES, StudioHeaderShell } from "@/components/studio-photo-backdrop";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
 export function AnonStoriesForm() {
@@ -50,12 +51,14 @@ export function AnonStoriesForm() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
+      <StudioHeaderShell src={STUDIO_IMAGES.storyTimes}>
       <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Anonymous Stories</h1>
       <p className="mt-2 text-sm text-secondary">
         Strictly anonymous — no name field. {PATREON_FIRST_DIBS_NOTE} Drop stories in #anon-stories.
       </p>
       <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+      </StudioHeaderShell>
 
       <form
         onSubmit={onSubmit}

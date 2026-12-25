@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { PATREON_FIRST_DIBS_NOTE, UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { isHttpUrl } from "@/lib/format";
+import { STUDIO_IMAGES, StudioHeaderShell, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
 type QaItem = {
@@ -79,6 +80,7 @@ export function DirectQaForm() {
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-8">
+      <StudioHeaderShell src={STUDIO_IMAGES.qaLive}>
       <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Q&amp;A</h1>
       <p className="mt-2 text-sm text-secondary">
@@ -86,11 +88,13 @@ export function DirectQaForm() {
         #qa-and-story-times.
       </p>
       <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+      </StudioHeaderShell>
 
       <form
         onSubmit={onSubmit}
-        className="mt-6 space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-6"
+        className="studio-header-card relative mt-6 space-y-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-6"
       >
+        <StudioPhotoBackdrop src={STUDIO_IMAGES.qaLive} hoverZoom />
         <Field label="Name / Handle" htmlFor="qa-name" hint="Optional — defaults to Anonymous">
           <input
             id="qa-name"

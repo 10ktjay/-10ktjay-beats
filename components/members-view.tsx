@@ -6,12 +6,15 @@ import {
   PATREON_URL,
   SITE_BOOKING_NOTE,
 } from "@/lib/community";
+import { StudioHeaderShell } from "@/components/studio-photo-backdrop";
+import { STUDIO_IMAGES } from "@/lib/studio-images";
 import { ghostButton, primaryButton } from "@/components/ui";
 import { PatreonTierCards } from "@/components/patreon-tier-cards";
 
 export function MembersView() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
+      <StudioHeaderShell src={STUDIO_IMAGES.studioOverview}>
       <p className="text-xs font-semibold tracking-wide text-muted uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">
         Join 10K Underground
@@ -38,6 +41,7 @@ export function MembersView() {
       <p className="mt-4 text-xs leading-5 text-muted">
         Discord: {DISCORD_CHANNELS.join(" · ")}
       </p>
+      </StudioHeaderShell>
 
       <PatreonTierCards className="mt-6" />
 
