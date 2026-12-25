@@ -4,6 +4,7 @@ import {
   CreateMultipartUploadCommand,
   DeleteObjectCommand,
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
   UploadPartCommand,
@@ -355,6 +356,30 @@ async function streamToBuffer(body: ReadableStream<Uint8Array> | NodeJS.Readable
     chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
   }
   return Buffer.concat(chunks);
+}
+
+/** HEAD an R2 object for size/type without downloading bytes. Caller must enforce key allowlists. */
+export async function headR2Object(
+  key: string,
+): Promise<{ contentLength: number | null; contentType: string | null } | null> {
+  const config = getR2Config();
+  const normalized = key.replace(/^\/+/, "");
+  if (!config || !normalized || normalized.includes("..")) return null;
+  try {
+    const client = createR2Client(config);
+    const result = await client.send(
+      new HeadObjectCommand({ Bucket: config.bucket, Key: normalized }),
+    );
+    return {
+      contentLength: typeof result.ContentLength === "number" ? result.ContentLength : null,
+      contentType: result.ContentType ?? null,
+    };
+  } catch (err) {
+    const name = err && typeof err === "object" && "name" in err ? String((err as { name: string }).name) : "";
+    if (name === "NoSuchKey" || name === "NotFound" || name === "NotFoundError") return null;
+    console.error("[r2:head]", normalized, err instanceof Error ? err.message : err);
+    return null;
+  }
 }
 
 /** Download a private R2 object into memory. Caller must enforce key allowlists. */
