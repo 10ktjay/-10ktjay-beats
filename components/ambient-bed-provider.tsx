@@ -13,22 +13,19 @@ import {
 } from "react";
 import {
   AMBIENT_BED_SRC,
-  AMBIENT_EVENT,
   AMBIENT_VOLUME_DEFAULT,
   ambientVolumePercent,
   clampAmbientVolume,
   mediaIsAudible,
-  readAmbientPrefs,
-  writeAmbientEnabled,
-  writeAmbientPrefs,
-  writeAmbientVolume,
-  type AmbientBedDetail,
   type AmbientBedPrefs,
 } from "@/lib/ambient-bed";
+import { isAdminOrOwner } from "@/lib/auth/permissions";
+import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
 
 type AmbientBedContextValue = AmbientBedPrefs & {
   autoMuted: boolean;
+  canManage: boolean;
   setEnabled: (enabled: boolean) => void;
   setVolume: (volume: number) => void;
   toggleEnabled: () => void;
@@ -53,16 +50,27 @@ function otherMediaAudible(exclude: HTMLAudioElement | null): boolean {
   return false;
 }
 
-export function AmbientBedProvider({ children }: { children: ReactNode }) {
+export function AmbientBedProvider({
+  children,
+  initialPrefs,
+}: {
+  children: ReactNode;
+  initialPrefs?: AmbientBedPrefs;
+}) {
+  const { user } = useAuth();
   const { playing: studioPlaying } = useStudio();
+  const canManage = isAdminOrOwner({ role: user?.role });
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fadeRafRef = useRef<number | null>(null);
-  const savedVolumeRef = useRef(AMBIENT_VOLUME_DEFAULT);
-  const enabledRef = useRef(false);
+  const savedVolumeRef = useRef(initialPrefs?.volume ?? AMBIENT_VOLUME_DEFAULT);
+  const enabledRef = useRef(Boolean(initialPrefs?.enabled));
   const autoMutedRef = useRef(false);
+  const canManageRef = useRef(canManage);
 
-  const [enabled, setEnabledState] = useState(false);
-  const [volume, setVolumeState] = useState(AMBIENT_VOLUME_DEFAULT);
+  const [enabled, setEnabledState] = useState(Boolean(initialPrefs?.enabled));
+  const [volume, setVolumeState] = useState(
+    clampAmbientVolume(initialPrefs?.volume ?? AMBIENT_VOLUME_DEFAULT),
+  );
   const [autoMuted, setAutoMuted] = useState(false);
   const [hydrated, setHydrated] = useState(false);
 
@@ -99,6 +107,15 @@ export function AmbientBedProvider({ children }: { children: ReactNode }) {
     },
     [cancelFade],
   );
+
+  const applyPrefs = useCallback((prefs: AmbientBedPrefs) => {
+    const nextEnabled = Boolean(prefs.enabled);
+    const nextVolume = clampAmbientVolume(prefs.volume);
+    enabledRef.current = nextEnabled;
+    savedVolumeRef.current = nextVolume;
+    setEnabledState(nextEnabled);
+    setVolumeState(nextVolume);
+  }, []);
 
   const syncPlayback = useEffectEvent(() => {
     const audio = audioRef.current;
@@ -152,7 +169,7 @@ export function AmbientBedProvider({ children }: { children: ReactNode }) {
     if (audio.paused) {
       audio.volume = 0;
       void audio.play().then(() => fadeTo(target, 420)).catch(() => {
-        /* autoplay blocked until user gesture — pill/settings toggle counts */
+        /* autoplay blocked until user gesture — admin toggle counts */
       });
     } else {
       fadeTo(target, 280);
@@ -160,15 +177,41 @@ export function AmbientBedProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const prefs = readAmbientPrefs();
-    enabledRef.current = prefs.enabled;
-    savedVolumeRef.current = prefs.volume;
+    canManageRef.current = canManage;
+  }, [canManage]);
+
+  useEffect(() => {
+    enabledRef.current = Boolean(initialPrefs?.enabled);
+    savedVolumeRef.current = clampAmbientVolume(initialPrefs?.volume ?? AMBIENT_VOLUME_DEFAULT);
     startTransition(() => {
-      setEnabledState(prefs.enabled);
-      setVolumeState(prefs.volume);
+      setEnabledState(enabledRef.current);
+      setVolumeState(savedVolumeRef.current);
       setHydrated(true);
     });
-  }, []);
+  }, [initialPrefs?.enabled, initialPrefs?.volume]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    let active = true;
+    fetch("/api/ambient", { cache: "no-store", credentials: "include" })
+      .then(async (res) => {
+        if (!res.ok) return null;
+        return (await res.json()) as { ok?: boolean; enabled?: boolean; volume?: number };
+      })
+      .then((data) => {
+        if (!active || !data?.ok) return;
+        applyPrefs({
+          enabled: Boolean(data.enabled),
+          volume: clampAmbientVolume(Number(data.volume)),
+        });
+      })
+      .catch(() => {
+        /* keep server-rendered playback prefs */
+      });
+    return () => {
+      active = false;
+    };
+  }, [applyPrefs, canManage]);
 
   useEffect(() => {
     enabledRef.current = enabled;
@@ -214,17 +257,6 @@ export function AmbientBedProvider({ children }: { children: ReactNode }) {
     document.addEventListener("ended", onMediaEvent, true);
     document.addEventListener("volumechange", onMediaEvent, true);
 
-    const onPrefs = (event: Event) => {
-      const detail = (event as CustomEvent<AmbientBedDetail>).detail;
-      if (!detail) return;
-      enabledRef.current = Boolean(detail.enabled);
-      savedVolumeRef.current = clampAmbientVolume(detail.volume);
-      setEnabledState(enabledRef.current);
-      setVolumeState(savedVolumeRef.current);
-      syncPlayback();
-    };
-    window.addEventListener(AMBIENT_EVENT, onPrefs);
-
     const poll = window.setInterval(() => syncPlayback(), 1200);
 
     return () => {
@@ -232,27 +264,59 @@ export function AmbientBedProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("pause", onMediaEvent, true);
       document.removeEventListener("ended", onMediaEvent, true);
       document.removeEventListener("volumechange", onMediaEvent, true);
-      window.removeEventListener(AMBIENT_EVENT, onPrefs);
       window.clearInterval(poll);
     };
   }, [hydrated]);
 
+  const persistPrefs = useCallback(async (patch: Partial<AmbientBedPrefs>) => {
+    if (!canManageRef.current) return false;
+    const response = await fetch("/api/ambient", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    const data = (await response.json().catch(() => null)) as
+      | { ok?: boolean; enabled?: boolean; volume?: number }
+      | null;
+    if (!response.ok || !data?.ok) return false;
+    applyPrefs({
+      enabled: Boolean(data.enabled),
+      volume: clampAmbientVolume(Number(data.volume)),
+    });
+    return true;
+  }, [applyPrefs]);
+
   const setEnabled = useCallback((next: boolean) => {
+    if (!canManageRef.current) return;
+    const previous = enabledRef.current;
     enabledRef.current = next;
     setEnabledState(next);
-    writeAmbientEnabled(next);
     if (!next) {
       autoMutedRef.current = false;
       setAutoMuted(false);
     }
-  }, []);
+    void persistPrefs({ enabled: next }).then((ok) => {
+      if (!ok) {
+        enabledRef.current = previous;
+        setEnabledState(previous);
+      }
+    });
+  }, [persistPrefs]);
 
   const setVolume = useCallback((next: number) => {
+    if (!canManageRef.current) return;
+    const previous = savedVolumeRef.current;
     const clamped = clampAmbientVolume(next);
     savedVolumeRef.current = clamped;
     setVolumeState(clamped);
-    writeAmbientVolume(clamped);
-  }, []);
+    void persistPrefs({ volume: clamped }).then((ok) => {
+      if (!ok) {
+        savedVolumeRef.current = previous;
+        setVolumeState(previous);
+      }
+    });
+  }, [persistPrefs]);
 
   const toggleEnabled = useCallback(() => {
     setEnabled(!enabledRef.current);
@@ -262,6 +326,7 @@ export function AmbientBedProvider({ children }: { children: ReactNode }) {
     enabled,
     volume,
     autoMuted,
+    canManage,
     setEnabled,
     setVolume,
     toggleEnabled,
@@ -271,7 +336,7 @@ export function AmbientBedProvider({ children }: { children: ReactNode }) {
   return <AmbientBedContext.Provider value={value}>{children}</AmbientBedContext.Provider>;
 }
 
-/** Optional helper for tests / settings that write prefs without the provider mounted. */
+/** Prefs are site-wide and saved only through the admin/owner API. */
 export function persistAmbientPrefs(prefs: AmbientBedPrefs) {
-  writeAmbientPrefs(prefs);
+  void prefs;
 }

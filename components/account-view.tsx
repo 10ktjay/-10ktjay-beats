@@ -13,7 +13,7 @@ import {
   type ReactSubmission,
 } from "@/lib/account-data";
 import { PATREON_URL } from "@/lib/community";
-import { hasAnyOccAccess } from "@/lib/auth/permissions";
+import { hasAnyOccAccess, isAdminOrOwner } from "@/lib/auth/permissions";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, money } from "@/lib/format";
 import {
@@ -127,10 +127,16 @@ function AccountShell({ welcome }: { welcome: boolean }) {
   const { user, activityLog, updateProfile, signOut, clearJustSignedUp, justSignedUp } =
     useAuth();
   const ambient = useAmbientBed();
+  const canManageAudio = isAdminOrOwner({ role: user?.role });
+  const settingsSections = useMemo(
+    () => SETTINGS_SECTIONS.filter((item) => item.id !== "audio" || canManageAudio),
+    [canManageAudio],
+  );
   const initial = useMemo(() => readViewFromUrl(), []);
   const [view, setView] = useState<ViewMode>(initial.view);
   const [mainTab, setMainTab] = useState<MainTab>(initial.tab);
   const [section, setSection] = useState<SettingsSection>(initial.section);
+  const activeSection = section === "audio" && !canManageAudio ? "profile" : section;
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [reactions, setReactions] = useState<ReactSubmission[]>([]);
   const [saved, setSaved] = useState("");
@@ -194,13 +200,13 @@ function AccountShell({ welcome }: { welcome: boolean }) {
     const params = new URLSearchParams(window.location.search);
     if (view === "settings") params.set("view", "settings");
     else params.delete("view");
-    if (view === "settings") params.set("section", section);
+    if (view === "settings") params.set("section", activeSection);
     else params.delete("section");
     if (view === "profile" && mainTab === "info") params.set("tab", "info");
     else params.delete("tab");
     const next = `${window.location.pathname}${params.toString() ? `?${params}` : ""}`;
     window.history.replaceState(null, "", next);
-  }, [view, section, mainTab]);
+  }, [view, section, mainTab, activeSection]);
 
   if (!user) return null;
 
@@ -572,10 +578,10 @@ function AccountShell({ welcome }: { welcome: boolean }) {
             <select
               id="settings-section"
               className={inputClass}
-              value={section}
+              value={activeSection}
               onChange={(event) => setSection(event.target.value as SettingsSection)}
             >
-              {SETTINGS_SECTIONS.map((item) => (
+              {settingsSections.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.icon} {item.label}
                 </option>
@@ -584,14 +590,14 @@ function AccountShell({ welcome }: { welcome: boolean }) {
           </div>
 
           <nav className={cx(glass, "hidden p-2 lg:block")} aria-label="Account settings">
-            {SETTINGS_SECTIONS.map((item) => (
+            {settingsSections.map((item) => (
               <button
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
                 className={cx(
                   "flex w-full items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-semibold transition",
-                  section === item.id ? "bg-white/[0.08] text-white" : "text-[#A1A1AA] hover:text-white",
+                  activeSection === item.id ? "bg-white/[0.08] text-white" : "text-[#A1A1AA] hover:text-white",
                 )}
               >
                 <span className="w-5 text-center opacity-70">{item.icon}</span>
@@ -601,9 +607,9 @@ function AccountShell({ welcome }: { welcome: boolean }) {
           </nav>
 
           <div className={cx(glass, "p-5")}>
-            {section === "profile" || section === "socials" || section === "notifications" ? (
+            {activeSection === "profile" || activeSection === "socials" || activeSection === "notifications" ? (
               <form onSubmit={onSaveProfile} className="space-y-3">
-                {section === "profile" ? (
+                {activeSection === "profile" ? (
                   <>
                     <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">Profile</p>
                     <div className="grid gap-3 sm:grid-cols-2">
@@ -731,7 +737,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                   </>
                 ) : null}
 
-                {section === "socials" ? (
+                {activeSection === "socials" ? (
                   <>
                     <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">Socials</p>
                     <Field
@@ -765,7 +771,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                   </>
                 ) : null}
 
-                {section === "notifications" ? (
+                {activeSection === "notifications" ? (
                   <>
                     <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">
                       Notifications
@@ -806,20 +812,23 @@ function AccountShell({ welcome }: { welcome: boolean }) {
               </form>
             ) : null}
 
-            {section === "audio" ? (
+            {activeSection === "audio" && canManageAudio ? (
               <div className="space-y-3">
                 <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">
                   Background audio
                 </p>
                 <p className="text-sm text-[#A1A1AA]">
-                  Optional Jazz/Blues bed. Off by default. Auto-mutes when beats or other media play. Stored
-                  only in this browser — never sent to the server.
+                  Optional Jazz/Blues bed. Off by default. Auto-mutes when beats or other media play. Site-wide
+                  setting — only admin and owner accounts can change it.
                 </p>
                 <label className="flex items-center gap-3 text-sm text-[#D4D4D8]">
                   <input
                     type="checkbox"
                     checked={ambient.enabled}
-                    onChange={(event) => ambient.setEnabled(event.target.checked)}
+                    onChange={(event) => {
+                      if (!canManageAudio) return;
+                      ambient.setEnabled(event.target.checked);
+                    }}
                     className="h-4 w-4"
                     style={{ accentColor: accent }}
                   />
@@ -837,7 +846,10 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                     max={AMBIENT_VOLUME_MAX}
                     step={AMBIENT_VOLUME_STEP}
                     value={ambient.volume}
-                    onChange={(event) => ambient.setVolume(Number(event.target.value))}
+                    onChange={(event) => {
+                      if (!canManageAudio) return;
+                      ambient.setVolume(Number(event.target.value));
+                    }}
                     className="w-full"
                     style={{ accentColor: accent }}
                     disabled={!ambient.enabled}
@@ -851,7 +863,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
               </div>
             ) : null}
 
-            {section === "billing" ? (
+            {activeSection === "billing" ? (
               <div>
                 <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">
                   Account
@@ -883,7 +895,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
               </div>
             ) : null}
 
-            {section === "security" ? (
+            {activeSection === "security" ? (
               <div className="space-y-5">
                 <div>
                   <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">

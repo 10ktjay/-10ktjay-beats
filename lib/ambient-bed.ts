@@ -1,4 +1,4 @@
-/** Ambient Jazz/Blues bed — client prefs only (never audit_logs / Supabase). */
+/** Ambient Jazz/Blues bed — site-wide prefs saved by admin/owner accounts. */
 
 export const AMBIENT_BED_SRC = "/audio/jazz-blues-bed.mp3";
 export const AMBIENT_ENABLED_KEY = "10k-ambient-jazz-blues-enabled";
@@ -24,50 +24,19 @@ export function clampAmbientVolume(value: number): number {
 }
 
 export function readAmbientPrefs(): AmbientBedPrefs {
-  if (typeof window === "undefined") {
-    return { enabled: false, volume: AMBIENT_VOLUME_DEFAULT };
-  }
-  try {
-    const enabled = window.localStorage.getItem(AMBIENT_ENABLED_KEY) === "1";
-    const raw = window.localStorage.getItem(AMBIENT_VOLUME_KEY);
-    const volume = raw == null ? AMBIENT_VOLUME_DEFAULT : clampAmbientVolume(Number(raw));
-    return { enabled, volume };
-  } catch {
-    return { enabled: false, volume: AMBIENT_VOLUME_DEFAULT };
-  }
+  return { enabled: false, volume: AMBIENT_VOLUME_DEFAULT };
 }
 
 export function writeAmbientEnabled(enabled: boolean) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(AMBIENT_ENABLED_KEY, enabled ? "1" : "0");
-  } catch {
-    /* ignore */
-  }
-  dispatchAmbientPrefs({ enabled, volume: readAmbientPrefs().volume, source: "write-enabled" });
+  void enabled;
 }
 
 export function writeAmbientVolume(volume: number) {
-  if (typeof window === "undefined") return;
-  const next = clampAmbientVolume(volume);
-  try {
-    window.localStorage.setItem(AMBIENT_VOLUME_KEY, String(next));
-  } catch {
-    /* ignore */
-  }
-  dispatchAmbientPrefs({ enabled: readAmbientPrefs().enabled, volume: next, source: "write-volume" });
+  void volume;
 }
 
 export function writeAmbientPrefs(prefs: AmbientBedPrefs) {
-  if (typeof window === "undefined") return;
-  const next = { enabled: Boolean(prefs.enabled), volume: clampAmbientVolume(prefs.volume) };
-  try {
-    window.localStorage.setItem(AMBIENT_ENABLED_KEY, next.enabled ? "1" : "0");
-    window.localStorage.setItem(AMBIENT_VOLUME_KEY, String(next.volume));
-  } catch {
-    /* ignore */
-  }
-  dispatchAmbientPrefs({ ...next, source: "write-prefs" });
+  void prefs;
 }
 
 export function dispatchAmbientPrefs(detail: AmbientBedDetail) {

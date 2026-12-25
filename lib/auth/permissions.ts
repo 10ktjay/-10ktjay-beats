@@ -84,6 +84,12 @@ export function isOwnerAccount(input: { email?: string | null; role?: string | n
   return normalizeRole(input.role) === "owner";
 }
 
+/** Site background-audio controls are limited to admin and owner roles. */
+export function isAdminOrOwner(input: { role?: string | null }) {
+  const role = normalizeRole(input.role);
+  return role === "owner" || role === "admin";
+}
+
 export type AccessInput = {
   email?: string | null;
   role?: string | null;

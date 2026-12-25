@@ -10,8 +10,9 @@ type AmbientBedPillProps = {
 };
 
 export function AmbientBedPill({ className, placement = "nav" }: AmbientBedPillProps) {
-  const { enabled, autoMuted, toggleEnabled, volumeLabel } = useAmbientBed();
+  const { enabled, autoMuted, toggleEnabled, volumeLabel, canManage } = useAmbientBed();
   const active = enabled && !autoMuted;
+  if (!canManage) return null;
 
   return (
     <button

@@ -1,3 +1,7 @@
+import {
+  AMBIENT_VOLUME_DEFAULT,
+  clampAmbientVolume,
+} from "@/lib/ambient-bed";
 import { ALL_BOOK_PACKAGES, LICENSES } from "@/lib/catalog";
 import { PRODUCER_CREDIT, PRODUCER_NAME, STUDIO_EMAIL } from "@/lib/brand";
 import { NEWSLETTER_LOCK_HEADLINE, NEWSLETTER_LOCK_SUBCOPY } from "@/lib/newsletter-lock";
@@ -36,6 +40,8 @@ export type SiteSettings = {
   terms_consent_copy: string;
   master_sale: MasterSaleSettings;
   tip_jar: TipJarSettings;
+  ambient_enabled: boolean;
+  ambient_volume: number;
 };
 
 export const SALE_CATEGORIES: Array<{ id: SaleCategoryId; label: string }> = [
@@ -180,6 +186,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   terms_consent_copy: `I confirm I own or have cleared rights to any music, footage, logos, and likenesses submitted, and will credit “${PRODUCER_CREDIT}” where required.`,
   master_sale: defaultMasterSale(),
   tip_jar: { ...DEFAULT_TIP_JAR, presets: [...DEFAULT_TIP_JAR.presets] },
+  ambient_enabled: false,
+  ambient_volume: AMBIENT_VOLUME_DEFAULT,
 };
 
 export const DEFAULT_SITE_SECTIONS: SiteSection[] = [
@@ -346,9 +354,17 @@ export function mergeSettings(raw: unknown): SiteSettings {
       }
       continue;
     }
+    if (key === "ambient_volume") {
+      if (record.ambient_volume !== undefined) {
+        base.ambient_volume = clampAmbientVolume(Number(record.ambient_volume));
+      }
+      continue;
+    }
     const value = record[key];
     if (value == null) continue;
-    if (typeof DEFAULT_SITE_SETTINGS[key] === "number") {
+    if (typeof DEFAULT_SITE_SETTINGS[key] === "boolean") {
+      if (typeof value === "boolean") (base[key] as boolean) = value;
+    } else if (typeof DEFAULT_SITE_SETTINGS[key] === "number") {
       const num = Number(value);
       if (Number.isFinite(num)) (base[key] as number) = num;
     } else if (typeof value === "string") {
@@ -358,9 +374,15 @@ export function mergeSettings(raw: unknown): SiteSettings {
   return base;
 }
 
-/** Public storefront copy. Inbox addresses stay on the owner settings API. */
+/** Public storefront copy. Inbox addresses and admin audio prefs stay off this payload. */
 export function publicSiteSettings(settings: SiteSettings): SiteSettings {
-  return { ...settings, notify_email: "", reply_email: "" };
+  return {
+    ...settings,
+    notify_email: "",
+    reply_email: "",
+    ambient_enabled: false,
+    ambient_volume: AMBIENT_VOLUME_DEFAULT,
+  };
 }
 
 export function toMixPackage(row: ServicePackageRow): MixPackage {

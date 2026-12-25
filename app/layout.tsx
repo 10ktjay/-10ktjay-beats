@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider } from "@/components/auth-provider";
 import { SiteJsonLd } from "@/components/json-ld";
@@ -11,6 +11,7 @@ import { SiteChrome } from "@/components/site-chrome";
 import { AmbientBedProvider } from "@/components/ambient-bed-provider";
 import { StudioProvider } from "@/components/studio-provider";
 import { TipJarProvider } from "@/components/tip-jar";
+import { DEFAULT_AMBIENT_PLAYBACK, loadAmbientPlaybackPrefs } from "@/lib/ambient-site-server";
 import { BRAND_NAME, STUDIO_EMAIL } from "@/lib/brand";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import "./globals.css";
@@ -104,7 +105,23 @@ export const metadata: Metadata = {
   },
 };
 
+async function AmbientBedShell({ children }: { children: ReactNode }) {
+  const ambientPrefs = await loadAmbientPlaybackPrefs();
+  return <AmbientBedProvider initialPrefs={ambientPrefs}>{children}</AmbientBedProvider>;
+}
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
+  const shell = (
+    <TipJarProvider>
+      {/* No transform/filter on this shell — fixed modals portal to body. */}
+      <SiteChrome>{children}</SiteChrome>
+      <AuthModal />
+      <Suspense fallback={null}>
+        <NewsletterModal />
+      </Suspense>
+    </TipJarProvider>
+  );
+
   return (
     <html
       lang="en"
@@ -121,16 +138,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </div>
           <AuthProvider>
             <StudioProvider>
-              <AmbientBedProvider>
-                <TipJarProvider>
-                  {/* No transform/filter on this shell — fixed modals portal to body. */}
-                  <SiteChrome>{children}</SiteChrome>
-                  <AuthModal />
-                  <Suspense fallback={null}>
-                    <NewsletterModal />
-                  </Suspense>
-                </TipJarProvider>
-              </AmbientBedProvider>
+              <Suspense
+                fallback={<AmbientBedProvider initialPrefs={DEFAULT_AMBIENT_PLAYBACK}>{shell}</AmbientBedProvider>}
+              >
+                <AmbientBedShell>{shell}</AmbientBedShell>
+              </Suspense>
             </StudioProvider>
           </AuthProvider>
         </MotionProvider>
