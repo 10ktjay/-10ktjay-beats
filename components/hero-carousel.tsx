@@ -208,18 +208,18 @@ export function HeroCarousel() {
 
         <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-12 py-8 sm:px-14 sm:py-14 lg:min-h-[inherit] lg:py-16">
           <p className="micro-label">{slide.kicker}</p>
-          <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
+          <h1 className="mt-1.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white md:mt-3">
             {slide.heading}
           </h1>
-          <p className="mt-2 max-w-xl truncate text-sm leading-6 text-[#E5E7EB] md:hidden">{slide.copyMobile}</p>
+          <p className="mt-1.5 max-w-xl truncate text-sm leading-6 text-[#E5E7EB] md:hidden">{slide.copyMobile}</p>
           <p className="mt-3 hidden max-w-xl text-sm leading-6 text-[#E5E7EB] md:mt-4 md:block md:max-w-2xl md:text-base md:leading-7">
             {slide.copy}
           </p>
-          <div className="mt-3 flex flex-wrap items-center gap-2.5 md:mt-7 md:gap-3">
+          <div className="mt-2 flex flex-wrap items-center gap-2.5 md:mt-7 md:gap-3">
             <CtaLink cta={slide.primary} primary />
             <CtaLink cta={slide.secondary} />
           </div>
-          <div className="hero-carousel-dots mt-3 flex items-center gap-2 md:mt-6" role="tablist" aria-label="Hero slides">
+          <div className="hero-carousel-dots mt-2 flex items-center gap-2 md:mt-6" role="tablist" aria-label="Hero slides">
             {SLIDES.map((item, slideIndex) => (
               <button
                 key={item.id}

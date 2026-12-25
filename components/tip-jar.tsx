@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { money } from "@/lib/format";
-import { DEFAULT_TIP_JAR, type TipJarSettings, type TipSource } from "@/lib/tip-jar";
+import { DEFAULT_TIP_JAR, tipCtaLabel, type TipJarSettings, type TipSource } from "@/lib/tip-jar";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
 import { Portal } from "@/components/portal";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
@@ -98,7 +98,7 @@ export function TipJarButton({
 }) {
   const tip = useTipJarOptional();
   if (!tip?.settings.enabled) return null;
-  const text = label || tip.settings.cta || DEFAULT_SITE_SETTINGS.tip_jar.cta;
+  const text = tipCtaLabel(label || tip.settings.cta || DEFAULT_SITE_SETTINGS.tip_jar.cta);
   return (
     <button
       type="button"
@@ -190,7 +190,7 @@ function TipJarModal({
       >
         <p className="text-[11px] font-semibold tracking-[0.18em] text-[#E11D2E] uppercase">Tip jar</p>
         <h2 id="tip-jar-title" className="mt-1 font-display text-2xl font-semibold text-white">
-          {settings.cta || "Send a Tip"}
+          {tipCtaLabel(settings.cta)}
         </h2>
         <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
           One-time support via Stripe. Optional name defaults to Anonymous. Custom amounts stay as entered (min $

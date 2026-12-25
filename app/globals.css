@@ -520,6 +520,45 @@ input:-webkit-autofill {
   overflow: hidden;
 }
 
+@media (max-width: 767px) {
+  .hero-carousel.hero-scroll {
+    min-height: 24.5rem;
+    height: 24.5rem;
+    max-height: 26.25rem;
+  }
+
+  .hero-carousel-stage {
+    min-height: 100%;
+    height: 100%;
+  }
+
+  .hero-carousel-photo {
+    object-fit: cover;
+    object-position: center;
+    transform-origin: center center;
+  }
+
+  .hero-carousel .hero-copy {
+    min-height: 100%;
+    padding-top: 0.7rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .hero-carousel .hero-copy h1 {
+    margin-top: 0.3rem;
+    font-size: clamp(1.65rem, 7vw, 2.05rem);
+    line-height: 0.96;
+  }
+
+  .hero-carousel .hero-copy h1 + p {
+    margin-top: 0.3rem;
+  }
+
+  .hero-carousel .hero-copy > div {
+    margin-top: 0.45rem;
+  }
+}
+
 .hero-carousel-stage {
   position: relative;
   isolation: isolate;

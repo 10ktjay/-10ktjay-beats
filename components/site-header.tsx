@@ -5,7 +5,6 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { NAV } from "@/lib/catalog";
-import { PATREON_URL } from "@/lib/community";
 import { hasAnyAdminAccess } from "@/lib/auth/permissions";
 import { cx } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
@@ -172,15 +171,6 @@ export function SiteHeader() {
                 <div className="px-3 py-2 sm:hidden">
                   <AmbientBedPill placement="nav" className="w-full justify-center" />
                 </div>
-                <a
-                  href={PATREON_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  onClick={closeNav}
-                  className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
-                >
-                  Join Patreon Free
-                </a>
                 <TipJarButton
                   source="nav"
                   className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-left text-[15px] font-medium text-[#E11D2E] transition hover:bg-white/[0.05]"
@@ -323,14 +313,6 @@ export function SiteHeader() {
               placement="nav"
               className="hidden h-8 sm:inline-flex"
             />
-            <a
-              href={PATREON_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="hidden h-8 items-center rounded-full border border-white/12 px-3 text-[11px] font-semibold text-[#F8FAFC] transition hover:border-[#C81D48]/40 sm:inline-flex"
-            >
-              Patreon Free
-            </a>
             <TipJarButton
               source="nav"
               className="hidden h-8 items-center rounded-full border border-[#E11D2E]/45 px-3 text-[11px] font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/10 sm:inline-flex"

@@ -8,9 +8,18 @@ export type TipJarSettings = {
 export const DEFAULT_TIP_JAR: TipJarSettings = {
   enabled: true,
   presets: [5, 10, 25, 50],
-  cta: "Send a Tip",
+  cta: "Leave a donation",
   min_custom: 1,
 };
+
+const LEGACY_TIP_CTAS = new Set(["send a tip", "leave a tip"]);
+
+/** Visible tip button labels. Leaves any custom owner CTA unchanged. */
+export function tipCtaLabel(cta: string | null | undefined) {
+  const value = (cta || "").trim();
+  if (!value || LEGACY_TIP_CTAS.has(value.toLowerCase())) return DEFAULT_TIP_JAR.cta;
+  return value;
+}
 
 export type TipSource =
   | "modal"
@@ -32,7 +41,7 @@ export function mergeTipJar(raw: unknown): TipJarSettings {
   const record = raw as Record<string, unknown>;
   if (typeof record.enabled === "boolean") base.enabled = record.enabled;
   if (typeof record.cta === "string" && record.cta.trim()) {
-    base.cta = record.cta.trim().slice(0, 48);
+    base.cta = tipCtaLabel(record.cta.trim().slice(0, 48));
   }
   const min = Number(record.min_custom);
   if (Number.isFinite(min) && min >= 1) base.min_custom = Math.floor(min);
