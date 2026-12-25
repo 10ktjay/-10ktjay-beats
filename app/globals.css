@@ -434,6 +434,8 @@ input:-webkit-autofill {
   .hero-carousel .hero-copy {
     padding-top: 1rem;
     padding-bottom: 1rem;
+    padding-left: 2.75rem;
+    padding-right: 2.75rem;
   }
 
   .home-page .editorial-section {
