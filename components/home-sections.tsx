@@ -5,7 +5,6 @@ import { useRef, useState } from "react";
 import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES } from "@/lib/catalog";
 import {
   DISCORD_INVITE_URL,
-  PATREON_FREE_PARTICIPATION_NOTE,
   PATREON_URL,
 } from "@/lib/community";
 import { money } from "@/lib/format";
@@ -301,7 +300,9 @@ export function HomeCta() {
         <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
           Mixing, mastering, and video editing stay on Book Me. Patreon has a free option too — drop links and picks in Discord.
         </p>
-        <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+        <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
+          You don&apos;t need a paid membership to join or participate — Patreon has a free option too.
+        </p>
         <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Book a session, or join free.</p>
         <HomeSeeAll href="/book" />
         <div className="mt-6 flex flex-wrap gap-2.5">

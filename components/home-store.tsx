@@ -165,6 +165,49 @@ export function HomeStore() {
         {sectionVisible("hero") ? <HeroCarousel /> : null}
         <HomeMobilePills />
 
+        <section className="editorial-section relative z-[1] mx-auto max-w-7xl px-4 pt-0">
+          <Reveal delayMs={40}>
+            <div className="mb-8 max-w-2xl">
+              <p className="micro-label">Studio services</p>
+              <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+                Mix, master, and video editing — flat rates
+              </h2>
+              <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
+                Clear turnarounds on mix, master, and video editing. Book a package, or jump to the beat rack for leases.
+              </p>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Flat mix, master, and edit rates.</p>
+              <Link href="/book" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
+                See all →
+              </Link>
+            </div>
+            <PackageComparison
+              variant="home"
+              onSelect={(id) => {
+                const isVideo =
+                  id.startsWith("clip-") ||
+                  id === "edit-grade" ||
+                  id.includes("visualizer") ||
+                  id.includes("video");
+                router.push(isVideo ? "/book?tab=video" : "/book");
+              }}
+            />
+            <div className="mt-6 flex flex-wrap gap-3">
+              <Link
+                href="/book"
+                className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(225,29,46,0.3)] transition hover:brightness-110"
+              >
+                Open Book Me
+              </Link>
+              <Link
+                href="/beats"
+                className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white"
+              >
+                Browse Beats Catalog →
+              </Link>
+            </div>
+          </Reveal>
+        </section>
+
         <HomeFeatureGrid settings={settings} />
         <HomeCarousel items={highlights.carousel} />
       </div>
@@ -198,49 +241,6 @@ export function HomeStore() {
           </Reveal>
         </section>
       ) : null}
-
-      <section className="editorial-section relative z-[1] mx-auto max-w-7xl px-4 pt-0">
-        <Reveal delayMs={40}>
-          <div className="mb-8 max-w-2xl">
-            <p className="micro-label">Studio services</p>
-            <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-              Mix, master, and video editing — flat rates
-            </h2>
-            <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
-              Clear turnarounds on mix, master, and video editing. Book a package, or jump to the beat rack for leases.
-            </p>
-            <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Flat mix, master, and edit rates.</p>
-            <Link href="/book" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
-              See all →
-            </Link>
-          </div>
-          <PackageComparison
-            variant="home"
-            onSelect={(id) => {
-              const isVideo =
-                id.startsWith("clip-") ||
-                id === "edit-grade" ||
-                id.includes("visualizer") ||
-                id.includes("video");
-              router.push(isVideo ? "/book?tab=video" : "/book");
-            }}
-          />
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link
-              href="/book"
-              className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(225,29,46,0.3)] transition hover:brightness-110"
-            >
-              Open Book Me
-            </Link>
-            <Link
-              href="/beats"
-              className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white"
-            >
-              Browse Beats Catalog →
-            </Link>
-          </div>
-        </Reveal>
-      </section>
 
       {packs.length > 0 ? (
         <section id="packs" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
