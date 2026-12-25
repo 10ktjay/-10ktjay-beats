@@ -7,12 +7,10 @@ import {
   DISCORD_INVITE_URL,
   PATREON_FREE_PARTICIPATION_NOTE,
   PATREON_URL,
-  SITE_BOOKING_NOTE,
 } from "@/lib/community";
 import { money } from "@/lib/format";
 import type { HomeCarouselItem, HomeHighlights, HomeTestimonial } from "@/lib/home-highlights";
 import type { SiteSettings } from "@/lib/site-cms";
-import { PatreonTierCards } from "@/components/patreon-tier-cards";
 import { Reveal } from "@/components/reveal";
 import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 
@@ -62,7 +60,7 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
       <Reveal delayMs={30}>
         <p className="micro-label">What you can book</p>
         <h2 id="home-features-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-          Beats, mixing, and clip packs
+          Beats, mixing, and video editing
         </h2>
       </Reveal>
       <div className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
@@ -100,7 +98,7 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
         <Reveal delayMs={110} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
           <Link href="/book?tab=video" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <StudioPhotoBackdrop src={STUDIO_IMAGES.videoEditing} hoverZoom />
-            <p className="micro-label">Clip Packs</p>
+            <p className="micro-label">Video Editing</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">
               {money(CLIP_PACKAGES[0]?.price ?? 14)} · 6 for {money(CLIP_PACKAGES[1]?.price ?? 60)} · 20 for{" "}
               {money(CLIP_PACKAGES[2]?.price ?? 200)}
@@ -229,49 +227,6 @@ export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
   );
 }
 
-export function HomePricing({ settings }: { settings: SiteSettings }) {
-  const video = VIDEO_PACKAGES.find((item) => item.id === "edit-grade");
-  const rows = [
-    { label: "Basic lease", price: settings.license_basic, href: "/beats" },
-    { label: "Premium lease", price: settings.license_premium, href: "/beats" },
-    { label: "Exclusive rights", price: settings.license_exclusive, href: "/beats" },
-    { label: "Mastering", price: PACKAGES.find((item) => item.id === "stereo")?.price ?? 65, href: "/book" },
-    { label: "Vocal Mix", price: PACKAGES.find((item) => item.id === "vocal")?.price ?? 125, href: "/book" },
-    { label: "Full Mix+Master", price: PACKAGES.find((item) => item.id === "stem")?.price ?? 225, href: "/book" },
-    { label: "Video Editing", price: video?.price ?? 225, href: "/book?tab=video" },
-    { label: "Single Video Clip", price: CLIP_PACKAGES[0]?.price ?? 14, href: "/book?tab=video" },
-    { label: "6-Clip Pack", price: CLIP_PACKAGES[1]?.price ?? 60, href: "/book?tab=video" },
-    { label: "20-Clip Pack", price: CLIP_PACKAGES[2]?.price ?? 200, href: "/book?tab=video" },
-  ];
-
-  return (
-    <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-pricing-heading">
-      <Reveal delayMs={30}>
-        <p className="micro-label">Pricing</p>
-        <h2 id="home-pricing-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-          Rates up front
-        </h2>
-        <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
-          Beat leases stay on the rack. Mix, master, and video editing book on Book Me. Instant AI Master is a {money(5)} automated
-          loudness pass and does not replace these studio rates.
-        </p>
-        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Leases, mix, master, and edit rates.</p>
-        <HomeSeeAll href="/book" />
-      </Reveal>
-      <ul className="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
-        {rows.map((row) => (
-          <li key={row.label}>
-            <Link href={row.href} className="glass-soft flex h-full flex-col rounded-2xl p-4">
-              <span className="text-xs font-semibold tracking-[0.14em] text-[#94A3B8] uppercase">{row.label}</span>
-              <span className="mt-2 font-display text-2xl font-bold text-white tabular-nums">{money(row.price)}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 export function HomeStatsAndQuotes({
   highlights,
 }: {
@@ -331,48 +286,6 @@ export function HomeStatsAndQuotes({
           .
         </p>
       )}
-    </section>
-  );
-}
-
-export function HomeCommunity() {
-  return (
-    <section
-      id="community"
-      className="editorial-section relative mx-auto max-w-7xl overflow-hidden px-4 pt-0"
-      aria-labelledby="home-community-heading"
-    >
-      <StudioPhotoBackdrop src={STUDIO_IMAGES.studioOverview} fadeOnScroll parallax />
-      <Reveal delayMs={40} className="relative z-[1]">
-        <p className="micro-label">Community</p>
-        <h2
-          id="home-community-heading"
-          className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
-        >
-          Hang out free, or grab a paid tier
-        </h2>
-        <p className="mt-2 hidden max-w-3xl text-sm leading-6 text-[#94A3B8] md:block">{PATREON_FREE_PARTICIPATION_NOTE}</p>
-        <p className="mt-2 hidden max-w-3xl text-sm leading-6 text-[#94A3B8] md:block">{SITE_BOOKING_NOTE}</p>
-        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Free to join. Paid tiers are optional.</p>
-        <HomeSeeAll href="/members" />
-        <PatreonTierCards className="mt-6" />
-        <div className="mt-6 flex flex-wrap gap-3">
-          <a
-            href={PATREON_URL}
-            target="_blank"
-            rel="noreferrer"
-            className="cta-sheen inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            <span className="cta-sheen-label">Join Patreon Free</span>
-          </a>
-          <Link
-            href="/members"
-            className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white"
-          >
-            Community page
-          </Link>
-        </div>
-      </Reveal>
     </section>
   );
 }
