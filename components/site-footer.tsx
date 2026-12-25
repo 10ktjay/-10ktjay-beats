@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { BRAND_NAME, BRAND_TAGLINE, STUDIO_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
 import { NAV, SOCIALS } from "@/lib/catalog";
-import { PATREON_URL } from "@/lib/community";
+import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
 import { isEmail } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
@@ -125,6 +125,16 @@ export function SiteFooter() {
                 className="hover:text-foreground"
               >
                 Patreon
+              </a>
+            </li>
+            <li>
+              <a
+                href={DISCORD_INVITE_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-foreground"
+              >
+                Discord
               </a>
             </li>
           </ul>

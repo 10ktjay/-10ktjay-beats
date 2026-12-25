@@ -4,13 +4,22 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BRAND_NAME, CLIP_PACKAGES, LICENSES, PACKAGES } from "@/lib/catalog";
+import { BRAND_NAME, CLIP_PACKAGES, LICENSES, PACKAGES, VIDEO_PACKAGES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import { resolveCatalogItemPrice } from "@/lib/pricing";
 import { formatTrackLabel } from "@/lib/track-label";
 import type { Beat, PreviewMode, StorefrontPack } from "@/lib/types";
+import { BuySelectedBar } from "@/components/buy-selected-bar";
 import { FreebieModal } from "@/components/freebie-modal";
 import { HeroScroll } from "@/components/hero-scroll";
+import {
+  HomeCarousel,
+  HomeCta,
+  HomeFeatureGrid,
+  HomePricing,
+  HomeStatsAndQuotes,
+} from "@/components/home-sections";
+import type { HomeHighlights } from "@/lib/home-highlights";
 import { PackageComparison } from "@/components/package-comparison";
 import { PreviewModeToggle } from "@/components/preview-mode-toggle";
 import { Reveal } from "@/components/reveal";
@@ -44,14 +53,21 @@ const FALLBACK_FAQS: FaqItem[] = DEFAULT_FAQS.map((faq, index) => ({
 export function HomeStore() {
   const router = useRouter();
   const reduce = useReducedMotion();
-  const { playTrack, setCatalogBeats } = useStudio();
+  const { playTrack, setCatalogBeats, promo } = useStudio();
   const [openFaq, setOpenFaq] = useState<string | null>(FALLBACK_FAQS[0]?.id ?? null);
   const [packs, setPacks] = useState<StorefrontPack[]>([]);
+  const [selectedPackIds, setSelectedPackIds] = useState<string[]>([]);
+  const [packCheckoutPending, setPackCheckoutPending] = useState(false);
   const [faqs, setFaqs] = useState<FaqItem[]>(FALLBACK_FAQS);
   const [settings, setSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [sections, setSections] = useState<SiteSection[]>(DEFAULT_SITE_SECTIONS);
   const [previewModes, setPreviewModes] = useState<Record<string, PreviewMode>>({});
   const [freebie, setFreebie] = useState<StorefrontPack | null>(null);
+  const [highlights, setHighlights] = useState<HomeHighlights>({
+    stats: { beats: 0, packs: 0, previews: 0, publicReactions: 0, faqs: 0, packages: 0 },
+    carousel: [],
+    testimonials: [],
+  });
   const basic = { ...LICENSES[0], price: settings.license_basic };
   const premium = { ...LICENSES[1], price: settings.license_premium };
   const exclusive = { ...LICENSES[2], price: settings.license_exclusive };
@@ -85,6 +101,26 @@ export function HomeStore() {
       active = false;
     };
   }, [setCatalogBeats]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/home/highlights", { cache: "no-store" })
+      .then((response) => response.json())
+      .then((data: HomeHighlights & { ok?: boolean }) => {
+        if (!active || !data?.ok) return;
+        setHighlights({
+          stats: data.stats ?? { beats: 0, packs: 0, previews: 0, publicReactions: 0, faqs: 0, packages: 0 },
+          carousel: Array.isArray(data.carousel) ? data.carousel : [],
+          testimonials: Array.isArray(data.testimonials) ? data.testimonials : [],
+        });
+      })
+      .catch(() => {
+        /* keep empty live counts */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -129,15 +165,21 @@ export function HomeStore() {
           <HeroScroll className="relative z-[1]">
             <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
               <Reveal delayMs={0}>
-                <p className="micro-label">Leases · Mix &amp; Master · Video Editing</p>
+                <p className="micro-label">Video Editing · Mix &amp; Master · Beat leases</p>
               </Reveal>
               <Reveal delayMs={50}>
                 <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
-                  {settings.hero_headline || BRAND_NAME}
+                  Video Editing {money(VIDEO_PACKAGES.find((item) => item.id === "edit-grade")?.price ?? 225)}
                 </h1>
+              </Reveal>
+              <Reveal delayMs={70}>
+                <p className="mt-2 font-display text-lg font-semibold text-white/90 sm:text-xl">
+                  {settings.hero_headline || BRAND_NAME}
+                </p>
               </Reveal>
               <Reveal delayMs={90}>
                 <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
+                  Full assembly edit from your footage, synced to your mix.{" "}
                   {settings.hero_subheadline ===
                   "Lease beats with clear tiers, or book mix/master and video clips — pricing up front, stems when you need them."
                     ? DEFAULT_SITE_SETTINGS.hero_subheadline
@@ -168,12 +210,15 @@ export function HomeStore() {
                     |
                   </span>
                   <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
-                  {money(PACKAGES[0]?.price ?? 65)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 10)}
+                  {money(PACKAGES[0]?.price ?? 65)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 14)}
                 </p>
               </Reveal>
             </div>
           </HeroScroll>
         ) : null}
+
+        <HomeFeatureGrid settings={settings} />
+        <HomeCarousel items={highlights.carousel} />
 
         <section className="editorial-section relative z-[1] mx-auto max-w-7xl px-4 pt-0">
           <Reveal delayMs={40}>
@@ -214,6 +259,8 @@ export function HomeStore() {
           </Reveal>
         </section>
       </div>
+
+      <HomePricing settings={settings} />
 
       {sectionVisible("catalog") ? (
         <section id="leases" className="editorial-section mx-auto max-w-7xl scroll-mt-24 px-4 pt-0">
@@ -264,10 +311,14 @@ export function HomeStore() {
                 key: pack.key,
                 genre: pack.genre || (pack.kind === "vault" ? "Vault" : "Pack"),
               });
+              const selected = selectedPackIds.includes(pack.id);
               return (
                 <li
                   key={pack.id}
-                  className="overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] backdrop-blur-xl"
+                  className={cx(
+                    "overflow-hidden rounded-2xl border bg-white/[0.03] backdrop-blur-xl",
+                    selected ? "border-[#E11D2E]/70 shadow-[0_0_18px_rgba(225,29,46,0.18)]" : "border-white/[0.08]",
+                  )}
                 >
                   <div className="aspect-square bg-black/40">
                     {pack.coverUrl ? (
@@ -280,6 +331,19 @@ export function HomeStore() {
                     )}
                   </div>
                   <div className="space-y-2 border-t border-white/10 px-3 py-3">
+                    <label className="flex items-center gap-2 text-xs text-secondary">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 accent-gold"
+                        checked={selected}
+                        onChange={() =>
+                          setSelectedPackIds((prev) =>
+                            prev.includes(pack.id) ? prev.filter((id) => id !== pack.id) : [...prev, pack.id],
+                          )
+                        }
+                      />
+                      Select pack
+                    </label>
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-foreground">{label}</p>
@@ -365,6 +429,40 @@ export function HomeStore() {
           onClose={() => setFreebie(null)}
         />
       ) : null}
+
+      <BuySelectedBar
+        count={selectedPackIds.length}
+        license="basic"
+        onLicense={() => undefined}
+        hideLicense
+        disabled={packCheckoutPending}
+        onBuy={() => {
+          const paid = packs.filter(
+            (pack) => selectedPackIds.includes(pack.id) && !pack.isFreebie && Number(pack.price) > 0,
+          );
+          if (paid.length === 0) {
+            const free = packs.find((pack) => selectedPackIds.includes(pack.id) && pack.isFreebie);
+            if (free) setFreebie(free);
+            return;
+          }
+          setPackCheckoutPending(true);
+          fetch("/api/checkout/packs", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              packIds: paid.map((pack) => pack.id),
+              promoCode: promo?.code ?? "",
+            }),
+          })
+            .then((response) => response.json())
+            .then((data: { ok?: boolean; url?: string; error?: string }) => {
+              if (data?.ok && data.url) window.location.href = data.url;
+            })
+            .finally(() => setPackCheckoutPending(false));
+        }}
+      />
+
+      <HomeStatsAndQuotes highlights={highlights} />
 
       {sectionVisible("faq") ? (
         <section className="editorial-section relative" aria-labelledby="home-faq-heading">
@@ -454,6 +552,8 @@ export function HomeStore() {
           </div>
         </section>
       ) : null}
+
+      <HomeCta />
     </div>
   );
 }

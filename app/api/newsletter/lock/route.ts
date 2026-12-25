@@ -6,7 +6,10 @@ import {
   NEWSLETTER_WELCOME_SUBJECT,
   NEWSLETTER_WELCOME_TEXT,
 } from "@/lib/newsletter-lock";
+import { grantFreeMasterCredit } from "@/lib/instant-master-jobs";
 import { lockInSubscriber } from "@/lib/newsletter-subscribers";
+import { addResendAudienceContact } from "@/lib/resend-audience";
+import { clientIp } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/resend";
 
 export async function POST(request: Request) {
@@ -25,6 +28,9 @@ export async function POST(request: Request) {
     console.error("[newsletter:lock] subscriber", saved.error);
     return Response.json({ ok: false, error: "Could not save that email. Try again." }, { status: 502 });
   }
+  await addResendAudienceContact(email);
+  const perk = await grantFreeMasterCredit({ email, ip: clientIp(request) });
+  if (!perk.ok) console.error("[newsletter:lock] free master credit", perk.error);
 
   if (saved.alreadyLockedIn) {
     return Response.json({

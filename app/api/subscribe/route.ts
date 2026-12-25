@@ -3,11 +3,15 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import { issueNewsletterPromo } from "@/lib/newsletter-promo";
 import { upsertSubscriber } from "@/lib/newsletter-subscribers";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
+import { grantFreeMasterCredit } from "@/lib/instant-master-jobs";
+import { addResendAudienceContact } from "@/lib/resend-audience";
+import { clientIp } from "@/lib/rate-limit";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
 
 const OFFER_LABELS: Record<string, string> = {
   "lease-20-percent": "20% off first beat lease",
   "new-drops-first": "New drops first",
+  "instant-ai-master": "1 Free AI Master (Newsletter Perk)",
 };
 
 function formatExpiryLocal(iso: string) {
@@ -42,6 +46,11 @@ export async function POST(request: Request) {
   const saved = await upsertSubscriber(email, offerKey);
   if (!saved.ok) {
     console.error("[subscribe] subscriber upsert", saved.error);
+  }
+  await addResendAudienceContact(email);
+  const perk = await grantFreeMasterCredit({ email, ip: clientIp(request) });
+  if (!perk.ok) {
+    console.error("[subscribe] free master credit", perk.error);
   }
 
   const issued = await issueNewsletterPromo(email);

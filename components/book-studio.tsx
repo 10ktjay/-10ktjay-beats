@@ -21,6 +21,7 @@ import { resolvePackagePrice } from "@/lib/pricing";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { MixPackage } from "@/lib/types";
 import { ABPlayer } from "@/components/ab-player";
+import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
 import { PackageComparison } from "@/components/package-comparison";
 import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
@@ -357,6 +358,7 @@ function BookStudioInner() {
       {tab === "mix" ? (
         <div className="mt-8">
           <ABPlayer />
+          <InstantAiMasterGate />
         </div>
       ) : (
         <div className="mt-8">

@@ -159,6 +159,11 @@ export function AudioDock() {
     loopSection(sectionForTime(sections, time));
   }
 
+  function jumpToSection(section: (typeof sections)[number]) {
+    onSeek(section.start);
+    if (loop) loopSection(section);
+  }
+
   function onSeek(next: number) {
     seek(next);
     setTimeState({ id: track?.id ?? "", time: next });
@@ -311,7 +316,7 @@ export function AudioDock() {
               key={section.id}
               type="button"
               aria-pressed={loop?.id === section.id}
-              onClick={() => loopSection(section)}
+              onClick={() => jumpToSection(section)}
               className={cx(
                 "rounded-full border px-2.5 py-1 text-[11px] font-semibold transition",
                 loop?.id === section.id
@@ -320,6 +325,7 @@ export function AudioDock() {
               )}
             >
               {section.label}
+              <span className="ml-1 tabular-nums opacity-80">{padClock(section.start)}</span>
             </button>
           ))}
         </div>
@@ -373,9 +379,39 @@ export function AudioDock() {
         ) : null}
       </AnimatePresence>
 
+      <div className="pointer-events-auto flex w-full max-w-[min(100%,22rem)] flex-col items-stretch gap-1.5 sm:ml-auto">
+      <div className="flex flex-wrap items-center justify-end gap-1">
+        {sections.map((section) => (
+          <button
+            key={section.id}
+            type="button"
+            onClick={() => jumpToSection(section)}
+            className={cx(
+              "rounded-full border px-2 py-0.5 text-[10px] font-semibold transition",
+              loop?.id === section.id
+                ? "border-gold bg-gold text-white"
+                : "border-white/12 bg-black/60 text-secondary hover:text-foreground",
+            )}
+          >
+            {section.label}
+            <span className="ml-1 tabular-nums opacity-80">{padClock(section.start)}</span>
+          </button>
+        ))}
+        <button
+          type="button"
+          aria-pressed={Boolean(loop)}
+          onClick={toggleSectionLoop}
+          className={cx(
+            "rounded-full border px-2 py-0.5 text-[10px] font-semibold transition",
+            loop ? "border-gold text-gold" : "border-white/12 bg-black/60 text-secondary hover:text-foreground",
+          )}
+        >
+          {loop ? "Loop on" : "Loop section"}
+        </button>
+      </div>
       <div
         className={cx(
-          "pointer-events-auto flex w-full max-w-[min(100%,20rem)] items-center gap-1 rounded-full border border-[#e11d48]/50 bg-black/70 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(225,29,72,0.16)] backdrop-blur-2xl transition duration-300 ease-out sm:ml-auto",
+          "flex w-full items-center gap-1 rounded-full border border-[#e11d48]/50 bg-black/70 py-1.5 pr-1.5 pl-1.5 shadow-[0_12px_36px_rgba(0,0,0,0.45),0_0_20px_rgba(225,29,72,0.16)] backdrop-blur-2xl transition duration-300 ease-out",
           "hover:border-gold/70 hover:shadow-[0_14px_40px_rgba(0,0,0,0.55),0_0_24px_rgba(255,59,92,0.22)]",
           expanded ? "opacity-90" : "opacity-100",
         )}
@@ -422,6 +458,7 @@ export function AudioDock() {
         >
           {playing ? <PauseIcon className="h-3.5 w-3.5" /> : <PlayIcon className="h-3.5 w-3.5" />}
         </button>
+      </div>
       </div>
       </motion.div>
     </Portal>
