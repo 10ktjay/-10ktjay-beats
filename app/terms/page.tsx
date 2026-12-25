@@ -13,25 +13,26 @@ export default function TermsPage() {
     <LegalShell
       eyebrow="Legal"
       title="Terms of use"
-      lede="These terms cover the 10K UNDERGROUNDMIX website, beat store, bookings, reactions, and memberships. Last updated December 17, 2026."
+      lede="These terms cover the 10K UNDERGROUNDMIX website, beat store, bookings, reactions, and community. Last updated December 25, 2026."
     >
       <LegalBlock title="Using the studio">
         <p>
-          You may browse beats, request a mix, submit a song for Listen & React, and join a membership if you are able
-          to enter a contract. Do not upload audio you do not have permission to share.
+          You may browse beats, request a mix, submit a song for Listen & React, and create a free site account if you
+          are able to enter a contract. Do not upload audio you do not have permission to share.
         </p>
         <p>
           Beat licenses are described on the <Link href="/licensing">licensing page</Link>. A lease or exclusive is
           not final until payment clears and the files are delivered. This local build does not charge a card.
         </p>
       </LegalBlock>
-      <LegalBlock title="Bookings and memberships">
+      <LegalBlock title="Bookings and community">
         <p>
           Mixing &amp; mastering (including Full Album Mix &amp; Master), Video Clip tiers, Visualizer / Lyric Video,
           Video Editing, and the Complete Video Clip Drop Bundle are flat rate, with an optional
           rush fee. A 50% deposit holds the date. Pay in full is available at booking. Video services use client footage:
           you supply footage and links — 10K UNDERGROUNDMIX does not provide on-location filming or music video shoots.
-          Membership prices and Discord roles are listed on the members page and renew monthly until canceled.
+          Community tiers and Discord roles run on Patreon at https://www.patreon.com/cw/10KUnderground. Beat
+          leases, mixing/mastering, and video editing bookings stay on this site.
         </p>
       </LegalBlock>
       <LegalBlock title="Listen & React">

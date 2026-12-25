@@ -157,10 +157,21 @@ export type MemberTier = {
   perks: string[];
 };
 
+export type PatreonTier = {
+  id: "vault-access" | "inner-circle" | "studio-vip";
+  name: string;
+  price: number;
+  best?: boolean;
+  limited?: string;
+  discordRole: string;
+  tagline: string;
+  perks: string[];
+};
+
 export type VaultFile = {
   id: string;
   name: string;
-  tier: "Insider" | "VIP";
+  tier: "Vault Access" | "Studio VIP";
   detail: string;
   href: string;
 };

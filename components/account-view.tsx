@@ -5,7 +5,6 @@ import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } 
 import {
   ACCOUNT_TIERS,
   DAW_OPTIONS,
-  tierActionLabel,
   type AccountTierId,
   type DawOption,
   type HistoryEvent,
@@ -13,6 +12,7 @@ import {
   type OrderRecord,
   type ReactSubmission,
 } from "@/lib/account-data";
+import { PATREON_URL } from "@/lib/community";
 import { hasAnyOccAccess } from "@/lib/auth/permissions";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { cx, money } from "@/lib/format";
@@ -54,7 +54,7 @@ const SETTINGS_SECTIONS: Array<{ id: SettingsSection; label: string; icon: strin
   { id: "profile", label: "Profile", icon: "◎" },
   { id: "socials", label: "Socials", icon: "@" },
   { id: "audio", label: "Audio", icon: "♪" },
-  { id: "billing", label: "Subscription", icon: "◇" },
+  { id: "billing", label: "Community", icon: "◇" },
   { id: "security", label: "Security", icon: "▣" },
   { id: "notifications", label: "Notifications", icon: "◉" },
 ];
@@ -115,7 +115,7 @@ export function AccountView() {
       ) : null}
       <SignInGate
         title="Sign in to access your profile & settings"
-        description="Edit display name, artist/DAW, email, notifications, and membership once you are authenticated."
+        description="Edit display name, artist/DAW, email, and notifications once you are authenticated."
       >
         {user ? <AccountShell key={`${user.email}-${user.tier}`} welcome={welcome} /> : null}
       </SignInGate>
@@ -124,7 +124,7 @@ export function AccountView() {
 }
 
 function AccountShell({ welcome }: { welcome: boolean }) {
-  const { user, activityLog, updateProfile, setTier, signOut, clearJustSignedUp, justSignedUp } =
+  const { user, activityLog, updateProfile, signOut, clearJustSignedUp, justSignedUp } =
     useAuth();
   const ambient = useAmbientBed();
   const initial = useMemo(() => readViewFromUrl(), []);
@@ -134,7 +134,6 @@ function AccountShell({ welcome }: { welcome: boolean }) {
   const [orders, setOrders] = useState<OrderRecord[]>([]);
   const [reactions, setReactions] = useState<ReactSubmission[]>([]);
   const [saved, setSaved] = useState("");
-  const [tierNote, setTierNote] = useState("");
   const [avatarPending, setAvatarPending] = useState(false);
   const [passwordNote, setPasswordNote] = useState("");
   const [passwordPending, setPasswordPending] = useState(false);
@@ -204,7 +203,6 @@ function AccountShell({ welcome }: { welcome: boolean }) {
   }, [view, section, mainTab]);
 
   if (!user) return null;
-  const account = user;
 
   async function onSaveProfile(event: FormEvent) {
     event.preventDefault();
@@ -263,42 +261,6 @@ function AccountShell({ welcome }: { welcome: boolean }) {
     } finally {
       setAvatarPending(false);
       if (fileRef.current) fileRef.current.value = "";
-    }
-  }
-
-  async function onTier(tier: AccountTierId) {
-    if (account.tier === tier) {
-      setTierNote("That is already your current plan.");
-      return;
-    }
-    try {
-      if (tier === "insider" || tier === "vip") {
-        const response = await fetch("/api/checkout/membership", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ tier }),
-        });
-        const data = (await response.json().catch(() => null)) as {
-          ok?: boolean;
-          url?: string;
-          stubbed?: boolean;
-          error?: string;
-          message?: string;
-        } | null;
-        if (!response.ok || !data?.ok || !data.url) {
-          throw new Error(data?.error ?? "Membership checkout failed.");
-        }
-        if (data.stubbed) {
-          await setTier(tier);
-          setTierNote(data.message ?? "Stripe stubbed — membership saved.");
-        }
-        window.location.href = data.url;
-        return;
-      }
-      await setTier("free");
-      setTierNote("Switched to Free.");
-    } catch (err) {
-      setTierNote(err instanceof Error ? err.message : "Could not update tier.");
     }
   }
 
@@ -892,61 +854,32 @@ function AccountShell({ welcome }: { welcome: boolean }) {
             {section === "billing" ? (
               <div>
                 <p className="text-xs font-semibold tracking-[0.16em] text-[#71717A] uppercase">
-                  Subscription / Billing
+                  Account
                 </p>
                 <p className="mt-2 font-display text-xl font-semibold text-white">{tierLabel(user.tier)}</p>
                 <p className="mt-1 text-sm text-[#A1A1AA]">
-                  Paid plans open Stripe Checkout. Changes also log to{" "}
-                  <Link href="/studio?tab=history" className="hover:underline" style={{ color: accent }}>
-                    Studio → History
-                  </Link>
-                  .
+                  This site account is for orders, downloads, email prefs, and question tracking. Community
+                  tiers live on Patreon.
                 </p>
-                <ul className="mt-4 space-y-2">
-                  {ACCOUNT_TIERS.map((tier) => {
-                    const label = tierActionLabel(user.tier, tier.id);
-                    const current = user.tier === tier.id;
-                    return (
-                      <li key={tier.id}>
-                        <button
-                          type="button"
-                          disabled={current}
-                          onClick={() => void onTier(tier.id)}
-                          className={cx(
-                            "flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left text-sm disabled:opacity-80",
-                            current
-                              ? "border-[#E11D2E]/50 bg-white/[0.04]"
-                              : "border-white/[0.08] bg-white/[0.03] transition hover:border-white/[0.12] hover:bg-white/[0.055]",
-                          )}
-                        >
-                          <span>
-                            <span className="font-semibold text-white">{tier.name}</span>
-                            {tier.best ? (
-                              <span className="ml-2 text-[10px] font-bold uppercase" style={{ color: accent }}>
-                                Best Value
-                              </span>
-                            ) : null}
-                            <span className="mt-0.5 block text-xs text-muted">{tier.tagline}</span>
-                          </span>
-                          <span className="text-right">
-                            <span className="block font-semibold" style={{ color: accent }}>
-                              {tier.price === 0 ? "$0" : `${money(tier.price)}/mo`}
-                            </span>
-                            <span className="text-[11px] text-[#71717A]">{label}</span>
-                          </span>
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-                {tierNote ? (
-                  <div className="mt-3">
-                    <Banner tone="ok">{tierNote}</Banner>
-                  </div>
+                {user.tier !== "free" ? (
+                  <p className="mt-3 text-sm text-[#A1A1AA]">
+                    Legacy {tierLabel(user.tier)} access is still on this profile. New paid tiers are on
+                    Patreon.
+                  </p>
                 ) : null}
-                <Link href="/members" className="mt-4 inline-flex text-sm hover:underline" style={{ color: accent }}>
-                  Compare memberships
-                </Link>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <a
+                    href={PATREON_URL}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={primaryButton}
+                  >
+                    Join on Patreon
+                  </a>
+                  <Link href="/members" className={ghostButton}>
+                    Community
+                  </Link>
+                </div>
               </div>
             ) : null}
 

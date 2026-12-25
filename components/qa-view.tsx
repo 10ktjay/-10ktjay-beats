@@ -67,7 +67,10 @@ export function QaView() {
     <div className="mx-auto max-w-3xl px-4 py-8">
       <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Q&amp;A</h1>
-      <p className="mt-2 text-sm text-secondary">Ask about mixing, beats, and the industry. Answered questions land here.</p>
+      <p className="mt-2 text-sm text-secondary">
+        Ask about mixing, beats, and the industry. Answered questions land here. Anyone can submit. Patreon members get
+        first dibs and help pick Q&amp;As. Talk it over in #qa-and-story-times.
+      </p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl border border-line bg-panel p-4">
         <Field label="Display name / handle (optional)" htmlFor="qa-name">

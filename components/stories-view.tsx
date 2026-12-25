@@ -110,7 +110,7 @@ export function StoriesView() {
       <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Anonymous Stories</h1>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         Studio nights, music journeys, late-night moments — plotted by city on the dark map. Stories are moderated before
-        they go live.
+        they go live. Anyone can submit. Patreon members get first dibs. Drop stories in #anon-stories.
       </p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">

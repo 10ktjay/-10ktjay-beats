@@ -8,7 +8,7 @@ import { createClientOrNull } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
   title: "Member Vault",
-  description: "Beat tapes, DJ mixes, and locked Insider / VIP downloads from 10K UNDERGROUNDMIX.",
+  description: "Beat tapes, DJ mixes, and vault downloads from 10K UNDERGROUNDMIX.",
 };
 
 export default function MembersVaultPage() {

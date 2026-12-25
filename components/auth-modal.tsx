@@ -1,33 +1,13 @@
 "use client";
 
-import { LayoutGroup, motion } from "framer-motion";
 import { useEffect, useId, useRef, useState, type FormEvent, type RefObject } from "react";
 import { useRouter } from "next/navigation";
-import { ACCOUNT_TIERS, type AccountTierId } from "@/lib/account-data";
 import { EmailConfirmRequiredError, formatAuthError } from "@/lib/auth/errors";
-import { STUDIO_EMAIL } from "@/lib/brand";
-import { cx, isEmail, money } from "@/lib/format";
+import { cx, isEmail } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { Portal } from "@/components/portal";
-import { Banner, Field, inputClass, primaryButton, PopularBadge } from "@/components/ui";
+import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 import { createClientOrNull } from "@/utils/supabase/client";
-
-async function startMembershipCheckout(tier: "insider" | "vip") {
-  const response = await fetch("/api/checkout/membership", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ tier }),
-  });
-  const data = (await response.json().catch(() => null)) as {
-    ok?: boolean;
-    url?: string;
-    error?: string;
-  } | null;
-  if (!response.ok || !data?.ok || !data.url) {
-    throw new Error(data?.error ?? "Membership checkout failed.");
-  }
-  window.location.href = data.url;
-}
 
 export function AuthModal() {
   const router = useRouter();
@@ -43,8 +23,6 @@ export function AuthModal() {
     closeAuth,
     authMode,
     setAuthMode,
-    signupTier,
-    setSignupTier,
     signIn,
     supabaseReady,
   } = useAuth();
@@ -138,24 +116,17 @@ export function AuthModal() {
     setPending(true);
     try {
       if (authMode === "signup") {
-        const tier: AccountTierId = signupTier;
         await signIn({
           artistName: artistName.trim() || email.split("@")[0] || "Producer",
           email,
           password,
-          tier,
+          tier: "free",
           daw: "Avid Pro Tools",
         });
 
         if (artistRef.current) artistRef.current.value = "";
         if (emailRef.current) emailRef.current.value = "";
         if (passwordRef.current) passwordRef.current.value = "";
-        setSignupTier("free");
-
-        if (tier === "insider" || tier === "vip") {
-          await startMembershipCheckout(tier);
-          return;
-        }
 
         closeAuth();
         router.push("/account?welcome=1");
@@ -216,82 +187,27 @@ export function AuthModal() {
         <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">
           {authMode === "signin"
             ? "Welcome back — open Your studio, downloads, and bookings."
-            : "Choose Free, Insider, or VIP. Free needs no card. Paid tiers continue to Stripe Checkout."}
+            : "Free account. Orders, downloads, and question tracking. Community tiers are on Patreon."}
         </p>
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4" autoComplete="on">
           {authMode === "signup" ? (
-            <>
-              <Field label="Artist / display name" htmlFor={artistInputId}>
-                <input
-                  ref={artistRef}
-                  id={artistInputId}
-                  name="artistName"
-                  type="text"
-                  inputMode="text"
-                  autoCapitalize="words"
-                  autoCorrect="on"
-                  autoComplete="nickname"
-                  enterKeyHint="next"
-                  className={inputClass}
-                  placeholder="Your artist name"
-                  defaultValue=""
-                />
-              </Field>
-
-              <fieldset>
-                <legend className="mb-2 text-xs font-semibold tracking-wide text-secondary uppercase">
-                  Starting membership
-                </legend>
-                <LayoutGroup id="auth-signup-tiers">
-                  <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
-                    {ACCOUNT_TIERS.map((tier) => {
-                      const active = signupTier === tier.id;
-                      return (
-                        <button
-                          key={tier.id}
-                          type="button"
-                          onClick={() => setSignupTier(tier.id)}
-                          aria-pressed={active}
-                          className={cx(
-                            "relative rounded-xl border px-3 py-3 text-left transition",
-                            active
-                              ? "border-transparent"
-                              : "border-white/12 bg-black/30 hover:border-[#C81D48]/40",
-                          )}
-                        >
-                          {active ? (
-                            <motion.span
-                              layoutId="auth-tier-active"
-                              className="absolute inset-0 rounded-xl border border-[#C81D48] bg-white/[0.04] shadow-[0_0_16px_rgba(158,16,50,0.25)]"
-                              transition={{ type: "spring", stiffness: 420, damping: 36 }}
-                            />
-                          ) : null}
-                          <span className="relative z-[1] flex items-center justify-between gap-1">
-                            <span className="text-sm font-semibold text-white">{tier.name}</span>
-                            {tier.best ? <PopularBadge /> : null}
-                          </span>
-                          <span className="relative z-[1] mt-1 block text-xs font-semibold text-[#C81D48]">
-                            {tier.price === 0 ? "$0/mo" : money(tier.price) + "/mo"}
-                          </span>
-                          <span className="relative z-[1] mt-1 block text-[11px] leading-4 text-[#D1D5DB]">{tier.tagline}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </LayoutGroup>
-                {signupTier !== "free" ? (
-                  <p className="mt-2 rounded-xl border border-[#C81D48]/30 bg-black/30 px-3 py-2 text-xs leading-5 text-[#D1D5DB]">
-                    After your account is created, you’ll continue to Stripe Checkout for{" "}
-                    {signupTier === "vip" ? "VIP" : "Insider"}. Support:{" "}
-                    <a className="text-[#C81D48] hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
-                      {STUDIO_EMAIL}
-                    </a>
-                    .
-                  </p>
-                ) : null}
-              </fieldset>
-            </>
+            <Field label="Artist / display name" htmlFor={artistInputId}>
+              <input
+                ref={artistRef}
+                id={artistInputId}
+                name="artistName"
+                type="text"
+                inputMode="text"
+                autoCapitalize="words"
+                autoCorrect="on"
+                autoComplete="nickname"
+                enterKeyHint="next"
+                className={inputClass}
+                placeholder="Your artist name"
+                defaultValue=""
+              />
+            </Field>
           ) : null}
 
           <Field label="Email" htmlFor={emailInputId}>
@@ -351,15 +267,7 @@ export function AuthModal() {
           {note ? <Banner tone="ok">{note}</Banner> : null}
 
           <button type="submit" className={primaryButton + " w-full"} disabled={pending}>
-            {pending
-              ? signupTier !== "free" && authMode === "signup"
-                ? "Creating account…"
-                : "Working…"
-              : authMode === "signin"
-                ? "Sign in"
-                : signupTier === "free"
-                  ? "Create free account"
-                  : `Create ${signupTier === "vip" ? "VIP" : "Insider"} & checkout`}
+            {pending ? "Working…" : authMode === "signin" ? "Sign in" : "Create free account"}
           </button>
         </form>
 
@@ -370,10 +278,7 @@ export function AuthModal() {
               <button
                 type="button"
                 className="font-semibold text-[#C81D48] hover:underline"
-                onClick={() => {
-                  setAuthMode("signup");
-                  setSignupTier("free");
-                }}
+                onClick={() => setAuthMode("signup")}
               >
                 Create an account
               </button>

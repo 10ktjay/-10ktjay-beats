@@ -15,6 +15,7 @@ import {
   type OrderRecord,
   type ReactSubmission,
 } from "@/lib/account-data";
+import { PATREON_URL } from "@/lib/community";
 import { cx, money } from "@/lib/format";
 import { useAuth } from "@/components/auth-provider";
 import { CoverArt } from "@/components/cover-art";
@@ -430,8 +431,7 @@ function StudioDashboardSignedIn() {
 }
 
 function StudioAccountPanel() {
-  const { user, setTier } = useAuth();
-  const [tierNote, setTierNote] = useState("");
+  const { user } = useAuth();
 
   if (!user) return null;
 
@@ -451,47 +451,27 @@ function StudioAccountPanel() {
       </div>
 
       <div className="rounded-2xl border border-line bg-panel p-5">
-        <p className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">Membership tier</p>
+        <p className="text-xs font-semibold tracking-[0.16em] text-muted uppercase">Site account</p>
         <p className="mt-2 font-display text-xl font-semibold text-foreground">
           {ACCOUNT_TIERS.find((tier) => tier.id === user.tier)?.name ?? "Free"}
         </p>
-        <ul className="mt-4 space-y-2">
-          {ACCOUNT_TIERS.map((tier) => (
-            <li key={tier.id}>
-              <button
-                type="button"
-                disabled={user.tier === tier.id}
-                onClick={() => {
-                  void setTier(tier.id).then(({ stubCheckout }) => {
-                    setTierNote(
-                      stubCheckout
-                        ? `${tier.name} selected — Stripe stubbed; change logged to History.`
-                        : "Switched to Free — logged to History.",
-                    );
-                  });
-                }}
-                className={cx(
-                  "flex w-full items-center justify-between rounded-xl border px-3 py-3 text-left text-sm disabled:opacity-80",
-                  user.tier === tier.id ? "border-gold bg-canvas" : "border-line bg-canvas hover:border-gold/50",
-                )}
-              >
-                <span>
-                  <span className="font-semibold text-foreground">{tier.name}</span>
-                  <span className="mt-0.5 block text-xs text-muted">{tier.tagline}</span>
-                </span>
-                <span className="font-semibold text-gold">{tier.price === 0 ? "$0" : `$${tier.price}/mo`}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-        {tierNote ? (
-          <div className="mt-3">
-            <Banner tone="ok">{tierNote}</Banner>
-          </div>
-        ) : null}
-        <Link href="/members" className="mt-4 inline-flex text-sm text-gold hover:underline">
-          Compare memberships
-        </Link>
+        <p className="mt-2 text-sm leading-6 text-secondary">
+          Orders, downloads, and question tracking stay on this free account. Community tiers live on
+          Patreon.
+        </p>
+        <div className="mt-4 flex flex-wrap gap-3">
+          <a
+            href={PATREON_URL}
+            target="_blank"
+            rel="noreferrer"
+            className={primaryButton}
+          >
+            Join on Patreon
+          </a>
+          <Link href="/members" className={ghostButton}>
+            Community
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -81,7 +81,7 @@ export function NewsletterModal() {
         setError(data?.error ?? "Could not subscribe. Try again.");
         return;
       }
-      setNote(data.message ?? "You’re on the list for beat drops & VIP alerts.");
+      setNote(data.message ?? "You’re on the list for beat drops.");
       window.setTimeout(dismiss, 1400);
     } catch {
       setError("Could not reach subscribe. Try again.");

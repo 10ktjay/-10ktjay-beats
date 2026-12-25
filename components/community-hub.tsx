@@ -12,6 +12,7 @@ import {
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
 import {
   hubPinIsPubliclyDone,
   hubPinQueueLabels,
@@ -22,7 +23,7 @@ import {
 } from "@/lib/hub";
 import { cx, isEmail, isHttpUrl } from "@/lib/format";
 import { PUBLIC_ACCEPT } from "@/lib/safe-upload";
-import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
+import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { LocationAutocomplete, type LocationValue } from "@/components/location-autocomplete";
 import { LinkLivePreview } from "@/components/link-live-preview";
 import { MediaStage } from "@/components/media-stage";
@@ -248,8 +249,20 @@ function CommunityHubInner() {
       <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Reactions</h1>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         One map for reactions, Q&amp;A, and anonymous stories — with audio, video, photos, and links. Names stay optional.
+        Anyone can submit. Tory still dips into free submissions sometimes. Patreon members get first dibs and help pick
+        what hits the stream and the voting ballot.
       </p>
-      <div className="mt-4">
+      <p className="mt-2 max-w-2xl text-sm text-secondary">
+        Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.
+        Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.
+      </p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <a href={PATREON_URL} target="_blank" rel="noreferrer" className={primaryButton}>
+          Join on Patreon
+        </a>
+        <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className={ghostButton}>
+          Open Discord
+        </a>
         <TipJarButton
           source="react"
           className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
