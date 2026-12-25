@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES } from "@/lib/catalog";
 import {
   DISCORD_INVITE_URL,
@@ -66,6 +66,35 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
   );
 }
 
+function offerImageCandidates(item: HomeCarouselItem): string[] {
+  const byKind = `/images/offers/${item.kind}.jpg`;
+  return item.imageUrl ? [item.imageUrl, byKind] : [byKind];
+}
+
+function OfferCardMedia({ item }: { item: HomeCarouselItem }) {
+  const candidates = offerImageCandidates(item);
+  const [srcIndex, setSrcIndex] = useState(0);
+  const src = candidates[srcIndex];
+
+  if (!src) {
+    return (
+      <div className="offer-card-fallback grid h-full place-items-center px-4 text-center text-xs font-semibold tracking-[0.16em] text-[#E5E7EB] uppercase">
+        {item.kind === "service" ? "Studio rate" : item.kind}
+      </div>
+    );
+  }
+
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={src}
+      alt=""
+      className="offer-card-photo h-full w-full object-cover"
+      onError={() => setSrcIndex((current) => current + 1)}
+    />
+  );
+}
+
 export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
   const scroller = useRef<HTMLDivElement | null>(null);
   const cards = items.length ? items : [];
@@ -114,17 +143,10 @@ export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
           <Link
             key={item.id}
             href={item.href}
-            className="glass-soft w-[min(18.5rem,82vw)] shrink-0 snap-start overflow-hidden rounded-2xl"
+            className="offer-card glass-soft w-[min(18.5rem,82vw)] shrink-0 snap-start overflow-hidden rounded-2xl"
           >
-            <div className="aspect-[16/10] bg-black/40">
-              {item.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="grid h-full place-items-center px-4 text-center text-xs font-semibold tracking-[0.16em] text-muted uppercase">
-                  {item.kind === "service" ? "Studio rate" : item.kind}
-                </div>
-              )}
+            <div className="offer-card-media aspect-[16/10] bg-black/40">
+              <OfferCardMedia item={item} />
             </div>
             <div className="p-4">
               <p className="truncate text-sm font-semibold text-white">{item.title}</p>

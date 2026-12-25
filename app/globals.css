@@ -420,6 +420,10 @@ input:-webkit-autofill {
   .hero-scroll {
     min-height: clamp(18rem, 58svh, 26rem);
   }
+
+  .hero-carousel.hero-scroll {
+    min-height: clamp(24rem, 78svh, 34rem);
+  }
 }
 
 .hero-studio {
@@ -492,6 +496,176 @@ input:-webkit-autofill {
 .hero-copy {
   transform: translate3d(0, var(--hero-copy-y), 0);
   will-change: transform;
+}
+
+.hero-carousel.hero-scroll {
+  min-height: clamp(26rem, 78svh, 40rem);
+  overflow: hidden;
+}
+
+.hero-carousel-stage {
+  position: relative;
+  isolation: isolate;
+  min-height: inherit;
+  touch-action: pan-y;
+}
+
+.hero-carousel-slide {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.hero-carousel-slide.is-active {
+  opacity: 1;
+}
+
+.hero-carousel-photo,
+.hero-carousel-fallback {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.hero-carousel-photo {
+  object-fit: cover;
+  transform: scale(1);
+  transform-origin: 60% 40%;
+}
+
+.hero-carousel-photo.is-kenburns {
+  animation: hero-ken-burns 6s ease-out forwards;
+}
+
+@keyframes hero-ken-burns {
+  from {
+    transform: scale(1);
+  }
+  to {
+    transform: scale(1.06);
+  }
+}
+
+.hero-carousel-fallback {
+  background:
+    radial-gradient(ellipse 70% 55% at 78% 28%, rgba(225, 29, 46, 0.28), transparent 62%),
+    linear-gradient(145deg, #1a0a0c 0%, #4a0516 48%, #070709 100%);
+}
+
+.hero-carousel-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(7, 7, 9, 0.94) 0%,
+    rgba(7, 7, 9, 0.78) 38%,
+    rgba(12, 12, 14, 0.42) 68%,
+    rgba(12, 12, 14, 0.18) 100%
+  );
+}
+
+.hero-carousel .hero-copy {
+  position: relative;
+  z-index: 2;
+  min-height: inherit;
+}
+
+.hero-carousel-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(12, 12, 14, 0.42);
+  color: rgba(248, 250, 252, 0.78);
+  font-size: 1.35rem;
+  line-height: 1;
+  transform: translateY(-50%);
+  backdrop-filter: blur(12px);
+  transition:
+    color 160ms ease,
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.hero-carousel-arrow:hover,
+.hero-carousel-arrow:focus-visible {
+  color: #fff;
+  border-color: rgba(225, 29, 46, 0.45);
+  background: rgba(12, 12, 14, 0.62);
+  outline: none;
+}
+
+.hero-carousel-arrow-prev {
+  left: 0.6rem;
+}
+
+.hero-carousel-arrow-next {
+  right: 0.6rem;
+}
+
+.hero-carousel-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
+  transition:
+    width 180ms ease,
+    background-color 180ms ease,
+    border-color 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.hero-carousel-dot.is-active {
+  width: 1.35rem;
+  border-color: rgba(225, 29, 46, 0.7);
+  background: #e11d2e;
+  box-shadow: 0 0 12px rgba(225, 29, 46, 0.45);
+}
+
+.offer-card {
+  transition:
+    border-color 180ms ease,
+    box-shadow 180ms ease,
+    transform 180ms ease;
+}
+
+.offer-card:hover,
+.offer-card:focus-visible {
+  border-color: rgba(225, 29, 46, 0.55);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 18px rgba(225, 29, 46, 0.28);
+}
+
+.offer-card-media {
+  overflow: hidden;
+}
+
+.offer-card-photo {
+  transform: scale(1);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.offer-card:hover .offer-card-photo,
+.offer-card:focus-visible .offer-card-photo {
+  transform: scale(1.06);
+}
+
+.offer-card-fallback {
+  height: 100%;
+  background:
+    radial-gradient(ellipse 80% 70% at 80% 20%, rgba(225, 29, 46, 0.28), transparent 58%),
+    linear-gradient(155deg, #1a0a0c 0%, #2a0b12 46%, #0c0c0e 100%);
 }
 
 .font-display {
@@ -1122,6 +1296,18 @@ input:-webkit-autofill {
     transform: none !important;
     opacity: 1 !important;
     will-change: auto;
+  }
+
+  .hero-carousel-photo,
+  .hero-carousel-photo.is-kenburns,
+  .offer-card-photo {
+    animation: none !important;
+    transform: none !important;
+    transition: none !important;
+  }
+
+  .hero-carousel-slide {
+    transition: none !important;
   }
 
   .reveal-once {

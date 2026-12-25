@@ -4,14 +4,14 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BRAND_NAME, CLIP_PACKAGES, LICENSES, PACKAGES, VIDEO_PACKAGES } from "@/lib/catalog";
+import { LICENSES } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import { resolveCatalogItemPrice } from "@/lib/pricing";
 import { formatTrackLabel } from "@/lib/track-label";
 import type { Beat, PreviewMode, StorefrontPack } from "@/lib/types";
 import { BuySelectedBar } from "@/components/buy-selected-bar";
 import { FreebieModal } from "@/components/freebie-modal";
-import { HeroScroll } from "@/components/hero-scroll";
+import { HeroCarousel } from "@/components/hero-carousel";
 import {
   HomeCarousel,
   HomeCommunity,
@@ -162,61 +162,7 @@ export function HomeStore() {
     <div>
       <div className="home-continuum">
         <div className="home-continuum-glow" aria-hidden="true" />
-        {sectionVisible("hero") ? (
-          <HeroScroll className="relative z-[1]">
-            <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
-              <Reveal delayMs={0}>
-                <p className="micro-label">Video Editing · Mix &amp; Master · Beat leases</p>
-              </Reveal>
-              <Reveal delayMs={50}>
-                <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
-                  Video Editing {money(VIDEO_PACKAGES.find((item) => item.id === "edit-grade")?.price ?? 225)}
-                </h1>
-              </Reveal>
-              <Reveal delayMs={70}>
-                <p className="mt-2 font-display text-lg font-semibold text-white/90 sm:text-xl">
-                  {settings.hero_headline || BRAND_NAME}
-                </p>
-              </Reveal>
-              <Reveal delayMs={90}>
-                <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
-                  Full assembly edit from your footage, synced to your mix.{" "}
-                  {settings.hero_subheadline ===
-                  "Lease beats with clear tiers, or book mix/master and video clips — pricing up front, stems when you need them."
-                    ? DEFAULT_SITE_SETTINGS.hero_subheadline
-                    : settings.hero_subheadline}
-                </p>
-              </Reveal>
-              <Reveal delayMs={130}>
-                <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
-                  <Link
-                    href="/book"
-                    className="cta-sheen inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
-                  >
-                    <span className="cta-sheen-label">Book Me</span>
-                  </Link>
-                  <Link
-                    href="/beats"
-                    className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white active:scale-[0.98] sm:px-5"
-                  >
-                    {settings.hero_cta || "Shop beats"}
-                  </Link>
-                </div>
-              </Reveal>
-              <Reveal delayMs={170}>
-                <p className="mt-4 max-w-2xl text-[11px] leading-5 text-[#94A3B8] tabular-nums sm:mt-5 sm:text-xs sm:leading-6">
-                  <span className="font-semibold text-[#E5E7EB]">Leases</span> Basic {money(basic.price)} · Premium{" "}
-                  {money(premium.price)} · Exclusive {money(exclusive.price)}
-                  <span className="mx-2 text-white/20" aria-hidden="true">
-                    |
-                  </span>
-                  <span className="font-semibold text-[#E5E7EB]">Book Me</span> Mix from{" "}
-                  {money(PACKAGES[0]?.price ?? 65)} · Clips from {money(CLIP_PACKAGES[0]?.price ?? 14)}
-                </p>
-              </Reveal>
-            </div>
-          </HeroScroll>
-        ) : null}
+        {sectionVisible("hero") ? <HeroCarousel /> : null}
 
         <HomeFeatureGrid settings={settings} />
         <HomeCarousel items={highlights.carousel} />
