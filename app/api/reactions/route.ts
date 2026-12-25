@@ -2,7 +2,8 @@ import { buildAttestation } from "@/lib/attestation";
 import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
-import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import { SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import { isReactionGenre, isUniversalCategory } from "@/lib/community-options";
 import { resolveLocationCoords } from "@/lib/geocode";
 import { isEmail } from "@/lib/format";
 import { friendlyDbError, parseCoordsFromBody, parseUploadedMedia } from "@/lib/media-upload";
@@ -34,6 +35,7 @@ export async function POST(request: Request) {
     artistName?: string;
     trackTitle?: string;
     genre?: string;
+    category?: string;
     location?: string;
     locationText?: string;
     bio?: string;
@@ -58,6 +60,7 @@ export async function POST(request: Request) {
   const artistName = String(body.artistName ?? "").trim();
   const trackTitle = String(body.trackTitle ?? "").trim();
   const genre = String(body.genre ?? "").trim();
+  const category = String(body.category ?? "").trim();
   const location = String(body.location ?? body.locationText ?? "").trim();
   const bio = String(body.bio ?? "").trim();
   const platform = String(body.platform ?? "").trim();
@@ -74,7 +77,8 @@ export async function POST(request: Request) {
 
   if (!artistName) return error("Add the artist name.");
   if (!trackTitle) return error("Add the track title.");
-  if (genre && !GENRES.includes(genre)) return error("Pick a genre from the list.");
+  if (category && !isUniversalCategory(category)) return error("Pick a category from the list.");
+  if (genre && !isReactionGenre(genre)) return error("Pick a genre from the list.");
   if (platform && !SHOUTOUT_PLATFORMS.includes(platform as (typeof SHOUTOUT_PLATFORMS)[number])) {
     return error("Pick a shoutout platform from the list.");
   }
@@ -167,7 +171,7 @@ export async function POST(request: Request) {
       location: location || "Unknown",
       bio,
       handle: platform ? `${platform}:${handle}` : handle || "—",
-      focus: "",
+      focus: category || "",
       trackUrl: storedTrackUrl,
       consentPublic: consent === "public",
       email,

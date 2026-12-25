@@ -143,7 +143,12 @@ export function SiteHeader() {
                   const active =
                     pathOnly === "/"
                       ? pathname === "/"
-                      : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
+                      : pathOnly === "/react"
+                        ? pathname === "/react" ||
+                          pathname.startsWith("/react/") ||
+                          pathname === "/reactions" ||
+                          pathname.startsWith("/reactions/")
+                        : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
                   return (
                     <Link
                       key={item.label}
@@ -288,7 +293,12 @@ export function SiteHeader() {
               const active =
                 pathOnly === "/"
                   ? pathname === "/"
-                  : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
+                  : pathOnly === "/react"
+                    ? pathname === "/react" ||
+                      pathname.startsWith("/react/") ||
+                      pathname === "/reactions" ||
+                      pathname.startsWith("/reactions/")
+                    : pathname === pathOnly || pathname.startsWith(`${pathOnly}/`);
               return (
                 <Link
                   key={item.label}

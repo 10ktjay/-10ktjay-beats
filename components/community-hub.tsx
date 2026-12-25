@@ -11,7 +11,12 @@ import {
   type FormEvent,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { GENRES, SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import { SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import {
+  genresForReactionCategory,
+  UNIVERSAL_CATEGORIES,
+} from "@/lib/community-options";
+import { MoviesTvSuggestions } from "@/components/movies-tv-suggestions";
 import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
 import {
   hubPinIsPubliclyDone,
@@ -37,14 +42,14 @@ const LiveMap = dynamic(() => import("@/components/live-map"), {
   loading: () => <div className="grid h-full place-items-center text-sm text-muted">Loading map…</div>,
 });
 
-type TabId = "submit" | "qa" | "stories" | "feed";
+type TabId = "submit" | "qa" | "stories" | "movies" | "feed";
 type MapFilter = "all" | "reactions" | "qa" | "stories";
 type SubmitType = HubKind;
 
-const QA_TOPICS = ["Mixing", "Beats", "Industry", "General"] as const;
-
 function parseTab(value: string | null): TabId {
-  if (value === "qa" || value === "stories" || value === "feed" || value === "submit") return value;
+  if (value === "qa" || value === "stories" || value === "feed" || value === "submit" || value === "movies") {
+    return value;
+  }
   if (value === "react") return "submit";
   return "submit";
 }
@@ -256,6 +261,24 @@ function CommunityHubInner() {
         Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.
         Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.
       </p>
+      <p className="mt-2 max-w-2xl text-sm text-secondary">
+        Direct links:{" "}
+        <a href="/reactions/movies-tv" className="font-semibold text-gold hover:underline">
+          Movies, TV &amp; Anime
+        </a>
+        {" · "}
+        <a href="/qa" className="font-semibold text-gold hover:underline">
+          Q&amp;A
+        </a>
+        {" · "}
+        <a href="/story-times" className="font-semibold text-gold hover:underline">
+          Story Times
+        </a>
+        {" · "}
+        <a href="/anon-stories" className="font-semibold text-gold hover:underline">
+          Anonymous Stories
+        </a>
+      </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <a href={PATREON_URL} target="_blank" rel="noreferrer" className={primaryButton}>
           Join on Patreon
@@ -395,6 +418,7 @@ function CommunityHubInner() {
         {(
           [
             { id: "submit", label: "Submit / React" },
+            { id: "movies", label: "Movies, TV Shows & Anime" },
             { id: "qa", label: "Q&A" },
             { id: "stories", label: "Anonymous Stories" },
             { id: "feed", label: "Feed & Map" },
@@ -429,6 +453,7 @@ function CommunityHubInner() {
             onSelect={(pin) => selectFromPin(`${pin.kind}:${pin.id}`)}
           />
         ) : null}
+        {tab === "movies" ? <MoviesTvSuggestions /> : null}
       </div>
     </div>
   );
@@ -506,6 +531,7 @@ function HubSubmitForm({
 
   const [artistName, setArtistName] = useState("");
   const [trackTitle, setTrackTitle] = useState("");
+  const [category, setCategory] = useState<(typeof UNIVERSAL_CATEGORIES)[number]>("Music / Music Video");
   const [genre, setGenre] = useState("");
   const [bio, setBio] = useState("");
   const [platform, setPlatform] = useState("");
@@ -513,9 +539,10 @@ function HubSubmitForm({
   const [consent, setConsent] = useState<"" | "public" | "private">("");
   const [email, setEmail] = useState("");
 
-  const [topic, setTopic] = useState<(typeof QA_TOPICS)[number]>("General");
+  const [topic, setTopic] = useState<(typeof UNIVERSAL_CATEGORIES)[number]>("Other");
   const [question, setQuestion] = useState("");
   const [storyText, setStoryText] = useState("");
+  const genreOptions = genresForReactionCategory(category);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -531,7 +558,8 @@ function HubSubmitForm({
       if (!rightsCleared) return setError("Confirm rights for your media/links.");
       if (!artistName.trim()) return setError("Add the artist name.");
       if (!trackTitle.trim()) return setError("Add a title.");
-      if (!genre) return setError("Pick a genre.");
+      if (!category) return setError("Pick a category.");
+      if (genreOptions && !genre) return setError("Pick a genre.");
       if (!platform) return setError("Pick a shoutout platform.");
       if (consent !== "public" && consent !== "private") return setError("Choose consent.");
       if (consent === "private" && !isEmail(email)) return setError("Private feedback needs an email.");
@@ -602,7 +630,8 @@ function HubSubmitForm({
             ...shared,
             artistName: artistName.trim(),
             trackTitle: trackTitle.trim(),
-            genre,
+            category,
+            genre: genre || "Other",
             bio: bio.trim(),
             platform,
             handle: handle.trim(),
@@ -688,16 +717,35 @@ function HubSubmitForm({
           <Field label="Title" htmlFor="title">
             <input id="title" className={inputClass} value={trackTitle} onChange={(e) => setTrackTitle(e.target.value)} />
           </Field>
-          <Field label="Genre" htmlFor="genre">
-            <select id="genre" className={inputClass} value={genre} onChange={(e) => setGenre(e.target.value)}>
-              <option value="">Pick genre</option>
-              {GENRES.map((g) => (
-                <option key={g} value={g}>
-                  {g}
+          <Field label="Category" htmlFor="reaction-category">
+            <select
+              id="reaction-category"
+              className={inputClass}
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value as (typeof UNIVERSAL_CATEGORIES)[number]);
+                setGenre("");
+              }}
+            >
+              {UNIVERSAL_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
                 </option>
               ))}
             </select>
           </Field>
+          {genreOptions ? (
+            <Field label="Genre" htmlFor="genre">
+              <select id="genre" className={inputClass} value={genre} onChange={(e) => setGenre(e.target.value)}>
+                <option value="">Pick genre</option>
+                {genreOptions.map((g) => (
+                  <option key={g} value={g}>
+                    {g}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ) : null}
           <Field label="Shoutout platform" htmlFor="platform">
             <select id="platform" className={inputClass} value={platform} onChange={(e) => setPlatform(e.target.value)}>
               <option value="">Platform</option>
@@ -741,9 +789,14 @@ function HubSubmitForm({
 
       {type === "qa" ? (
         <div className="space-y-4">
-          <Field label="Topic" htmlFor="topic">
-            <select id="topic" className={inputClass} value={topic} onChange={(e) => setTopic(e.target.value as (typeof QA_TOPICS)[number])}>
-              {QA_TOPICS.map((item) => (
+          <Field label="Category" htmlFor="topic">
+            <select
+              id="topic"
+              className={inputClass}
+              value={topic}
+              onChange={(e) => setTopic(e.target.value as (typeof UNIVERSAL_CATEGORIES)[number])}
+            >
+              {UNIVERSAL_CATEGORIES.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>
@@ -757,9 +810,25 @@ function HubSubmitForm({
       ) : null}
 
       {type === "story" ? (
-        <Field label="Your story" htmlFor="story">
-          <textarea id="story" className={`${inputClass} min-h-36`} value={storyText} onChange={(e) => setStoryText(e.target.value)} />
-        </Field>
+        <div className="space-y-4">
+          <Field label="Category" htmlFor="story-topic">
+            <select
+              id="story-topic"
+              className={inputClass}
+              value={topic}
+              onChange={(e) => setTopic(e.target.value as (typeof UNIVERSAL_CATEGORIES)[number])}
+            >
+              {UNIVERSAL_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label="Your story" htmlFor="story">
+            <textarea id="story" className={`${inputClass} min-h-36`} value={storyText} onChange={(e) => setStoryText(e.target.value)} />
+          </Field>
+        </div>
       ) : null}
 
       <Field

@@ -11,8 +11,7 @@ import {
   applyPublicVisibilityFilterNoStatus,
   withOptionalVisibility,
 } from "@/lib/visibility";
-
-const TOPICS = ["Mixing", "Beats", "Industry", "General"] as const;
+import { isUniversalCategory, normalizeUniversalCategory } from "@/lib/community-options";
 
 const QA_PUBLIC_COLS =
   "id,author_name,topic,question,answer,status,created_at,answered_at,location_text,lat,lng,media_attachments,show_name,completed_at";
@@ -90,10 +89,12 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Invalid JSON body." }, { status: 400 });
   }
 
-  let topic = String(body.topic ?? "General").trim() || "General";
+  const topicRaw = String(body.topic ?? "").trim();
+  const topic = topicRaw && isUniversalCategory(topicRaw) ? topicRaw : normalizeUniversalCategory(topicRaw);
   const question = String(body.question ?? "").trim();
-  const showName = Boolean(body.showName);
-  const authorName = showName ? String(body.authorName ?? "").trim() || null : null;
+  const rawName = String(body.authorName ?? "").trim();
+  const showName = body.showName === false ? false : Boolean(body.showName) || Boolean(rawName && rawName !== "Anonymous");
+  const authorName = showName ? rawName || "Anonymous" : null;
   const locationText = String(body.locationText ?? body.location ?? "").trim();
   const rightsCleared = Boolean(body.rightsCleared);
   const coordsBody = parseCoordsFromBody(body);
@@ -106,12 +107,11 @@ export async function POST(request: Request) {
   }
   const media = collected.media;
 
-  if (!TOPICS.includes(topic as (typeof TOPICS)[number])) topic = "General";
+  if (topicRaw && !isUniversalCategory(topicRaw)) {
+    return Response.json({ ok: false, error: "Pick a category from the list." }, { status: 400 });
+  }
   if (!question) {
     return Response.json({ ok: false, error: "Add your question." }, { status: 400 });
-  }
-  if (showName && !authorName) {
-    return Response.json({ ok: false, error: "Add a name/alias or uncheck include name." }, { status: 400 });
   }
   if (media.length > 0 && !rightsCleared) {
     return Response.json({ ok: false, error: "Confirm rights for uploaded media or links." }, { status: 400 });

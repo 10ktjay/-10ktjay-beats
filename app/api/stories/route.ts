@@ -10,6 +10,7 @@ import {
   applyPublicVisibilityFilterNoStatus,
   withOptionalVisibility,
 } from "@/lib/visibility";
+import { isUniversalCategory, normalizeUniversalCategory } from "@/lib/community-options";
 
 const STORY_PUBLIC_COLS =
   "id,story_text,location_text,lat,lng,author_name,show_name,status,created_at,media_attachments,topic,completed_at";
@@ -81,6 +82,7 @@ export async function POST(request: Request) {
     lat?: number | null;
     lng?: number | null;
     media?: unknown;
+    strictAnonymous?: boolean;
   } | null;
 
   if (!body) {
@@ -89,10 +91,12 @@ export async function POST(request: Request) {
 
   const storyText = String(body.storyText ?? "").trim();
   const locationText = String(body.locationText ?? body.location ?? "").trim();
-  const showName = Boolean(body.showName);
+  const strictAnonymous = Boolean(body.strictAnonymous);
+  const showName = strictAnonymous ? false : Boolean(body.showName);
   const authorName = showName ? String(body.authorName ?? "").trim() || null : null;
   const rightsCleared = Boolean(body.rightsCleared);
-  const topic = String(body.topic ?? "Story").trim() || "Story";
+  const topicRaw = String(body.topic ?? "").trim();
+  const topic = topicRaw ? normalizeUniversalCategory(topicRaw) : "Other";
   const coordsBody = parseCoordsFromBody(body);
   let lat = coordsBody.lat;
   let lng = coordsBody.lng;
@@ -105,6 +109,9 @@ export async function POST(request: Request) {
 
   if (!storyText) {
     return Response.json({ ok: false, error: "Add your story." }, { status: 400 });
+  }
+  if (topicRaw && !isUniversalCategory(topicRaw)) {
+    return Response.json({ ok: false, error: "Pick a category from the list." }, { status: 400 });
   }
   if (showName && !authorName) {
     return Response.json({ ok: false, error: "Add a name/alias or uncheck include name." }, { status: 400 });
@@ -166,6 +173,8 @@ export async function POST(request: Request) {
     id: data.id,
     queuePosition,
     receipt,
-    message: `Story submitted. ${receipt}. It appears on the map unless hidden — name only if you opted in.`,
+    message: strictAnonymous
+      ? "Your anonymous story is in!"
+      : `Story submitted. ${receipt}. It appears on the map unless hidden — name only if you opted in.`,
   });
 }

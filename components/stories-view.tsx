@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MapArtist } from "@/lib/types";
+import { UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
 const LiveMap = dynamic(() => import("@/components/live-map"), {
@@ -25,6 +26,7 @@ export function StoriesView() {
   const [stories, setStories] = useState<Story[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [storyText, setStoryText] = useState("");
+  const [topic, setTopic] = useState<(typeof UNIVERSAL_CATEGORIES)[number]>("Other");
   const [locationText, setLocationText] = useState("");
   const [showName, setShowName] = useState(false);
   const [authorName, setAuthorName] = useState("");
@@ -80,6 +82,7 @@ export function StoriesView() {
           storyText,
           locationText,
           showName,
+          topic,
           authorName: showName ? authorName : undefined,
         }),
       });
@@ -143,6 +146,20 @@ export function StoriesView() {
 
         <form onSubmit={onSubmit} className="h-fit space-y-4 rounded-2xl border border-line bg-panel p-4">
           <h2 className="font-display text-xl font-semibold text-foreground">Share a story</h2>
+          <Field label="Category" htmlFor="story-category">
+            <select
+              id="story-category"
+              className={inputClass}
+              value={topic}
+              onChange={(e) => setTopic(e.target.value as (typeof UNIVERSAL_CATEGORIES)[number])}
+            >
+              {UNIVERSAL_CATEGORIES.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="Your story" htmlFor="story">
             <textarea
               id="story"
