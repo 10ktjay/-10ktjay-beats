@@ -3,7 +3,7 @@ import { Suspense } from "react";
 import { connection } from "next/server";
 import { MerchView } from "@/components/merch-view";
 import { BRAND_NAME } from "@/lib/brand";
-import { mapMerchRow, type MerchItem } from "@/lib/merch";
+import { MERCH_SELECT, mapMerchRow, type MerchItem } from "@/lib/merch";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
@@ -35,8 +35,9 @@ async function loadActiveMerch(): Promise<MerchItem[]> {
   try {
     const { data, error } = await client
       .from("merch_items")
-      .select("id,title,price,image_url,description,active,created_at,updated_at")
+      .select(MERCH_SELECT)
       .eq("active", true)
+      .order("sort_order", { ascending: true })
       .order("created_at", { ascending: false });
     if (error || !data) return [];
     return data.map((row) => mapMerchRow(row as Record<string, unknown>));

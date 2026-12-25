@@ -1,8 +1,21 @@
+import { SalePrice } from "@/components/sale-price";
 import { StudioHeaderShell, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { money } from "@/lib/format";
-import type { MerchItem } from "@/lib/merch";
+import { merchSaleActive, type MerchItem } from "@/lib/merch";
+import type { PricedAmount } from "@/lib/pricing";
 
 const MERCH_STORE_IMAGE = "/images/sections/merch-store.jpg";
+
+function merchPriced(item: MerchItem): PricedAmount {
+  const onSale = merchSaleActive(item);
+  const amount = onSale && item.sale_price_cents != null ? item.sale_price_cents / 100 : item.price;
+  return {
+    regular: item.price,
+    amount,
+    onSale,
+    label: onSale ? "Sale" : "",
+  };
+}
 
 export function MerchView({ items }: { items: MerchItem[] }) {
   return (
@@ -34,27 +47,52 @@ export function MerchView({ items }: { items: MerchItem[] }) {
           </div>
         ) : (
           <ul className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {items.map((item) => (
-              <li key={item.id} className="glass-hairline overflow-hidden rounded-2xl">
-                <div className="aspect-[4/3] bg-[#07070b]/60">
-                  {item.image_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={item.image_url} alt="" className="h-full w-full object-cover" />
-                  ) : (
-                    <div className="grid h-full place-items-center text-xs font-semibold tracking-wide text-[#94A3B8] uppercase">
-                      10K
+            {items.map((item) => {
+              const priced = merchPriced(item);
+              return (
+                <li key={item.id} className="glass-hairline overflow-hidden rounded-2xl">
+                  <div className="aspect-[4/3] bg-[#07070b]/60">
+                    {item.image_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={item.image_url} alt="" className="h-full w-full object-cover" />
+                    ) : (
+                      <div className="grid h-full place-items-center text-xs font-semibold tracking-wide text-[#94A3B8] uppercase">
+                        10K
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="text-sm font-semibold text-white">{item.title}</p>
+                      {priced.onSale ? (
+                        <span className="inline-flex items-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.08em] text-[#FF8FA3] uppercase">
+                          Sale
+                        </span>
+                      ) : null}
                     </div>
-                  )}
-                </div>
-                <div className="p-4">
-                  <p className="text-sm font-semibold text-white">{item.title}</p>
-                  <p className="mt-1 text-sm font-semibold text-[#E11D2E]">{money(item.price)}</p>
-                  {item.description ? (
-                    <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{item.description}</p>
-                  ) : null}
-                </div>
-              </li>
-            ))}
+                    <div className="mt-1">
+                      {priced.onSale ? (
+                        <SalePrice
+                          priced={priced}
+                          showLabel={false}
+                          amountClassName="font-semibold text-[#E11D2E]"
+                        />
+                      ) : (
+                        <p className="text-sm font-semibold text-[#E11D2E]">{money(item.price)}</p>
+                      )}
+                    </div>
+                    {item.sizes.length > 0 ? (
+                      <p className="mt-2 text-xs tracking-wide text-[#94A3B8] uppercase">
+                        {item.sizes.join(" · ")}
+                      </p>
+                    ) : null}
+                    {item.description ? (
+                      <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{item.description}</p>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         )}
       </div>
