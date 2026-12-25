@@ -11,6 +11,8 @@ export type SendEmailInput = {
   headers?: Record<string, string>;
   /** Resend idempotency key — safe on Stripe webhook retries. */
   idempotencyKey?: string;
+  /** Send the text body as-is (no logo wrapper, no HTML part). */
+  plainTextOnly?: boolean;
 };
 
 export type SendEmailResult =
@@ -55,11 +57,13 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
   const apiKey = process.env.RESEND_API_KEY?.trim();
   const from = process.env.RESEND_FROM_EMAIL?.trim();
   const recipients = Array.isArray(input.to) ? input.to : [input.to];
-  const branded = ensureBrandedEmailParts({
-    subject: input.subject,
-    text: input.text,
-    html: input.html,
-  });
+  const branded = input.plainTextOnly
+    ? { text: input.text, html: undefined as string | undefined }
+    : ensureBrandedEmailParts({
+        subject: input.subject,
+        text: input.text,
+        html: input.html,
+      });
 
   if (!apiKey || !from) {
     console.info("[resend:stub]", {
@@ -85,7 +89,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
         to: recipients,
         subject: input.subject,
         text: branded.text,
-        html: branded.html,
+        ...(branded.html ? { html: branded.html } : {}),
         replyTo: input.replyTo,
         headers: Object.keys(headers).length ? headers : undefined,
       },

@@ -2,8 +2,9 @@
 
 import { LayoutGroup, motion } from "framer-motion";
 import { GlassGlint } from "@/components/glass-glint";
-import { CLIP_PACKAGES, PACKAGES, clipPackSaveVsSingles } from "@/lib/catalog";
+import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES, clipPackSaveVsSingles } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
+import { HOME_VIDEO_EDITING_SUMMARY } from "@/lib/newsletter-lock";
 import type { MixPackage } from "@/lib/types";
 import { SavingsBadge } from "@/components/ui";
 
@@ -12,15 +13,35 @@ type Props = {
   clipItems?: MixPackage[];
   selectedId?: string;
   onSelect?: (id: string) => void;
+  /** Homepage reframes the right column around video editing without changing /book. */
+  variant?: "book" | "home";
+};
+
+const HOME_VIDEO_EDITING: MixPackage = {
+  ...(VIDEO_PACKAGES.find((item) => item.id === "edit-grade") ?? {
+    id: "edit-grade",
+    category: "video",
+    name: "Video Editing",
+    price: 225,
+    days: 7,
+    rush: 60,
+    summary: HOME_VIDEO_EDITING_SUMMARY,
+    includes: ["Assembly edit from your footage", "Audio sync to your mix", "Two revisions"],
+  }),
+  summary: HOME_VIDEO_EDITING_SUMMARY,
 };
 
 /** Side-by-side mix vs clip package hierarchy above the booking form. */
 export function PackageComparison({
   mixItems = PACKAGES.slice(0, 3),
-  clipItems = CLIP_PACKAGES,
+  clipItems,
   selectedId,
   onSelect,
+  variant = "book",
 }: Props) {
+  const home = variant === "home";
+  const rightItems = clipItems ?? (home ? [HOME_VIDEO_EDITING, ...CLIP_PACKAGES] : CLIP_PACKAGES);
+
   return (
     <section id="compare-packages" className="scroll-mt-24" aria-labelledby="package-compare-heading">
       <div className="mb-5">
@@ -29,7 +50,7 @@ export function PackageComparison({
           id="package-compare-heading"
           className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
         >
-          Mix &amp; master vs clips
+          {home ? "Mix & master vs video editing" : "Mix & master vs clips"}
         </h2>
         <p className="mt-2 max-w-xl text-sm leading-6 text-[#94A3B8]">
           Flat rates before you book — pick a column, then continue to the form.
@@ -44,11 +65,12 @@ export function PackageComparison({
           onSelect={onSelect}
         />
         <CompareColumn
-          eyebrow="Video Clips"
-          items={clipItems}
+          eyebrow={home ? "Video Editing" : "Video Clips"}
+          items={rightItems}
           selectedId={selectedId}
           onSelect={onSelect}
           accent
+          featuredId={home ? "edit-grade" : undefined}
         />
       </div>
     </section>
@@ -61,12 +83,14 @@ function CompareColumn({
   selectedId,
   onSelect,
   accent,
+  featuredId,
 }: {
   eyebrow: string;
   items: MixPackage[];
   selectedId?: string;
   onSelect?: (id: string) => void;
   accent?: boolean;
+  featuredId?: string;
 }) {
   return (
     <GlassGlint
@@ -80,13 +104,16 @@ function CompareColumn({
         <ul className="mt-4 space-y-2">
           {items.map((item) => {
             const active = item.id === selectedId;
+            const featured = item.id === featuredId;
             return (
               <li key={item.id} className="relative">
                 <button
                   type="button"
                   onClick={() => onSelect?.(item.id)}
                   className={cx(
-                    "relative z-[1] flex w-full items-start justify-between gap-3 rounded-xl border px-3 py-3 text-left transition",
+                    "relative z-[1] flex w-full items-start justify-between gap-3 rounded-xl border text-left transition",
+                    featured ? "px-3.5 py-4" : "px-3 py-3",
+                    !featured && featuredId ? "opacity-95" : null,
                     active
                       ? "border-transparent text-white"
                       : "border-white/[0.08] bg-black/20 hover:border-[#E11D2E]/40",
@@ -101,15 +128,34 @@ function CompareColumn({
                   ) : null}
                   <span className="relative z-[1] min-w-0">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="block text-sm font-semibold text-white">{item.name}</span>
+                      <span
+                        className={cx(
+                          "block font-semibold text-white",
+                          featured ? "text-base" : featuredId ? "text-xs" : "text-sm",
+                        )}
+                      >
+                        {item.name}
+                      </span>
                       {(() => {
                         const save = clipPackSaveVsSingles(item);
                         return save != null ? <SavingsBadge amount={save} /> : null;
                       })()}
                     </span>
-                    <span className="mt-0.5 block text-xs leading-5 text-[#94A3B8]">{item.summary}</span>
+                    <span
+                      className={cx(
+                        "mt-0.5 block leading-5 text-[#94A3B8]",
+                        featured ? "text-sm" : "text-xs",
+                      )}
+                    >
+                      {item.summary}
+                    </span>
                   </span>
-                  <span className="relative z-[1] shrink-0 font-display text-base font-bold tracking-tight text-[#E11D2E] tabular-nums">
+                  <span
+                    className={cx(
+                      "relative z-[1] shrink-0 font-display font-bold tracking-tight text-[#E11D2E] tabular-nums",
+                      featured ? "text-lg" : featuredId ? "text-sm" : "text-base",
+                    )}
+                  >
                     {money(item.price)}
                   </span>
                 </button>
