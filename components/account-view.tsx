@@ -859,7 +859,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                 <p className="mt-2 font-display text-xl font-semibold text-white">{tierLabel(user.tier)}</p>
                 <p className="mt-1 text-sm text-[#A1A1AA]">
                   This site account is for orders, downloads, email prefs, and question tracking. Community
-                  tiers live on Patreon.
+                  tiers live on Patreon, including a free option.
                 </p>
                 {user.tier !== "free" ? (
                   <p className="mt-3 text-sm text-[#A1A1AA]">
@@ -874,7 +874,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                     rel="noreferrer"
                     className={primaryButton}
                   >
-                    Join on Patreon
+                    Join Patreon Free
                   </a>
                   <Link href="/members" className={ghostButton}>
                     Community

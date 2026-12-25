@@ -4,7 +4,7 @@ import { communityPageMetadata } from "@/lib/page-metadata";
 export const metadata = communityPageMetadata({
   title: "Reactions",
   description:
-    "Send a listen & react, ask a question, or share an anonymous story. Anyone can submit. Patreon members get first dibs.",
+    "Send a listen & react, ask a question, or share an anonymous story. Anyone can submit. You don't need a paid membership to join or participate — Patreon has a free option too.",
   path: "/react",
 });
 

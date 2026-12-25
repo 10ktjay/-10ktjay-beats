@@ -14,7 +14,7 @@ import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
 import { MUSIC_GENRES } from "@/lib/community-options";
 
 export const SOCIALS = [
-  { label: "Patreon", href: PATREON_URL },
+  { label: "Patreon Free", href: PATREON_URL },
   { label: "Discord", href: DISCORD_INVITE_URL },
   { label: "YouTube", href: "https://youtube.com/@10k_tjay?si=KH7nqkiaMXoo3XVe" },
   {

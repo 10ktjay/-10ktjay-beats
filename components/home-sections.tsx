@@ -3,10 +3,16 @@
 import Link from "next/link";
 import { useRef } from "react";
 import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES } from "@/lib/catalog";
-import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
+import {
+  DISCORD_INVITE_URL,
+  PATREON_FREE_PARTICIPATION_NOTE,
+  PATREON_URL,
+  SITE_BOOKING_NOTE,
+} from "@/lib/community";
 import { money } from "@/lib/format";
 import type { HomeCarouselItem, HomeHighlights, HomeTestimonial } from "@/lib/home-highlights";
 import type { SiteSettings } from "@/lib/site-cms";
+import { PatreonTierCards } from "@/components/patreon-tier-cards";
 import { Reveal } from "@/components/reveal";
 
 export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
@@ -233,6 +239,45 @@ export function HomeStatsAndQuotes({
   );
 }
 
+export function HomeCommunity() {
+  return (
+    <section
+      id="community"
+      className="editorial-section mx-auto max-w-7xl px-4 pt-0"
+      aria-labelledby="home-community-heading"
+    >
+      <Reveal delayMs={40}>
+        <p className="micro-label">Community</p>
+        <h2
+          id="home-community-heading"
+          className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
+        >
+          Hang out free, or grab a paid tier
+        </h2>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-[#94A3B8]">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+        <p className="mt-2 max-w-3xl text-sm leading-6 text-[#94A3B8]">{SITE_BOOKING_NOTE}</p>
+        <PatreonTierCards className="mt-6" />
+        <div className="mt-6 flex flex-wrap gap-3">
+          <a
+            href={PATREON_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="cta-sheen inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            <span className="cta-sheen-label">Join Patreon Free</span>
+          </a>
+          <Link
+            href="/members"
+            className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Community page
+          </Link>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 export function HomeCta() {
   return (
     <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-cta-heading">
@@ -242,8 +287,9 @@ export function HomeCta() {
           Book the session, or hang in the community
         </h2>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">
-          Mixing, mastering, and video editing stay on Book Me. Community tiers live on Patreon. Drop links and picks in Discord.
+          Mixing, mastering, and video editing stay on Book Me. Patreon has a free option too — drop links and picks in Discord.
         </p>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">{PATREON_FREE_PARTICIPATION_NOTE}</p>
         <div className="mt-6 flex flex-wrap gap-2.5">
           <Link
             href="/book"
@@ -257,7 +303,7 @@ export function HomeCta() {
             rel="noreferrer"
             className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white"
           >
-            Patreon
+            Join Patreon Free
           </a>
           <a
             href={DISCORD_INVITE_URL}

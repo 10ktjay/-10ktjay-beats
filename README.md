@@ -1,6 +1,6 @@
 # 10KTJay Beats & Studio
 
-Local Next.js storefront for beats, mixing and mastering, listen-and-react, and a free site account. Community tiers live on Patreon. It runs with mock data and does not need API keys.
+Local Next.js storefront for beats, mixing and mastering, listen-and-react, and a free site account. Community tiers live on Patreon, including a free option. It runs with mock data and does not need API keys.
 
 ```bash
 npm install

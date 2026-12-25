@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
@@ -72,6 +73,7 @@ export function QaView() {
         Ask anything for the stream. Answered questions land here. Anyone can submit. Patreon members get
         first dibs and help pick Q&amp;As. Talk it over in #qa-and-story-times.
       </p>
+      <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
 
       <form onSubmit={onSubmit} className="mt-6 space-y-4 rounded-2xl border border-line bg-panel p-4">
         <Field label="Display name / handle (optional)" htmlFor="qa-name">

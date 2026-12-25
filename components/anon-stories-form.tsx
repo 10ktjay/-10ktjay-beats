@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { PATREON_FIRST_DIBS_NOTE, UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
@@ -54,6 +55,7 @@ export function AnonStoriesForm() {
       <p className="mt-2 text-sm text-secondary">
         Strictly anonymous — no name field. {PATREON_FIRST_DIBS_NOTE} Drop stories in #anon-stories.
       </p>
+      <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
 
       <form
         onSubmit={onSubmit}

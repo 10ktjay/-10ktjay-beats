@@ -257,14 +257,14 @@ export const DEFAULT_FAQS: Array<{
     category: "reactions-community",
     question: "Is the Reactions map anonymous?",
     answer:
-      "You control what goes public. Reactions only appear on /react when you opt into a public pin. Q&A and Stories follow the same visibility rules — hidden or deleted items never show on the map. Anyone can submit. Tory still dips into free submissions sometimes. Patreon members get first dibs and help pick what hits the stream and the voting ballot. Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.",
+      "You control what goes public. Reactions only appear on /react when you opt into a public pin. Q&A and Stories follow the same visibility rules — hidden or deleted items never show on the map. Anyone can submit. Tory still dips into free submissions sometimes. Patreon members get first dibs and help pick what hits the stream and the voting ballot. You don't need a paid membership to join or participate — Patreon has a free option too. Everyone gets access to submit and hang out; paid members just get first dibs and priority voting. Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.",
     sort_order: 8,
   },
   {
     category: "reactions-community",
     question: "What is the Vault?",
     answer:
-      "Vault is the drops area for tagged tapes, freebies, and archive listens — separate from paid beat leases on /beats. Some vault items are free; others unlock with a one-off purchase. Community tiers live on Patreon. Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.",
+      "Vault is the drops area for tagged tapes, freebies, and archive listens — separate from paid beat leases on /beats. Some vault items are free; others unlock with a one-off purchase. Community tiers live on Patreon, including a free option. Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.",
     sort_order: 9,
   },
   // Payments/Promo/Support (2)

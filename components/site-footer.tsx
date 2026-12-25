@@ -124,7 +124,7 @@ export function SiteFooter() {
                 rel="noreferrer"
                 className="hover:text-foreground"
               >
-                Patreon
+                Join Patreon Free
               </a>
             </li>
             <li>

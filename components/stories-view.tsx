@@ -3,6 +3,7 @@
 import dynamic from "next/dynamic";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { MapArtist } from "@/lib/types";
+import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
@@ -115,6 +116,7 @@ export function StoriesView() {
         Studio nights, music journeys, late-night moments — plotted by city on the dark map. Stories are moderated before
         they go live. Anyone can submit. Patreon members get first dibs. Drop stories in #anon-stories.
       </p>
+      <p className="mt-2 max-w-2xl text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
 
       <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="overflow-hidden rounded-2xl border border-line bg-panel">

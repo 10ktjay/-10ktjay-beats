@@ -158,14 +158,18 @@ export type MemberTier = {
 };
 
 export type PatreonTier = {
-  id: "vault-access" | "inner-circle" | "studio-vip";
+  id: "free" | "vault-access" | "inner-circle" | "studio-vip";
   name: string;
+  /** Exact card heading when the default name + price layout should not be used. */
+  title?: string;
   price: number;
   best?: boolean;
   limited?: string;
   discordRole: string;
   tagline: string;
+  details?: string;
   perks: string[];
+  cta?: string;
 };
 
 export type VaultFile = {

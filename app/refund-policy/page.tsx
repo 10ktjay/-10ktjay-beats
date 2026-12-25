@@ -39,7 +39,8 @@ export default function RefundPolicyPage() {
       </LegalBlock>
       <LegalBlock title="Community">
         <p>
-          Community tiers bill on Patreon. Cancel there. This site does not sell paid memberships. Discord roles follow
+          Community tiers bill on Patreon. Patreon also has a free option — you do not need a paid membership to join or
+          participate. Cancel paid tiers there. This site does not sell paid memberships. Discord roles follow
           Patreon.
         </p>
       </LegalBlock>

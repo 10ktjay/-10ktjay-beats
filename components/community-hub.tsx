@@ -17,7 +17,12 @@ import {
   UNIVERSAL_CATEGORIES,
 } from "@/lib/community-options";
 import { MoviesTvSuggestions } from "@/components/movies-tv-suggestions";
-import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
+import {
+  DISCORD_INVITE_URL,
+  PATREON_FREE_PARTICIPATION_NOTE,
+  PATREON_URL,
+  SITE_BOOKING_NOTE,
+} from "@/lib/community";
 import {
   hubPinIsPubliclyDone,
   hubPinQueueLabels,
@@ -257,9 +262,10 @@ function CommunityHubInner() {
         Anyone can submit. Tory still dips into free submissions sometimes. Patreon members get first dibs and help pick
         what hits the stream and the voting ballot.
       </p>
+      <p className="mt-2 max-w-2xl text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
-        Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.
-        Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.
+        Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.{" "}
+        {SITE_BOOKING_NOTE}
       </p>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         Direct links:{" "}
@@ -281,7 +287,7 @@ function CommunityHubInner() {
       </p>
       <div className="mt-4 flex flex-wrap gap-3">
         <a href={PATREON_URL} target="_blank" rel="noreferrer" className={primaryButton}>
-          Join on Patreon
+          Join Patreon Free
         </a>
         <a href={DISCORD_INVITE_URL} target="_blank" rel="noreferrer" className={ghostButton}>
           Open Discord
@@ -685,6 +691,14 @@ function HubSubmitForm({
 
   return (
     <form onSubmit={onSubmit} className="mx-auto max-w-3xl space-y-4 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-6">
+      {type === "reaction" ? (
+        <div>
+          <p className="text-xs font-semibold tracking-wide text-gold uppercase">Beat review submissions</p>
+          <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+        </div>
+      ) : (
+        <p className="text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+      )}
       {!forcedType ? (
         <div className="flex flex-wrap gap-2">
           {(

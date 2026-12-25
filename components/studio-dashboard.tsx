@@ -457,7 +457,7 @@ function StudioAccountPanel() {
         </p>
         <p className="mt-2 text-sm leading-6 text-secondary">
           Orders, downloads, and question tracking stay on this free account. Community tiers live on
-          Patreon.
+          Patreon, including a free option.
         </p>
         <div className="mt-4 flex flex-wrap gap-3">
           <a
@@ -466,7 +466,7 @@ function StudioAccountPanel() {
             rel="noreferrer"
             className={primaryButton}
           >
-            Join on Patreon
+            Join Patreon Free
           </a>
           <Link href="/members" className={ghostButton}>
             Community

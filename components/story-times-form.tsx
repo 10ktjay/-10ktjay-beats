@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { PATREON_FIRST_DIBS_NOTE, UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { isHttpUrl } from "@/lib/format";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
@@ -63,6 +64,7 @@ export function StoryTimesForm() {
       <p className="mt-2 text-sm text-secondary">
         Send a topic or prompt for Story Time. {PATREON_FIRST_DIBS_NOTE} Talk it over in #qa-and-story-times.
       </p>
+      <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
 
       <form
         onSubmit={onSubmit}

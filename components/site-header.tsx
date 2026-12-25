@@ -179,7 +179,7 @@ export function SiteHeader() {
                   onClick={closeNav}
                   className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
                 >
-                  Patreon
+                  Join Patreon Free
                 </a>
                 <TipJarButton
                   source="nav"
@@ -329,7 +329,7 @@ export function SiteHeader() {
               rel="noreferrer"
               className="hidden h-8 items-center rounded-full border border-white/12 px-3 text-[11px] font-semibold text-[#F8FAFC] transition hover:border-[#C81D48]/40 sm:inline-flex"
             >
-              Patreon
+              Patreon Free
             </a>
             <TipJarButton
               source="nav"

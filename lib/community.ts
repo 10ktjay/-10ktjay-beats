@@ -3,6 +3,12 @@ import type { PatreonTier } from "@/lib/types";
 export const PATREON_URL = "https://www.patreon.com/cw/10KUnderground";
 export const DISCORD_INVITE_URL = "https://discord.gg/cZxTJV4Vf";
 
+export const PATREON_FREE_PARTICIPATION_NOTE =
+  "You don't need a paid membership to join or participate — Patreon has a free option too. Everyone gets access to submit and hang out; paid members just get first dibs and priority voting.";
+
+export const SITE_BOOKING_NOTE =
+  "Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.";
+
 export const DISCORD_CHANNELS = [
   "#music-beats-and-samples",
   "#reaction-and-movie-picks",
@@ -12,6 +18,18 @@ export const DISCORD_CHANNELS = [
 ] as const;
 
 export const PATREON_TIERS: PatreonTier[] = [
+  {
+    id: "free",
+    name: "Free",
+    title: "Free — $0/month",
+    price: 0,
+    discordRole: "Open hangout",
+    tagline: "Join for free — no membership required.",
+    details:
+      "Full access to join the community, hang out in Discord, watch public streams/drops, and submit beats, movies, TV shows, anime, reaction videos, Q&As, and anonymous stories. I still check free submissions too — paid members just get first dibs and help pick what hits the vote.",
+    perks: [],
+    cta: "Join Patreon Free",
+  },
   {
     id: "vault-access",
     name: "Vault Access",

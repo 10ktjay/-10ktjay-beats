@@ -201,7 +201,7 @@ export function AuthModal() {
         <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">
           {authMode === "signin"
             ? "Welcome back — open Your studio, downloads, and bookings."
-            : "Free account. Orders, downloads, and question tracking. Community tiers are on Patreon."}
+            : "Free account. Orders, downloads, and question tracking. Community tiers are on Patreon, including a free option."}
         </p>
 
         <form onSubmit={onSubmit} className="mt-5 space-y-4" autoComplete="on">

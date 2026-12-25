@@ -14,6 +14,7 @@ import { FreebieModal } from "@/components/freebie-modal";
 import { HeroScroll } from "@/components/hero-scroll";
 import {
   HomeCarousel,
+  HomeCommunity,
   HomeCta,
   HomeFeatureGrid,
   HomePricing,
@@ -552,6 +553,8 @@ export function HomeStore() {
           </div>
         </section>
       ) : null}
+
+      <HomeCommunity />
 
       <HomeCta />
     </div>

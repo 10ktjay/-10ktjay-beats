@@ -31,8 +31,8 @@ export default function TermsPage() {
           Video Editing, and the Complete Video Clip Drop Bundle are flat rate, with an optional
           rush fee. A 50% deposit holds the date. Pay in full is available at booking. Video services use client footage:
           you supply footage and links — 10K UNDERGROUNDMIX does not provide on-location filming or music video shoots.
-          Community tiers and Discord roles run on Patreon at https://www.patreon.com/cw/10KUnderground. Beat
-          leases, mixing/mastering, and video editing bookings stay on this site.
+          Community tiers and Discord roles run on Patreon at https://www.patreon.com/cw/10KUnderground, including a
+          free option. Beat leases, mixing/mastering, and video editing bookings stay on this site.
         </p>
       </LegalBlock>
       <LegalBlock title="Listen & React">

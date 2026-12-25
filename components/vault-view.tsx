@@ -49,7 +49,7 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#94A3B8]">
           Beat tapes, DJ mixes, and vault downloads. Flip the preview to sample locked files. Community tiers live on
-          Patreon. Beat leases stay on this site.
+          Patreon, including a free option. Beat leases stay on this site.
         </p>
         <div className="mt-4">
           <TipJarButton

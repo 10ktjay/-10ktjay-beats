@@ -330,9 +330,9 @@ export function tierRank(id: AccountTierId) {
 export function tierActionLabel(current: AccountTierId | null | undefined, target: AccountTierId) {
   if (!current) {
     if (target === "free") return "Create free account";
-    return "Join on Patreon";
+    return "Join Patreon Free";
   }
   if (current === target) return "Current Plan";
-  if (tierRank(target) > tierRank(current)) return "Join on Patreon";
+  if (tierRank(target) > tierRank(current)) return "Join Patreon Free";
   return "Switch";
 }

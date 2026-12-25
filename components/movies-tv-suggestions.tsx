@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import { MOVIE_TV_GENRES, MOVIE_TV_TYPES, PATREON_FIRST_DIBS_NOTE } from "@/lib/community-options";
+import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { isHttpUrl } from "@/lib/format";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
@@ -201,6 +202,7 @@ export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: 
           <p className="text-xs font-semibold tracking-wide text-gold uppercase">Movies, TV Shows &amp; Anime</p>
           <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Suggest a title</h2>
           <p className="mt-2 text-sm text-secondary">{PATREON_FIRST_DIBS_NOTE}</p>
+          <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
           {showShareHint ? (
             <p className="mt-1 text-xs text-muted">Share this page: /reactions/movies-tv</p>
           ) : null}
