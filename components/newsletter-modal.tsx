@@ -14,6 +14,8 @@ import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
 
 const STORAGE_KEY = "10k-newsletter-dismissed";
 const SIGNUP_CLOSED_KEY = "10k-newsletter-signup-closed";
+const EXIT_KEY = "10ktjay-exit-offer";
+const CREDIT_KEY = "10k-free-master-email";
 
 export function NewsletterModal() {
   const pathname = usePathname();
@@ -31,6 +33,7 @@ export function NewsletterModal() {
   const [title, setTitle] = useState(DEFAULT_SITE_SETTINGS.newsletter_title);
   const [body, setBody] = useState(DEFAULT_SITE_SETTINGS.newsletter_body);
   const [enabled, setEnabled] = useState(true);
+  const [exitOffer, setExitOffer] = useState(false);
 
   if (signupRequested && !lockLatched) {
     setLockLatched(true);
@@ -81,9 +84,45 @@ export function NewsletterModal() {
     return () => window.clearTimeout(timer);
   }, [enabled, hideOnNewsletterPage, signupRequested, lockMode]);
 
+  useEffect(() => {
+    if (!enabled || hideOnNewsletterPage || lockMode) return;
+    try {
+      if (window.localStorage.getItem(STORAGE_KEY) === "1") return;
+      if (window.sessionStorage.getItem(SIGNUP_CLOSED_KEY) === "1") return;
+      if (window.sessionStorage.getItem(EXIT_KEY) === "1") return;
+    } catch {
+      /* ignore */
+    }
+
+    const openExit = () => {
+      try {
+        window.sessionStorage.setItem(EXIT_KEY, "1");
+      } catch {
+        /* ignore */
+      }
+      setExitOffer(true);
+      setOpen(true);
+    };
+
+    const onLeave = (event: MouseEvent) => {
+      if (event.clientY > 8) return;
+      openExit();
+      document.documentElement.removeEventListener("mouseleave", onLeave);
+    };
+    document.documentElement.addEventListener("mouseleave", onLeave);
+
+    const coarse = window.matchMedia("(pointer: coarse)").matches;
+    const mobileTimer = coarse ? window.setTimeout(openExit, 18000) : 0;
+    return () => {
+      document.documentElement.removeEventListener("mouseleave", onLeave);
+      if (mobileTimer) window.clearTimeout(mobileTimer);
+    };
+  }, [enabled, hideOnNewsletterPage, lockMode]);
+
   function dismiss() {
     const wasLock = lockMode;
     setOpen(false);
+    setExitOffer(false);
     setLockLatched(false);
     if (!wasLock) {
       try {
@@ -113,14 +152,22 @@ export function NewsletterModal() {
       const response = await fetch("/api/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), offer: "new-drops-first" }),
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          offer: exitOffer ? "instant-ai-master" : "new-drops-first",
+        }),
       });
       const data = (await response.json().catch(() => null)) as { ok?: boolean; error?: string; message?: string } | null;
       if (!response.ok || !data?.ok) {
         setError(data?.error ?? "Could not subscribe. Try again.");
         return;
       }
-      setNote(data.message ?? "You’re on the list for beat drops.");
+      try {
+        window.localStorage.setItem(CREDIT_KEY, email.trim().toLowerCase());
+      } catch {
+        /* ignore */
+      }
+      setNote(data.message ?? "You’re on the list. 1 free Instant AI Master is unlocked for this email.");
       window.setTimeout(dismiss, 1400);
     } catch {
       setError("Could not reach subscribe. Try again.");
@@ -167,11 +214,17 @@ export function NewsletterModal() {
           </>
         ) : (
           <>
-            <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">Stay in the loop</p>
+            <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">
+              {exitOffer ? "Before you bounce" : "Stay in the loop"}
+            </p>
             <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
-              {title}
+              {exitOffer ? "1 Free AI Master (Newsletter Perk)" : title}
             </h2>
-            <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">{body}</p>
+            <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">
+              {exitOffer
+                ? "Join the list to unlock exactly 1 free Instant AI Master for this email. Automated loudness pass — human studio services stay on Book Me."
+                : body}
+            </p>
 
             <form onSubmit={onSubmit} className="mt-5 space-y-3">
               <div className="flex overflow-hidden rounded-full border border-white/12 bg-black/40 focus-within:border-[#C81D48]">

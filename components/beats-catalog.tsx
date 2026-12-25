@@ -9,8 +9,9 @@ import { resolveBeatTierPriceForBuyer } from "@/lib/custom-beat-prices";
 import { discountFromPromo } from "@/lib/promo";
 import { cx, money } from "@/lib/format";
 import { formatTrackLabel } from "@/lib/track-label";
-import type { Beat, PreviewMode } from "@/lib/types";
+import type { Beat, LicenseId, PreviewMode } from "@/lib/types";
 import { BeatCardScrubber } from "@/components/beat-card-scrubber";
+import { BuySelectedBar } from "@/components/buy-selected-bar";
 import { CoverArt } from "@/components/cover-art";
 import { LicenseComparison } from "@/components/license-comparison";
 import { PreviewModeToggle } from "@/components/preview-mode-toggle";
@@ -30,6 +31,7 @@ export function BeatsCatalog() {
     playing,
     playTrack,
     openLicense,
+    addToCart,
     items,
     removeFromCart,
     catalogQuery,
@@ -46,6 +48,8 @@ export function BeatsCatalog() {
   const [catalogLoaded, setCatalogLoaded] = useState(false);
   const [settings, setSettings] = useState<SiteSettings>(siteSettings);
   const [previewModes, setPreviewModes] = useState<Record<string, PreviewMode>>({});
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkLicense, setBulkLicense] = useState<LicenseId>("basic");
   const liveSettings = { ...DEFAULT_SITE_SETTINGS, ...siteSettings, ...settings };
   const basic = { ...LICENSES[0], price: liveSettings.license_basic };
   const premium = { ...LICENSES[1], price: liveSettings.license_premium };
@@ -117,6 +121,18 @@ export function BeatsCatalog() {
     playTrack({ ...beat, audio });
   }
 
+  function toggleSelected(id: string) {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  }
+
+  function buySelected() {
+    const picked = catalog.filter((beat) => selectedIds.includes(beat.id));
+    picked.forEach((beat, index) => {
+      addToCart(beat, bulkLicense, { openCart: index === picked.length - 1 });
+    });
+    setSelectedIds([]);
+  }
+
   return (
     <div>
       <div className="relative z-30 border-b border-white/[0.08] bg-[#070709]/45 backdrop-blur-xl">
@@ -160,7 +176,7 @@ export function BeatsCatalog() {
                     Build your order
                   </h2>
                   <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
-                    Pick Basic, Premium, or Exclusive — then filter the rack and add beats.
+                    Pick Basic, Premium, or Exclusive — then filter the rack, multi-select, and add beats.
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2 text-xs font-semibold">
@@ -222,6 +238,7 @@ export function BeatsCatalog() {
                 const active = track?.id === beat.id;
                 const inCart = items.some((item) => item.beatId === beat.id);
                 const justAdded = lastAddedId === beat.id;
+                const selected = selectedIds.includes(beat.id);
                 return (
                   <motion.li
                     key={beat.id}
@@ -231,10 +248,23 @@ export function BeatsCatalog() {
                     transition={revealTransition(Math.min(index, 8) * 40)}
                     className={cx(
                       "editorial-card rounded-2xl border p-4",
-                      active ? "border-[#E11D2E]/60 shadow-[0_0_24px_rgba(225,29,46,0.22)]" : "border-white/[0.1]",
+                      selected
+                        ? "border-[#E11D2E]/70 shadow-[0_0_18px_rgba(225,29,46,0.18)]"
+                        : active
+                          ? "border-[#E11D2E]/60 shadow-[0_0_24px_rgba(225,29,46,0.22)]"
+                          : "border-white/[0.1]",
                     )}
                   >
                     <div className="flex gap-3">
+                      <label className="mt-1 flex shrink-0 items-start">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 accent-gold"
+                          checked={selected}
+                          onChange={() => toggleSelected(beat.id)}
+                          aria-label={`Select ${beat.title}`}
+                        />
+                      </label>
                       <CoverArt
                         title={beat.title}
                         gradient={beat.gradient}
@@ -345,13 +375,25 @@ export function BeatsCatalog() {
                     const active = track?.id === beat.id;
                     const inCart = items.some((item) => item.beatId === beat.id);
                     const justAdded = lastAddedId === beat.id;
+                    const selected = selectedIds.includes(beat.id);
                     return (
                       <tr
                         key={beat.id}
-                        className={cx("border-b border-line-soft last:border-b-0 hover:bg-row-hover", active && "bg-row-hover")}
+                        className={cx(
+                          "border-b border-line-soft last:border-b-0 hover:bg-row-hover",
+                          active && "bg-row-hover",
+                          selected && "bg-[#E11D2E]/8 shadow-[inset_0_0_0_1px_rgba(225,29,46,0.45)]",
+                        )}
                       >
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
+                            <input
+                              type="checkbox"
+                              className="h-4 w-4 accent-gold"
+                              checked={selected}
+                              onChange={() => toggleSelected(beat.id)}
+                              aria-label={`Select ${beat.title}`}
+                            />
                             <CoverArt
                               title={beat.title}
                               gradient={beat.gradient}
@@ -551,6 +593,12 @@ export function BeatsCatalog() {
           </aside>
         </div>
       </section>
+      <BuySelectedBar
+        count={selectedIds.length}
+        license={bulkLicense}
+        onLicense={setBulkLicense}
+        onBuy={buySelected}
+      />
     </div>
   );
 }

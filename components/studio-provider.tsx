@@ -27,7 +27,6 @@ import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { Beat, BeatSection, CartItem, LicenseId } from "@/lib/types";
 import { AudioDock } from "@/components/audio-dock";
 import { CartDrawer } from "@/components/cart-drawer";
-import { ExitIntent } from "@/components/exit-intent";
 import { LicenseModal } from "@/components/license-modal";
 
 /** Unpaid storefront previews always use the owner 45s window. */
@@ -65,6 +64,8 @@ type StudioContextValue = {
   setCartOpen: (open: boolean) => void;
   mastering: boolean;
   setMastering: (on: boolean) => void;
+  masterJobId: string;
+  setMasterJobId: (id: string) => void;
   addToCart: (beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => void;
   removeFromCart: (beatId: string) => void;
   lastAddedId: string | null;
@@ -120,6 +121,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [cartOpen, setCartOpen] = useState(false);
   const [mastering, setMastering] = useState(false);
+  const [masterJobId, setMasterJobId] = useState("");
   const [licenseBeat, setLicenseBeat] = useState<Beat | null>(null);
   const [catalogQuery, setCatalogQuery] = useState("");
   const [catalogBeats, setCatalogBeats] = useState<Beat[]>([]);
@@ -546,6 +548,8 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       setCartOpen,
       mastering,
       setMastering,
+      masterJobId,
+      setMasterJobId,
       addToCart,
       removeFromCart,
       lastAddedId,
@@ -580,6 +584,7 @@ export function StudioProvider({ children }: { children: ReactNode }) {
       items,
       cartOpen,
       mastering,
+      masterJobId,
       addToCart,
       removeFromCart,
       lastAddedId,
@@ -603,7 +608,6 @@ export function StudioProvider({ children }: { children: ReactNode }) {
         <>
           <CartDrawer />
           <LicenseModal />
-          <ExitIntent />
           <AudioDock />
         </>
       )}

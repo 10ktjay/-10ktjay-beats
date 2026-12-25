@@ -36,6 +36,7 @@ export const R2_PRESIGN_MAX_BYTES: Record<R2Folder, number> = {
   reactions: 80 * 1024 * 1024,
   misc: 80 * 1024 * 1024,
   newsletter: 2 * 1024 * 1024 * 1024,
+  masters: 80 * 1024 * 1024,
 };
 
 export const ADMIN_R2_FOLDERS = new Set<R2Folder>([

@@ -14,6 +14,8 @@ import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { markNewsletterPromoUsed } from "@/lib/newsletter-promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { incrementStudioPromoUses, releaseStudioPromoUse } from "@/lib/studio-promo";
+import { extractR2Key, getSignedR2Url, R2_SIGNED_DOWNLOAD_TTL_SECONDS } from "@/lib/r2";
+import { fulfillPaidInstantMaster } from "@/lib/instant-master-jobs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
 import type { LicenseId } from "@/lib/types";
@@ -78,6 +80,9 @@ export async function POST(request: Request) {
       case "checkout.session.completed":
       case "checkout.session.async_payment_succeeded":
         await onCheckoutCompleted(event.data.object as Stripe.Checkout.Session);
+        break;
+      case "payment_intent.succeeded":
+        await onPaymentIntentSucceeded(event.data.object as Stripe.PaymentIntent);
         break;
       case "checkout.session.expired":
       case "checkout.session.async_payment_failed":
@@ -245,10 +250,33 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
   const receiptUrl = await receiptUrlForSession(session);
   const paid = moneyFromCents(session.amount_total);
 
+  if (kind === "instant_master") {
+    const jobId = session.metadata?.jobId || "";
+    const paymentIntent =
+      typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id || "";
+    await fulfillPaidInstantMaster({
+      jobId,
+      sessionId: session.id,
+      paymentIntent,
+      email: buyerEmail,
+    });
+    return;
+  }
+
   if (kind === "cart") {
     const items = parseCartItems(session.metadata?.items ?? "[]");
     const labels = items.map(labelForItem);
     if (session.metadata?.mastering === "1") labels.push("Instant AI Mastering · $5.00");
+    if (session.metadata?.mastering === "1" && session.metadata?.masterJobId) {
+      const paymentIntent =
+        typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id || "";
+      await fulfillPaidInstantMaster({
+        jobId: session.metadata.masterJobId,
+        sessionId: session.id,
+        paymentIntent,
+        email: buyerEmail,
+      });
+    }
     const total = (session.amount_total ?? 0) / 100;
     const orderNumber = `#10K-${(session.id || "ORDER").slice(-8).toUpperCase()}`;
     const orderDate = new Date().toISOString().slice(0, 10);
@@ -361,6 +389,45 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       }
     }
 
+    return;
+  }
+
+  if (kind === "packs") {
+    const packIds = (session.metadata?.packIds || "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean);
+    const links: string[] = [];
+    if (admin && packIds.length) {
+      const { data } = await admin
+        .from("uploads")
+        .select("id,title,metadata,r2_key")
+        .in("id", packIds);
+      for (const row of data ?? []) {
+        const meta = row.metadata && typeof row.metadata === "object" ? (row.metadata as Record<string, unknown>) : {};
+        const fileKey =
+          (typeof meta.file_r2_key === "string" && meta.file_r2_key) ||
+          row.r2_key ||
+          extractR2Key(typeof meta.file_url === "string" ? meta.file_url : null);
+        if (!fileKey) continue;
+        const signed = await getSignedR2Url(fileKey, R2_SIGNED_DOWNLOAD_TTL_SECONDS);
+        if (signed) links.push(`${row.title}: ${signed}`);
+      }
+    }
+    if (buyerEmail) {
+      await sendEmail({
+        to: buyerEmail,
+        subject: `Your pack download · ${BRAND_NAME}`,
+        text: [
+          "Thanks for the pack order.",
+          "",
+          ...(links.length ? ["Downloads (links expire in 7 days):", ...links] : ["Downloads will follow from the studio if a file was not ready."]),
+          "",
+          `— ${BRAND_NAME}`,
+        ].join("\n"),
+        idempotencyKey: `packs-${session.id}`,
+      }).catch((err) => console.error("[buyer-email:packs]", err));
+    }
     return;
   }
 
@@ -530,6 +597,15 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       }).catch((err) => console.error("[buyer-email:membership]", err));
     }
   }
+}
+
+async function onPaymentIntentSucceeded(intent: Stripe.PaymentIntent) {
+  if (intent.metadata?.kind !== "instant_master") return;
+  await fulfillPaidInstantMaster({
+    jobId: intent.metadata?.jobId || "",
+    paymentIntent: intent.id,
+    email: intent.receipt_email || intent.metadata?.email || "",
+  });
 }
 
 function subscriptionIdFromInvoice(invoice: Stripe.Invoice): string | null {

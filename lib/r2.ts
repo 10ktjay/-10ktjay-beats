@@ -187,7 +187,8 @@ export type R2Folder =
   | "ab-demos"
   | "avatars"
   | "misc"
-  | "newsletter";
+  | "newsletter"
+  | "masters";
 
 /** Max SigV4 / R2 presigned GET lifetime commonly used for broadcast download links. */
 export const R2_SIGNED_DOWNLOAD_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -335,6 +336,67 @@ export async function getR2ObjectStream(
     if (name === "NoSuchKey" || name === "NotFound") return null;
     console.error("[r2:get]", normalized, err instanceof Error ? err.message : err);
     return null;
+  }
+}
+
+async function streamToBuffer(body: ReadableStream<Uint8Array> | NodeJS.ReadableStream): Promise<Buffer> {
+  if (typeof (body as ReadableStream<Uint8Array>).getReader === "function") {
+    const reader = (body as ReadableStream<Uint8Array>).getReader();
+    const chunks: Uint8Array[] = [];
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value) chunks.push(value);
+    }
+    return Buffer.concat(chunks.map((chunk) => Buffer.from(chunk)));
+  }
+  const chunks: Buffer[] = [];
+  for await (const chunk of body as AsyncIterable<Uint8Array | Buffer | string>) {
+    chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+  }
+  return Buffer.concat(chunks);
+}
+
+/** Download a private R2 object into memory. Caller must enforce key allowlists. */
+export async function getR2ObjectBuffer(
+  key: string,
+): Promise<{ buffer: Buffer; contentType: string | null } | null> {
+  const streamed = await getR2ObjectStream(key);
+  if (!streamed) return null;
+  try {
+    const buffer = await streamToBuffer(streamed.body);
+    return { buffer, contentType: streamed.contentType };
+  } catch (err) {
+    console.error("[r2:buffer]", key, err instanceof Error ? err.message : err);
+    return null;
+  }
+}
+
+/** Server-side PUT of a mastered (or other private) buffer. Never used for public media. */
+export async function putR2Buffer(input: {
+  key: string;
+  body: Buffer;
+  contentType: string;
+}): Promise<{ ok: true; key: string } | { ok: false; error: string }> {
+  const config = getR2Config();
+  const key = input.key.replace(/^\/+/, "");
+  if (!config) return { ok: false, error: "R2 is not configured." };
+  if (!key || key.includes("..")) return { ok: false, error: "Invalid R2 key." };
+  try {
+    const client = createR2Client(config);
+    await client.send(
+      new PutObjectCommand({
+        Bucket: config.bucket,
+        Key: key,
+        Body: input.body,
+        ContentType: input.contentType || "application/octet-stream",
+      }),
+    );
+    return { ok: true, key };
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "R2 upload failed.";
+    console.error("[r2:put-buffer]", message);
+    return { ok: false, error: message };
   }
 }
 

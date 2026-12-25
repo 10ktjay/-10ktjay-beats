@@ -1,0 +1,275 @@
+"use client";
+
+import Link from "next/link";
+import { useRef } from "react";
+import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES } from "@/lib/catalog";
+import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
+import { money } from "@/lib/format";
+import type { HomeCarouselItem, HomeHighlights, HomeTestimonial } from "@/lib/home-highlights";
+import type { SiteSettings } from "@/lib/site-cms";
+import { Reveal } from "@/components/reveal";
+
+export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
+  const video = VIDEO_PACKAGES.find((item) => item.id === "edit-grade");
+  const mixFrom = PACKAGES[0]?.price ?? 65;
+  return (
+    <section className="editorial-section relative z-[1] mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-features-heading">
+      <Reveal delayMs={30}>
+        <p className="micro-label">What you can book</p>
+        <h2 id="home-features-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+          Beats, mixing, and clip packs
+        </h2>
+      </Reveal>
+      <div className="mt-6 grid gap-3 md:grid-cols-3">
+        <Reveal delayMs={50}>
+          <Link href="/beats" className="glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+            <p className="micro-label">Beats</p>
+            <h3 className="mt-2 font-display text-xl font-semibold text-white">Lease the rack</h3>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+              Basic {money(settings.license_basic)} · Premium {money(settings.license_premium)} · Exclusive{" "}
+              {money(settings.license_exclusive)}. Tagged ~45s previews, then untagged files after checkout.
+            </p>
+          </Link>
+        </Reveal>
+        <Reveal delayMs={80}>
+          <Link href="/book" className="glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+            <p className="micro-label">Mixing / Mastering</p>
+            <h3 className="mt-2 font-display text-xl font-semibold text-white">From {money(mixFrom)}</h3>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+              Mastering {money(PACKAGES.find((item) => item.id === "stereo")?.price ?? 65)}, Vocal Mix{" "}
+              {money(PACKAGES.find((item) => item.id === "vocal")?.price ?? 125)}, Full Mix+Master{" "}
+              {money(PACKAGES.find((item) => item.id === "stem")?.price ?? 225)}.
+            </p>
+          </Link>
+        </Reveal>
+        <Reveal delayMs={110}>
+          <Link href="/book?tab=video" className="glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+            <p className="micro-label">Clip Packs</p>
+            <h3 className="mt-2 font-display text-xl font-semibold text-white">
+              {money(CLIP_PACKAGES[0]?.price ?? 14)} · 6 for {money(CLIP_PACKAGES[1]?.price ?? 60)} · 20 for{" "}
+              {money(CLIP_PACKAGES[2]?.price ?? 200)}
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+              Single clips at {money(14)}, six for {money(60)}, twenty for {money(200)}. Video Editing is{" "}
+              {money(video?.price ?? 225)}.
+            </p>
+          </Link>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
+export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
+  const scroller = useRef<HTMLDivElement | null>(null);
+  const cards = items.length ? items : [];
+  if (!cards.length) return null;
+
+  function scrollByCard(direction: -1 | 1) {
+    const node = scroller.current;
+    if (!node) return;
+    const width = Math.min(320, node.clientWidth * 0.8);
+    node.scrollBy({ left: direction * width, behavior: "smooth" });
+  }
+
+  return (
+    <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-carousel-heading">
+      <div className="flex items-end justify-between gap-3">
+        <div>
+          <p className="micro-label">On the floor</p>
+          <h2 id="home-carousel-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+            Recent work and live offers
+          </h2>
+        </div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            className="glass-soft grid h-10 w-10 place-items-center rounded-full text-white"
+            aria-label="Previous"
+            onClick={() => scrollByCard(-1)}
+          >
+            ‹
+          </button>
+          <button
+            type="button"
+            className="glass-soft grid h-10 w-10 place-items-center rounded-full text-white"
+            aria-label="Next"
+            onClick={() => scrollByCard(1)}
+          >
+            ›
+          </button>
+        </div>
+      </div>
+      <div
+        ref={scroller}
+        className="mt-5 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-2 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        {cards.map((item) => (
+          <Link
+            key={item.id}
+            href={item.href}
+            className="glass-soft w-[min(18.5rem,82vw)] shrink-0 snap-start overflow-hidden rounded-2xl"
+          >
+            <div className="aspect-[16/10] bg-black/40">
+              {item.imageUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={item.imageUrl} alt="" className="h-full w-full object-cover" />
+              ) : (
+                <div className="grid h-full place-items-center px-4 text-center text-xs font-semibold tracking-[0.16em] text-muted uppercase">
+                  {item.kind === "service" ? "Studio rate" : item.kind}
+                </div>
+              )}
+            </div>
+            <div className="p-4">
+              <p className="truncate text-sm font-semibold text-white">{item.title}</p>
+              <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#94A3B8]">{item.subtitle}</p>
+            </div>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function HomePricing({ settings }: { settings: SiteSettings }) {
+  const video = VIDEO_PACKAGES.find((item) => item.id === "edit-grade");
+  const rows = [
+    { label: "Basic lease", price: settings.license_basic, href: "/beats" },
+    { label: "Premium lease", price: settings.license_premium, href: "/beats" },
+    { label: "Exclusive rights", price: settings.license_exclusive, href: "/beats" },
+    { label: "Mastering", price: PACKAGES.find((item) => item.id === "stereo")?.price ?? 65, href: "/book" },
+    { label: "Vocal Mix", price: PACKAGES.find((item) => item.id === "vocal")?.price ?? 125, href: "/book" },
+    { label: "Full Mix+Master", price: PACKAGES.find((item) => item.id === "stem")?.price ?? 225, href: "/book" },
+    { label: "Video Editing", price: video?.price ?? 225, href: "/book?tab=video" },
+    { label: "Single Video Clip", price: CLIP_PACKAGES[0]?.price ?? 14, href: "/book?tab=video" },
+    { label: "6-Clip Pack", price: CLIP_PACKAGES[1]?.price ?? 60, href: "/book?tab=video" },
+    { label: "20-Clip Pack", price: CLIP_PACKAGES[2]?.price ?? 200, href: "/book?tab=video" },
+  ];
+
+  return (
+    <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-pricing-heading">
+      <Reveal delayMs={30}>
+        <p className="micro-label">Pricing</p>
+        <h2 id="home-pricing-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+          Rates up front
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+          Beat leases stay on the rack. Mix, master, and video editing book on Book Me. Instant AI Master is a {money(5)} automated
+          loudness pass and does not replace these studio rates.
+        </p>
+      </Reveal>
+      <ul className="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+        {rows.map((row) => (
+          <li key={row.label}>
+            <Link href={row.href} className="glass-soft flex h-full flex-col rounded-2xl p-4">
+              <span className="text-xs font-semibold tracking-[0.14em] text-[#94A3B8] uppercase">{row.label}</span>
+              <span className="mt-2 font-display text-2xl font-bold text-white tabular-nums">{money(row.price)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function HomeStatsAndQuotes({
+  highlights,
+}: {
+  highlights: HomeHighlights;
+}) {
+  const stats = [
+    { label: "Published beats", value: highlights.stats.beats },
+    { label: "Packs & vault", value: highlights.stats.packs },
+    { label: "Featured previews", value: highlights.stats.previews },
+    { label: "Public reactions", value: highlights.stats.publicReactions },
+    { label: "Active FAQs", value: highlights.stats.faqs },
+    { label: "Bookable packages", value: highlights.stats.packages },
+  ];
+  const live = stats.some((item) => item.value > 0);
+
+  return (
+    <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-stats-heading">
+      <Reveal delayMs={30}>
+        <p className="micro-label">Studio pulse</p>
+        <h2 id="home-stats-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+          Live counts and public notes
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+          Counts come from the published catalog and public community rows. Quotes appear only when a public reaction, answered
+          Q&amp;A, or video case note has real copy.
+        </p>
+      </Reveal>
+      <ul className="mt-6 grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
+        {stats.map((item) => (
+          <li key={item.label} className="glass-soft rounded-2xl p-4">
+            <p className="font-display text-2xl font-bold text-white tabular-nums">{live ? item.value : "—"}</p>
+            <p className="mt-1 text-[11px] leading-4 text-[#94A3B8]">{item.label}</p>
+          </li>
+        ))}
+      </ul>
+      {highlights.testimonials.length ? (
+        <ul className="mt-6 grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {highlights.testimonials.map((item: HomeTestimonial) => (
+            <li key={item.id} className="glass-hairline rounded-2xl p-5">
+              <p className="text-sm leading-6 text-[#E5E7EB]">“{item.quote}”</p>
+              <p className="mt-3 text-xs font-semibold tracking-[0.12em] text-[#94A3B8] uppercase">
+                {item.name}
+                <span className="mx-2 text-white/20">·</span>
+                {item.source === "reaction" ? "Public reaction" : item.source === "qa" ? "Q&A" : "Case note"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="mt-5 text-sm text-[#94A3B8]">
+          No public testimonials are published yet. Reactions stay private unless the artist opts in on{" "}
+          <Link href="/react" className="text-[#E11D2E] hover:underline">
+            Reactions
+          </Link>
+          .
+        </p>
+      )}
+    </section>
+  );
+}
+
+export function HomeCta() {
+  return (
+    <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-cta-heading">
+      <div className="glass-hairline rounded-2xl p-6 sm:p-8">
+        <p className="micro-label">Next step</p>
+        <h2 id="home-cta-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
+          Book the session, or hang in the community
+        </h2>
+        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+          Mixing, mastering, and video editing stay on Book Me. Community tiers live on Patreon. Drop links and picks in Discord.
+        </p>
+        <div className="mt-6 flex flex-wrap gap-2.5">
+          <Link
+            href="/book"
+            className="cta-sheen inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            <span className="cta-sheen-label">Book Me</span>
+          </Link>
+          <a
+            href={PATREON_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Patreon
+          </a>
+          <a
+            href={DISCORD_INVITE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white"
+          >
+            Discord
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+

@@ -4,7 +4,7 @@ export const PUBLIC_MEDIA_PREFIXES = ["previews/", "covers/", "avatars/", "clips
 export type PublicMediaPrefix = (typeof PUBLIC_MEDIA_PREFIXES)[number];
 
 const KEY_FOLDER_RE =
-  /^(bookings|reactions|beats|packs|vault|covers|videos|clips|previews|ab-demos|avatars|misc|newsletter)\//;
+  /^(bookings|reactions|beats|packs|vault|covers|videos|clips|previews|ab-demos|avatars|misc|newsletter|masters)\//;
 
 /** True when an object key is safe to expose via the durable media proxy. */
 export function isPublicMediaKey(key: string | null | undefined): boolean {

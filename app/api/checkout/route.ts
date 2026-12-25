@@ -125,6 +125,7 @@ export async function POST(request: Request) {
       items?: CartLine[];
       mastering?: boolean;
       masteringAddon?: boolean;
+      masterJobId?: string;
       email?: string;
       legalName?: string;
       dob?: string;
@@ -134,6 +135,20 @@ export async function POST(request: Request) {
 
     const items = Array.isArray(body?.items) ? body.items : [];
     const mastering = Boolean(body?.mastering ?? body?.masteringAddon);
+    const masterJobId = typeof body?.masterJobId === "string" ? body.masterJobId.trim() : "";
+    if (mastering && !masterJobId) {
+      return Response.json(
+        { ok: false, error: "Upload the mix for Instant AI Master before checkout." },
+        { status: 400 },
+      );
+    }
+    if (mastering && masterJobId) {
+      const { getInstantMasterJob } = await import("@/lib/instant-master-jobs");
+      const job = await getInstantMasterJob(masterJobId);
+      if (!job) {
+        return Response.json({ ok: false, error: "Instant AI Master upload was not found." }, { status: 400 });
+      }
+    }
     const promoCode = normalizePromoCode(typeof body?.promoCode === "string" ? body.promoCode : "");
     const promotionCodeId =
       typeof body?.promotionCodeId === "string" ? body.promotionCodeId.trim() : "";
@@ -234,7 +249,9 @@ export async function POST(request: Request) {
     }
 
     const siteUrl = getConfiguredSiteUrl();
-    const successUrl = `${siteUrl}/studio?tab=orders&checkout=success`;
+    const successUrl = mastering && masterJobId
+      ? `${siteUrl}/book?masterJob=${encodeURIComponent(masterJobId)}&checkout=success`
+      : `${siteUrl}/studio?tab=orders&checkout=success`;
     const cancelUrl = `${siteUrl}/beats?checkout=cancel`;
 
     const customerEmail = earlyEmail;
@@ -510,6 +527,7 @@ export async function POST(request: Request) {
         legalName: truncateStripeMeta(legalName || "", 120),
         dob: truncateStripeMeta(dob || "", 20),
         mastering: mastering ? "1" : "0",
+        masterJobId: truncateStripeMeta(masterJobId || "", 40),
         promoCode: truncateStripeMeta(promoCode || "", 40),
         studioPromoId: truncateStripeMeta(studioPromoId || "", 40),
         studioPromoReserved: reservedStudioPromoId ? "1" : "0",

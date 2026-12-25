@@ -12,12 +12,13 @@ import { Portal } from "@/components/portal";
 import { PromoCodeField } from "@/components/promo-code-field";
 import { useAuth } from "@/components/auth-provider";
 import { useStudio } from "@/components/studio-provider";
+import { InstantAiMaster } from "@/components/instant-ai-master";
 import { TipJarButton } from "@/components/tip-jar";
 import { Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { drawerSpring, fadeTransition } from "@/lib/motion";
 
 export function CartDrawer() {
-  const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering, promo, siteSettings } = useStudio();
+  const { items, cartOpen, setCartOpen, removeFromCart, mastering, setMastering, masterJobId, setMasterJobId, promo, siteSettings } = useStudio();
   const { user } = useAuth();
   const reduce = useReducedMotion();
   const [pending, setPending] = useState(false);
@@ -46,8 +47,9 @@ export function CartDrawer() {
     if (!hasItems) {
       setLicenseStepOpen(false);
       setMastering(false);
+      setMasterJobId("");
     }
-  }, [hasItems, setMastering]);
+  }, [hasItems, setMastering, setMasterJobId]);
 
   useEffect(() => {
     if (licenseStepOpen && !legalName && user?.displayName) {
@@ -71,6 +73,10 @@ export function CartDrawer() {
       setNote("Add your date of birth (required for licensing records).");
       return;
     }
+    if (mastering && !masterJobId) {
+      setNote("Upload the mix for Instant AI Master before checkout.");
+      return;
+    }
     setPending(true);
     setNote("");
     try {
@@ -86,6 +92,7 @@ export function CartDrawer() {
           })),
           mastering,
           masteringAddon: mastering,
+          masterJobId: mastering ? masterJobId : "",
           email: user?.email ?? "",
           legalName: legalName.trim(),
           dob,
@@ -193,16 +200,22 @@ export function CartDrawer() {
                   type="checkbox"
                   className="mt-1 h-4 w-4 accent-gold"
                   checked={mastering}
-                  onChange={(event) => setMastering(event.target.checked)}
+                  onChange={(event) => {
+                    setMastering(event.target.checked);
+                    if (!event.target.checked) setMasterJobId("");
+                  }}
                 />
                 <span>
-                  <span className="font-semibold text-foreground">Instant AI Mastering</span>
+                  <span className="font-semibold text-foreground">Instant AI Master</span>
                   <span className="text-gold"> · {money(sheet.mastering)}</span>
                   <span className="mt-1 block text-xs leading-5 text-muted">
-                    Optional loudness pass on the leased files. Not a replacement for a studio mix.
+                    Automated loudness pass that complements human studio services. Upload your mix below — not a replacement for Book Me.
                   </span>
                 </span>
               </label>
+              {mastering ? (
+                <InstantAiMaster compact onJobReady={setMasterJobId} />
+              ) : null}
 
               <PromoCodeField
                 subtotal={beatSubtotal}
