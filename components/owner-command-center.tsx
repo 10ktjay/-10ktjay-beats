@@ -14,6 +14,7 @@ import {
   type SaleCatalog,
 } from "@/components/owner-master-sale";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
+import { OwnerMerchManager } from "@/components/owner-merch-manager";
 import { OwnerNewsletterBroadcast } from "@/components/owner-newsletter-broadcast";
 import { TeamPermissionsPanel } from "@/components/team-permissions-panel";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
@@ -21,6 +22,7 @@ import { useAuth } from "@/components/auth-provider";
 import {
   canAccessOccTab,
   canEditOccTab,
+  isAdminOrOwner,
   isOwnerAccount,
   type OccTabId,
 } from "@/lib/auth/permissions";
@@ -2060,6 +2062,11 @@ export function OwnerCommandCenter() {
           </div>
         ) : null}
       </div>
+      {isAdminOrOwner({ role: user?.role }) ? (
+        <div className="border-t border-white/10 p-4 sm:p-5">
+          <OwnerMerchManager />
+        </div>
+      ) : null}
     </section>
   );
 }

@@ -56,8 +56,8 @@ const SLIDES: HeroSlide[] = [
     copy: "Basic $39.99, Premium $129.99, Exclusive $750.00. Tagged ~45s previews, untagged files right after checkout.",
     copyMobile: "Basic $39.99 · Exclusive $750",
     image: "/images/hero/beats.jpg",
-    primary: { label: "Shop beats", href: "/beats" },
-    secondary: { label: "Browse Vault", href: "/vault" },
+    primary: { label: "Shop beats", href: "/vault?tab=beats" },
+    secondary: { label: "Browse Vault", href: "/vault?tab=vault" },
   },
   {
     id: "qa-community",

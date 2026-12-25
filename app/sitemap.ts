@@ -5,7 +5,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const base = getConfiguredSiteUrl();
   const paths: Array<{ path: string; changeFrequency: "daily" | "weekly"; priority: number }> = [
     { path: "", changeFrequency: "daily", priority: 1 },
-    { path: "/beats", changeFrequency: "daily", priority: 0.95 },
+    { path: "/vault", changeFrequency: "daily", priority: 0.95 },
+    { path: "/merch", changeFrequency: "weekly", priority: 0.7 },
     { path: "/react", changeFrequency: "daily", priority: 0.8 },
     { path: "/reactions/movies-tv", changeFrequency: "daily", priority: 0.75 },
     { path: "/qa", changeFrequency: "daily", priority: 0.7 },

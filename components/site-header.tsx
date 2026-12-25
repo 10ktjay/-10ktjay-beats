@@ -323,7 +323,10 @@ export function SiteHeader() {
                 value={catalogQuery}
                 onChange={(event) => {
                   setCatalogQuery(event.target.value);
-                  if (pathname !== "/beats") router.push("/beats");
+                  if (pathname !== "/vault") router.push("/vault?tab=beats");
+                  else if (new URLSearchParams(window.location.search).get("tab") === "vault") {
+                    router.push("/vault?tab=beats");
+                  }
                 }}
                 onBlur={() => {
                   if (!catalogQuery) setSearchOpen(false);

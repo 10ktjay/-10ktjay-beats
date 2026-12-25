@@ -32,8 +32,8 @@ export const SOCIALS = [
 export const NAV = [
   { href: "/book", label: "Book Me" },
   { href: "/react", label: "Reactions", pulse: true },
-  { href: "/beats", label: "Beats" },
   { href: "/vault", label: "Vault" },
+  { href: "/merch", label: "Merch" },
   { href: "/members", label: "Community" },
   { href: "/contact", label: "Contact" },
 ] as const;
@@ -417,15 +417,14 @@ export const BUNDLE_PACKAGES: MixPackage[] = [
   {
     id: "remote-drop",
     category: "bundle",
-    name: "Complete Video Clip Drop Bundle",
+    name: "Complete Bundle",
     price: 700,
     days: 7,
     daysMax: 14,
     rush: 150,
     summary:
-      "Release pack: beat lease, mix & master, edit of your footage, plus five video clips. No on-location filming.",
+      "Release pack: mix & master, edit of your footage, plus five video clips. No on-location filming.",
     includes: [
-      "1 Beat Lease (Basic)",
       "Mix & Master",
       "Video Editing (client footage)",
       "5 Video Clips",

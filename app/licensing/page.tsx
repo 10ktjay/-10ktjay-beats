@@ -68,7 +68,7 @@ export default function LicensingPage() {
         <p>
           Video clips on the Book Me page: Single Video Clip ($14, rush +$15), 6-Clip Pack ($60, rush +$15 — save $24 vs
           $14 singles), 20-Clip Pack ($200, rush +$40 — save $80), Visualizer / Lyric Video ($175), and Video Editing
-          ($225). The Complete Video Clip Drop Bundle is $700 (7–14 days). They use client-supplied footage and links
+          ($225). The Complete Bundle is $700 (7–14 days). They use client-supplied footage and links
           only. Beat licenses do not include on-location filming or music video shoots.
         </p>
       </LegalBlock>

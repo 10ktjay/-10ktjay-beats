@@ -6,6 +6,7 @@ export function revalidateStorefront() {
     revalidatePath("/");
     revalidatePath("/beats");
     revalidatePath("/vault");
+    revalidatePath("/merch");
     revalidatePath("/members/vault");
     revalidatePath("/book");
     revalidatePath("/api/catalog");

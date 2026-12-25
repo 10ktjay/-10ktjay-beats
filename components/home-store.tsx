@@ -199,7 +199,7 @@ export function HomeStore() {
                 Open Book Me
               </Link>
               <Link
-                href="/beats"
+                href="/vault?tab=beats"
                 className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white"
               >
                 Browse Beats Catalog →
@@ -228,11 +228,11 @@ export function HomeStore() {
               <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">
                 Basic {money(basic.price)} · Premium {money(premium.price)} · Exclusive {money(exclusive.price)}
               </p>
-              <Link href="/beats" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
+              <Link href="/vault?tab=beats" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
                 See all →
               </Link>
               <Link
-                href="/beats"
+                href="/vault?tab=beats"
                 className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.35)] transition hover:brightness-110"
               >
                 Go to Beats Catalog
@@ -254,7 +254,7 @@ export function HomeStore() {
                 Published drum kits and sample packs from the Upload Center.
               </p>
               <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Drum kits and sample packs.</p>
-              <Link href="/vault" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
+              <Link href="/vault?tab=vault" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
                 See all →
               </Link>
             </div>

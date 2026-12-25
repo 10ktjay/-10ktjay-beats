@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
-import { VaultView } from "@/components/vault-view";
+import { VaultShop } from "@/components/vault-shop";
+import { BRAND_NAME } from "@/lib/brand";
 import { fetchPublishedReleases } from "@/lib/supabase/studio";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 export const metadata: Metadata = {
   title: "Vault",
-  description: "Beat tapes, DJ mixes, and member vault releases from 10K UNDERGROUNDMIX.",
+  description: `Beat leases, beat tapes, DJ mixes, and vault releases from ${BRAND_NAME}.`,
 };
 
 export default function VaultPage() {
@@ -21,7 +22,7 @@ export default function VaultPage() {
 
 async function VaultReleases() {
   const releases = await loadReleases();
-  return <VaultView releases={releases} />;
+  return <VaultShop releases={releases} />;
 }
 
 function VaultFallback() {

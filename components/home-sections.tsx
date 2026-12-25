@@ -14,10 +14,10 @@ import { Reveal } from "@/components/reveal";
 import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 
 const HOME_MOBILE_PILLS = [
-  { href: "/beats", label: "Beats" },
+  { href: "/vault", label: "Vault" },
   { href: "/book", label: "Book Me" },
   { href: "/react", label: "Reactions" },
-  { href: "/vault", label: "Vault" },
+  { href: "/merch", label: "Merch" },
   { href: "/members", label: "Community" },
   { href: "/contact", label: "Contact" },
 ] as const;
@@ -64,7 +64,7 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
       </Reveal>
       <div className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
         <Reveal delayMs={50} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
-          <Link href="/beats" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+          <Link href="/vault?tab=beats" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <StudioPhotoBackdrop src={STUDIO_IMAGES.beats} hoverZoom />
             <p className="micro-label">Beats</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">Shop beats</h3>
@@ -123,7 +123,7 @@ function studioOfferImage(item: HomeCarouselItem): string | null {
   if ((item.href === "/book" || item.href === "/book?tab=mix") && item.kind === "service") {
     return STUDIO_IMAGES.mixMaster;
   }
-  if (item.id === "service-beats" || (item.kind === "service" && item.href === "/beats")) return STUDIO_IMAGES.beats;
+  if (item.id === "service-beats" || (item.kind === "service" && (item.href === "/beats" || item.href.startsWith("/vault")))) return STUDIO_IMAGES.beats;
   if (title.includes("mix") || title.includes("master")) return STUDIO_IMAGES.mixMaster;
   return null;
 }

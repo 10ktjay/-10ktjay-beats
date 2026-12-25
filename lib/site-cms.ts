@@ -6,6 +6,7 @@ import { ALL_BOOK_PACKAGES, LICENSES } from "@/lib/catalog";
 import { PRODUCER_CREDIT, PRODUCER_NAME, STUDIO_EMAIL } from "@/lib/brand";
 import { NEWSLETTER_LOCK_HEADLINE, NEWSLETTER_LOCK_SUBCOPY } from "@/lib/newsletter-lock";
 import { DEFAULT_TIP_JAR, mergeTipJar, type TipJarSettings } from "@/lib/tip-jar";
+import { presentBundlePackage } from "@/lib/merch";
 import type { MixPackage } from "@/lib/types";
 
 export type SaleCategoryId = "packages" | "beats" | "packs" | "vault" | "photos";
@@ -386,7 +387,7 @@ export function publicSiteSettings(settings: SiteSettings): SiteSettings {
 }
 
 export function toMixPackage(row: ServicePackageRow): MixPackage {
-  return {
+  return presentBundlePackage({
     id: row.id,
     category: row.category,
     name: row.name,
@@ -397,5 +398,5 @@ export function toMixPackage(row: ServicePackageRow): MixPackage {
     summary: row.summary,
     includes: row.includes,
     salePrice: row.salePrice ?? null,
-  };
+  });
 }

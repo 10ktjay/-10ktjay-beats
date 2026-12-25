@@ -19,6 +19,7 @@ const nextConfig: NextConfig = {
     return [
       { source: "/mixing", destination: "/book", permanent: true },
       { source: "/services", destination: "/book", permanent: true },
+      { source: "/beats", destination: "/vault?tab=beats", permanent: true },
     ];
   },
   async headers() {

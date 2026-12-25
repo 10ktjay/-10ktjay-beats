@@ -90,7 +90,7 @@ function serviceFallback(): HomeCarouselItem[] {
     id: "service-beats",
     title: "Beat leases",
     subtitle: `Basic $${LICENSES[0]?.price.toFixed(2)} · Premium $${LICENSES[1]?.price.toFixed(2)} · Exclusive $${LICENSES[2]?.price.toFixed(2)}`,
-    href: "/beats",
+    href: "/vault?tab=beats",
     imageUrl: null,
     kind: "service",
   });
@@ -246,7 +246,7 @@ export async function loadHomeHighlights(): Promise<HomeHighlights> {
       id: `beat-${beat.id}`,
       title: beat.title,
       subtitle: [beat.genre, beat.bpm ? `${beat.bpm} BPM` : "", beat.key].filter(Boolean).join(" · "),
-      href: "/beats",
+      href: "/vault?tab=beats",
       imageUrl: beat.coverUrl ?? null,
       kind: "beat",
     });

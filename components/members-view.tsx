@@ -86,7 +86,7 @@ export function MembersView() {
       <PatreonTierCards className="mt-6" tiers={MEMBERS_PATREON_TIERS} />
 
       <div className="mt-6 flex flex-wrap gap-3">
-        <Link href="/vault" className={ghostButton}>
+        <Link href="/vault?tab=vault" className={ghostButton}>
           Preview the vault
         </Link>
         <Link href="/react" className={ghostButton}>
