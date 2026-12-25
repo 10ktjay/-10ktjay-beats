@@ -1,9 +1,11 @@
 import { DISCORD_INVITE_URL } from "@/lib/community";
 
-export const NEWSLETTER_LOCK_HEADLINE = "Never miss what's going on in 10K Underground.";
+export const NEWSLETTER_EYEBROW = "STAY IN THE LOOP";
+
+export const NEWSLETTER_LOCK_HEADLINE = "Stay updated, never miss out on anything.";
 
 export const NEWSLETTER_LOCK_SUBCOPY =
-  "Stay in the loop on watch parties, reaction nights, podcast drops, Q&As, story times, gaming, and new music—no spam, just the heads-up before things go live.";
+  "Get notified about everything happening in 10K Underground — watch parties, reaction nights, podcast drops, Q&As, story times, gaming, new beats, bookings, and site updates. No spam.";
 
 export const NEWSLETTER_LOCK_CTA = "Lock Me In";
 

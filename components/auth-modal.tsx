@@ -54,6 +54,19 @@ export function AuthModal() {
     return (ref.current?.value ?? fallback).trim();
   }
 
+  function readPassword(form?: HTMLFormElement | null) {
+    const live = passwordRef.current?.value;
+    if (typeof live === "string") return live.trim();
+    if (form) return String(new FormData(form).get("password") ?? "").trim();
+    return "";
+  }
+
+  function onPasswordInput() {
+    if (readPassword().length >= 6 && error === "Password must be at least 6 characters.") {
+      setError("");
+    }
+  }
+
   async function onForgotPassword() {
     setError("");
     setNote("");
@@ -95,7 +108,8 @@ export function AuthModal() {
     const data = new FormData(form);
     const artistName = String(data.get("artistName") ?? readField(artistRef));
     const email = String(data.get("email") ?? readField(emailRef)).trim().toLowerCase();
-    const password = String(data.get("password") ?? readField(passwordRef));
+    // Prefer the live input so autofill / typing wins over FormData or stale state.
+    const password = readPassword(form);
 
     if (authMode === "signup" && artistName.trim().length < 2) {
       setError("Artist / display name needs at least 2 characters.");
@@ -107,8 +121,8 @@ export function AuthModal() {
       emailRef.current?.focus();
       return;
     }
-    if (supabaseReady && password.trim().length < 6) {
-      setError("Password must be at least 6 characters for Supabase Auth.");
+    if (supabaseReady && password.length < 6) {
+      setError("Password must be at least 6 characters.");
       passwordRef.current?.focus();
       return;
     }
@@ -237,6 +251,7 @@ export function AuthModal() {
                     enterKeyHint="done"
                     className={cx(inputClass, "pr-12")}
                     defaultValue=""
+                    onInput={onPasswordInput}
                   />
                   <button
                     type="button"

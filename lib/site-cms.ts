@@ -1,5 +1,6 @@
 import { ALL_BOOK_PACKAGES, LICENSES } from "@/lib/catalog";
 import { PRODUCER_CREDIT, PRODUCER_NAME, STUDIO_EMAIL } from "@/lib/brand";
+import { NEWSLETTER_LOCK_HEADLINE, NEWSLETTER_LOCK_SUBCOPY } from "@/lib/newsletter-lock";
 import { DEFAULT_TIP_JAR, mergeTipJar, type TipJarSettings } from "@/lib/tip-jar";
 import type { MixPackage } from "@/lib/types";
 
@@ -170,8 +171,8 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   hero_subheadline:
     "Lease beats with clear tiers, or book mix/master and video editing — pricing up front, stems when you need them.",
   hero_cta: "Shop beats",
-  newsletter_title: "Don't miss a drop",
-  newsletter_body: "Get beat-drop alerts and early booking windows — no spam, just signal.",
+  newsletter_title: NEWSLETTER_LOCK_HEADLINE,
+  newsletter_body: NEWSLETTER_LOCK_SUBCOPY,
   legal_entity: "10K UNDERGROUNDMIX",
   legal_dba: `p/k/a ${PRODUCER_NAME}`,
   notify_email: STUDIO_EMAIL,

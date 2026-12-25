@@ -41,6 +41,29 @@ export async function ensureCmsSeeded(admin: SupabaseClient) {
     await admin.from("site_settings").upsert({ id: "main", settings: DEFAULT_SITE_SETTINGS });
   } else if (!settingsRow.settings || Object.keys(settingsRow.settings as object).length === 0) {
     await admin.from("site_settings").update({ settings: DEFAULT_SITE_SETTINGS }).eq("id", "main");
+  } else {
+    const current = (settingsRow.settings ?? {}) as Record<string, unknown>;
+    const title = typeof current.newsletter_title === "string" ? current.newsletter_title : "";
+    const body = typeof current.newsletter_body === "string" ? current.newsletter_body : "";
+    const legacyTitles = new Set(["Don't miss a drop"]);
+    const legacyBodies = new Set([
+      "Get beat-drop alerts and early booking windows — no spam, just signal.",
+      "Get beat-drop alerts and early booking windows—no spam, just signal.",
+      "Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.",
+      "Get beat-drop alerts, VIP vault peeks, and early booking windows—no spam, just signal.",
+    ]);
+    if (legacyTitles.has(title) || legacyBodies.has(body)) {
+      await admin
+        .from("site_settings")
+        .update({
+          settings: {
+            ...current,
+            newsletter_title: legacyTitles.has(title) ? DEFAULT_SITE_SETTINGS.newsletter_title : title || DEFAULT_SITE_SETTINGS.newsletter_title,
+            newsletter_body: legacyBodies.has(body) ? DEFAULT_SITE_SETTINGS.newsletter_body : body || DEFAULT_SITE_SETTINGS.newsletter_body,
+          },
+        })
+        .eq("id", "main");
+    }
   }
 
   const { count: sectionCount } = await admin

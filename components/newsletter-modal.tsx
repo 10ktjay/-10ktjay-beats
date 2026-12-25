@@ -7,10 +7,10 @@ import { isEmail } from "@/lib/format";
 import { Banner, primaryButton } from "@/components/ui";
 import { NewsletterLockForm } from "@/components/newsletter-lock-form";
 import {
+  NEWSLETTER_EYEBROW,
   NEWSLETTER_LOCK_HEADLINE,
   NEWSLETTER_LOCK_SUBCOPY,
 } from "@/lib/newsletter-lock";
-import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
 
 const STORAGE_KEY = "10k-newsletter-dismissed";
 const SIGNUP_CLOSED_KEY = "10k-newsletter-signup-closed";
@@ -30,8 +30,6 @@ export function NewsletterModal() {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
-  const [title, setTitle] = useState(DEFAULT_SITE_SETTINGS.newsletter_title);
-  const [body, setBody] = useState(DEFAULT_SITE_SETTINGS.newsletter_body);
   const [enabled, setEnabled] = useState(true);
   const [exitOffer, setExitOffer] = useState(false);
 
@@ -47,12 +45,9 @@ export function NewsletterModal() {
       .then((response) => response.json())
       .then((data: {
         ok?: boolean;
-        settings?: { newsletter_title?: string; newsletter_body?: string };
         sections?: Array<{ id: string; is_visible?: boolean }>;
       }) => {
         if (!active || !data?.ok) return;
-        if (data.settings?.newsletter_title) setTitle(data.settings.newsletter_title);
-        if (data.settings?.newsletter_body) setBody(data.settings.newsletter_body);
         const section = data.sections?.find((row) => row.id === "newsletter");
         if (section && section.is_visible === false) setEnabled(false);
       })
@@ -198,7 +193,7 @@ export function NewsletterModal() {
         </button>
         {lockMode ? (
           <>
-            <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">10K Underground</p>
+            <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">{NEWSLETTER_EYEBROW}</p>
             <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
               {NEWSLETTER_LOCK_HEADLINE}
             </h2>
@@ -215,15 +210,15 @@ export function NewsletterModal() {
         ) : (
           <>
             <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">
-              {exitOffer ? "Before you bounce" : "Stay in the loop"}
+              {exitOffer ? "Before you bounce" : NEWSLETTER_EYEBROW}
             </p>
             <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
-              {exitOffer ? "1 Free AI Master (Newsletter Perk)" : title}
+              {exitOffer ? "1 Free AI Master (Newsletter Perk)" : NEWSLETTER_LOCK_HEADLINE}
             </h2>
             <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">
               {exitOffer
                 ? "Join the list to unlock exactly 1 free Instant AI Master for this email. Automated loudness pass — human studio services stay on Book Me."
-                : body}
+                : NEWSLETTER_LOCK_SUBCOPY}
             </p>
 
             <form onSubmit={onSubmit} className="mt-5 space-y-3">
