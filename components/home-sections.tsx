@@ -16,6 +16,44 @@ import { PatreonTierCards } from "@/components/patreon-tier-cards";
 import { Reveal } from "@/components/reveal";
 import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 
+const HOME_MOBILE_PILLS = [
+  { href: "/beats", label: "Beats" },
+  { href: "/book", label: "Book Me" },
+  { href: "/react", label: "Reactions" },
+  { href: "/vault", label: "Vault" },
+  { href: "/members", label: "Community" },
+  { href: "/contact", label: "Contact" },
+] as const;
+
+function HomeSeeAll({ href }: { href: string }) {
+  return (
+    <Link href={href} className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
+      See all →
+    </Link>
+  );
+}
+
+export function HomeMobilePills() {
+  return (
+    <nav
+      className="relative z-[1] mx-auto max-w-7xl px-4 pt-3 md:hidden"
+      aria-label="Homepage shortcuts"
+    >
+      <div className="flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        {HOME_MOBILE_PILLS.map((item) => (
+          <Link
+            key={item.href}
+            href={item.href}
+            className="glass-soft inline-flex h-8 shrink-0 items-center rounded-full px-3 text-xs font-semibold text-white"
+          >
+            {item.label}
+          </Link>
+        ))}
+      </div>
+    </nav>
+  );
+}
+
 export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
   const video = VIDEO_PACKAGES.find((item) => item.id === "edit-grade");
   const mixFrom = PACKAGES[0]?.price ?? 65;
@@ -27,8 +65,8 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
           Beats, mixing, and clip packs
         </h2>
       </Reveal>
-      <div className="mt-6 grid gap-3 md:grid-cols-3">
-        <Reveal delayMs={50}>
+      <div className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
+        <Reveal delayMs={50} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
           <Link href="/beats" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <StudioPhotoBackdrop src={STUDIO_IMAGES.beats} hoverZoom />
             <p className="micro-label">Beats</p>
@@ -43,19 +81,23 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
             </p>
           </Link>
         </Reveal>
-        <Reveal delayMs={80}>
+        <Reveal delayMs={80} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
           <Link href="/book" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <StudioPhotoBackdrop src={STUDIO_IMAGES.mixMaster} hoverZoom />
             <p className="micro-label">Mixing / Mastering</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">From {money(mixFrom)}</h3>
-            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+            <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
               Mastering {money(PACKAGES.find((item) => item.id === "stereo")?.price ?? 65)}, Vocal Mix{" "}
               {money(PACKAGES.find((item) => item.id === "vocal")?.price ?? 125)}, Full Mix+Master{" "}
               {money(PACKAGES.find((item) => item.id === "stem")?.price ?? 225)}.
             </p>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">
+              Master {money(PACKAGES.find((item) => item.id === "stereo")?.price ?? 65)} · Mix+Master{" "}
+              {money(PACKAGES.find((item) => item.id === "stem")?.price ?? 225)}
+            </p>
           </Link>
         </Reveal>
-        <Reveal delayMs={110}>
+        <Reveal delayMs={110} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
           <Link href="/book?tab=video" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <StudioPhotoBackdrop src={STUDIO_IMAGES.videoEditing} hoverZoom />
             <p className="micro-label">Clip Packs</p>
@@ -167,7 +209,7 @@ export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
           <Link
             key={item.id}
             href={item.href}
-            className="offer-card studio-offer-card glass-soft w-[min(18.5rem,82vw)] shrink-0 snap-start overflow-hidden rounded-2xl"
+            className="offer-card studio-offer-card glass-soft w-[82%] shrink-0 snap-start overflow-hidden rounded-2xl md:w-[min(18.5rem,82vw)]"
           >
             {(() => {
               const studioSrc = studioOfferImage(item);
@@ -178,7 +220,7 @@ export function HomeCarousel({ items }: { items: HomeCarouselItem[] }) {
             </div>
             <div className="relative z-[1] p-4">
               <p className="truncate text-sm font-semibold text-white">{item.title}</p>
-              <p className="mt-1 line-clamp-2 text-xs leading-5 text-[#94A3B8]">{item.subtitle}</p>
+              <p className="mt-1 line-clamp-1 text-xs leading-5 text-[#94A3B8] md:line-clamp-2">{item.subtitle}</p>
             </div>
           </Link>
         ))}
@@ -214,6 +256,7 @@ export function HomePricing({ settings }: { settings: SiteSettings }) {
           loudness pass and does not replace these studio rates.
         </p>
         <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Leases, mix, master, and edit rates.</p>
+        <HomeSeeAll href="/book" />
       </Reveal>
       <ul className="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {rows.map((row) => (
@@ -251,10 +294,12 @@ export function HomeStatsAndQuotes({
         <h2 id="home-stats-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
           Live counts and public notes
         </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+        <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
           Counts come from the published catalog and public community rows. Quotes appear only when a public reaction, answered
           Q&amp;A, or video case note has real copy.
         </p>
+        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Live catalog and community counts.</p>
+        <HomeSeeAll href="/react" />
       </Reveal>
       <ul className="mt-6 grid grid-cols-2 gap-2 md:grid-cols-3 lg:grid-cols-6">
         {stats.map((item) => (
@@ -306,8 +351,10 @@ export function HomeCommunity() {
         >
           Hang out free, or grab a paid tier
         </h2>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-[#94A3B8]">{PATREON_FREE_PARTICIPATION_NOTE}</p>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-[#94A3B8]">{SITE_BOOKING_NOTE}</p>
+        <p className="mt-2 hidden max-w-3xl text-sm leading-6 text-[#94A3B8] md:block">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+        <p className="mt-2 hidden max-w-3xl text-sm leading-6 text-[#94A3B8] md:block">{SITE_BOOKING_NOTE}</p>
+        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Free to join. Paid tiers are optional.</p>
+        <HomeSeeAll href="/members" />
         <PatreonTierCards className="mt-6" />
         <div className="mt-6 flex flex-wrap gap-3">
           <a
@@ -338,10 +385,12 @@ export function HomeCta() {
         <h2 id="home-cta-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
           Book the session, or hang in the community
         </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+        <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
           Mixing, mastering, and video editing stay on Book Me. Patreon has a free option too — drop links and picks in Discord.
         </p>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+        <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Book a session, or join free.</p>
+        <HomeSeeAll href="/book" />
         <div className="mt-6 flex flex-wrap gap-2.5">
           <Link
             href="/book"

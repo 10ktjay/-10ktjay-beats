@@ -17,6 +17,7 @@ import {
   HomeCommunity,
   HomeCta,
   HomeFeatureGrid,
+  HomeMobilePills,
   HomePricing,
   HomeStatsAndQuotes,
 } from "@/components/home-sections";
@@ -164,6 +165,7 @@ export function HomeStore() {
       <div className="home-continuum">
         <div className="home-continuum-glow" aria-hidden="true" />
         {sectionVisible("hero") ? <HeroCarousel /> : null}
+        <HomeMobilePills />
 
         <HomeFeatureGrid settings={settings} />
         <HomeCarousel items={highlights.carousel} />
@@ -179,6 +181,9 @@ export function HomeStore() {
                 Clear turnarounds on mix, master, and video editing. Book a package, or jump to the beat rack for leases.
               </p>
               <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Flat mix, master, and edit rates.</p>
+              <Link href="/book" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
+                See all →
+              </Link>
             </div>
             <PackageComparison
               variant="home"
@@ -227,6 +232,9 @@ export function HomeStore() {
               <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">
                 Basic {money(basic.price)} · Premium {money(premium.price)} · Exclusive {money(exclusive.price)}
               </p>
+              <Link href="/beats" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
+                See all →
+              </Link>
               <Link
                 href="/beats"
                 className="mt-6 inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-6 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.35)] transition hover:brightness-110"
@@ -246,9 +254,13 @@ export function HomeStore() {
               <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                 Packs &amp; Kits
               </h2>
-              <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+              <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
                 Published drum kits and sample packs from the Upload Center.
               </p>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Drum kits and sample packs.</p>
+              <Link href="/vault" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
+                See all →
+              </Link>
             </div>
           </Reveal>
           <ul className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
