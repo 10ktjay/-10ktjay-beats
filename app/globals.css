@@ -554,6 +554,30 @@ input:-webkit-autofill {
   outline-offset: 2px;
 }
 
+/* Tailwind border utilities sit in a cascade layer, so the unlayered hairline above wins.
+   These state classes keep selected and playing cards visibly outlined. */
+.editorial-card.is-selected,
+.editorial-card.is-playing {
+  border-color: rgba(225, 29, 46, 0.7);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 18px rgba(225, 29, 46, 0.18),
+    0 18px 48px rgba(0, 0, 0, 0.28);
+}
+
+.editorial-card.is-playing:not(.is-selected) {
+  border-color: rgba(225, 29, 46, 0.6);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 24px rgba(225, 29, 46, 0.22),
+    0 18px 48px rgba(0, 0, 0, 0.28);
+}
+
+.editorial-card.is-selected:hover,
+.editorial-card.is-playing:hover {
+  border-color: rgba(225, 29, 46, 0.85);
+}
+
 .ambient-red {
   /* Keep glow interior so section tops don't form a hard maroon edge */
   background:

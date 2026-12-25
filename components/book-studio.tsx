@@ -841,9 +841,7 @@ function PackageCard({
       onClick={() => onSelect(item.id)}
       className={cx(
         "editorial-card rounded-2xl border bg-white/[0.03] p-5 text-left backdrop-blur-xl sm:p-6",
-        active || featured
-          ? "border-[#E11D2E] shadow-[0_0_24px_rgba(225,29,46,0.22)]"
-          : "border-white/[0.1]",
+        active || featured ? "is-selected" : "border-white/[0.1]",
         wide && "sm:col-span-2",
       )}
     >
