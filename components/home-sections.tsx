@@ -30,7 +30,7 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
         <Reveal delayMs={50}>
           <Link href="/beats" className="glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <p className="micro-label">Beats</p>
-            <h3 className="mt-2 font-display text-xl font-semibold text-white">Lease the rack</h3>
+            <h3 className="mt-2 font-display text-xl font-semibold text-white">Shop beats</h3>
             <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
               Basic {money(settings.license_basic)} · Premium {money(settings.license_premium)} · Exclusive{" "}
               {money(settings.license_exclusive)}. Tagged ~45s previews, then untagged files after checkout.
