@@ -83,9 +83,9 @@ export function DeleteAccountZone() {
       <p className="text-xs font-semibold tracking-[0.16em] text-[#C81D48] uppercase">Danger zone</p>
       <h2 className="mt-2 font-display text-xl font-semibold text-foreground">Delete account</h2>
       <p className="mt-2 max-w-xl text-sm leading-6 text-secondary">
-        Permanently delete your 10K UNDERGROUNDMIX account, profile, and membership. Active Insider/VIP
-        billing is canceled. Completed orders may be kept in anonymized form for accounting. This cannot be
-        undone.
+        Permanently delete your 10K UNDERGROUNDMIX account and profile. Any leftover site billing is
+        canceled. Patreon memberships stay on Patreon. Completed orders may be kept in anonymized form for
+        accounting. This cannot be undone.
       </p>
 
       {blocked ? (
@@ -131,7 +131,7 @@ export function DeleteAccountZone() {
             </h3>
             <p className="mt-3 text-sm leading-6 text-[#D1D5DB]">
               This removes sign-in access for <span className="font-semibold text-white">{email}</span>,
-              cancels membership billing, and anonymizes your profile. It cannot be undone.
+              cancels leftover site billing, and anonymizes your profile. It cannot be undone.
             </p>
 
             <form onSubmit={onDelete} className="mt-5 space-y-3">

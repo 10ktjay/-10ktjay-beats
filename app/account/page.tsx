@@ -4,7 +4,7 @@ import { BRAND_NAME } from "@/lib/brand";
 
 export const metadata: Metadata = {
   title: "Profile & Settings",
-  description: `Edit display name, artist/DAW, notifications, and Free / Insider / VIP membership on ${BRAND_NAME}.`,
+  description: `Edit display name, artist/DAW, email, and notifications on ${BRAND_NAME}.`,
 };
 
 export default function AccountPage() {

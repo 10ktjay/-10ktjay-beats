@@ -8,7 +8,7 @@ import { ghostButton, primaryButton } from "@/components/ui";
 export function SignInGate({
   children,
   title = "Sign in to access your profile & settings",
-  description = "Orders, downloads, split sheets, membership, and account settings stay private until you authenticate.",
+  description = "Orders, downloads, split sheets, and account settings stay private until you authenticate.",
 }: {
   children: ReactNode;
   title?: string;

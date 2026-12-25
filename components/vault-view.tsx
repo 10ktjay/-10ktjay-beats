@@ -48,8 +48,8 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
           Member vault
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-6 text-[#94A3B8]">
-          Beat tapes, DJ mixes, and member downloads. Published releases respect your membership tier. Flip the preview
-          to sample locked Insider / VIP files — that toggle does not start a subscription.
+          Beat tapes, DJ mixes, and vault downloads. Flip the preview to sample locked files. Community tiers live on
+          Patreon. Beat leases stay on this site.
         </p>
         <div className="mt-4">
           <TipJarButton
@@ -317,7 +317,7 @@ export function VaultView({ releases = [] }: { releases?: VaultRelease[] }) {
       </Reveal>
 
       <Link href="/members" className="mt-6 inline-flex text-sm text-gold hover:underline">
-        Back to memberships
+        Join 10K Underground
       </Link>
     </div>
   );

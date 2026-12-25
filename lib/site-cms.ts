@@ -171,7 +171,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
     "Lease beats with clear tiers, or book mix/master and video clips — pricing up front, stems when you need them.",
   hero_cta: "Shop beats",
   newsletter_title: "Don't miss a drop",
-  newsletter_body: "Get beat-drop alerts, VIP vault peeks, and early booking windows — no spam, just signal.",
+  newsletter_body: "Get beat-drop alerts and early booking windows — no spam, just signal.",
   legal_entity: "10K UNDERGROUNDMIX",
   legal_dba: `p/k/a ${PRODUCER_NAME}`,
   notify_email: STUDIO_EMAIL,
@@ -256,14 +256,14 @@ export const DEFAULT_FAQS: Array<{
     category: "reactions-community",
     question: "Is the Reactions map anonymous?",
     answer:
-      "You control what goes public. Reactions only appear on /react when you opt into a public pin. Q&A and Stories follow the same visibility rules — hidden or deleted items never show on the map. You can keep submissions private to the studio queue.",
+      "You control what goes public. Reactions only appear on /react when you opt into a public pin. Q&A and Stories follow the same visibility rules — hidden or deleted items never show on the map. Anyone can submit. Tory still dips into free submissions sometimes. Patreon members get first dibs and help pick what hits the stream and the voting ballot. Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.",
     sort_order: 8,
   },
   {
     category: "reactions-community",
     question: "What is the Vault?",
     answer:
-      "Vault is the members/drops area for tagged tapes, freebies, and archive listens — separate from paid beat leases on /beats. Some vault items are free; others unlock with Insider/VIP or a one-off purchase. Preview rules still apply until you unlock the full file.",
+      "Vault is the drops area for tagged tapes, freebies, and archive listens — separate from paid beat leases on /beats. Some vault items are free; others unlock with a one-off purchase. Community tiers live on Patreon. Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.",
     sort_order: 9,
   },
   // Payments/Promo/Support (2)

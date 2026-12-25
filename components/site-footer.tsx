@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { BRAND_NAME, BRAND_TAGLINE, STUDIO_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
 import { NAV, SOCIALS } from "@/lib/catalog";
+import { PATREON_URL } from "@/lib/community";
 import { isEmail } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
 import { useAuth } from "@/components/auth-provider";
@@ -117,9 +118,14 @@ export function SiteFooter() {
               </li>
             ))}
             <li>
-              <Link href="/members" className="hover:text-foreground">
-                Memberships
-              </Link>
+              <a
+                href={PATREON_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="hover:text-foreground"
+              >
+                Patreon
+              </a>
             </li>
           </ul>
         </div>

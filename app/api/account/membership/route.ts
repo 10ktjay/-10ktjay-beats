@@ -32,7 +32,7 @@ export async function POST(request: Request) {
     return Response.json(
       {
         ok: false,
-        error: "Paid memberships must complete Stripe checkout. Tier cannot be set from the client.",
+        error: "Paid community tiers live on Patreon. Site accounts stay free.",
       },
       { status: 403 },
     );

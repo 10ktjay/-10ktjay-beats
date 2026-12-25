@@ -1,4 +1,5 @@
-import { BEATS, LICENSES, MEMBER_TIERS } from "@/lib/catalog";
+import { BEATS, LICENSES } from "@/lib/catalog";
+import type { MemberTier } from "@/lib/types";
 import type { LicenseId } from "@/lib/types";
 
 export type AccountTierId = "free" | "insider" | "vip";
@@ -262,8 +263,37 @@ export const MOCK_HISTORY: HistoryEvent[] = [
   },
 ];
 
-/** Single source of truth — mirrors Members page tiers. */
-export const ACCOUNT_TIERS = MEMBER_TIERS;
+/** Site accounts stay free. Community tiers run on Patreon. */
+export const ACCOUNT_TIERS: MemberTier[] = [
+  {
+    id: "free",
+    name: "Free",
+    price: 0,
+    discordRole: "Member",
+    tagline: "Orders, downloads, question tracking, and account settings.",
+    perks: [
+      "Your studio dashboard",
+      "Download purchased beats and files",
+      "Email and notification prefs",
+    ],
+  },
+  {
+    id: "insider",
+    name: "Insider",
+    price: 0,
+    discordRole: "Insider",
+    tagline: "Legacy site membership. Community tiers are on Patreon now.",
+    perks: ["Legacy vault access on this site"],
+  },
+  {
+    id: "vip",
+    name: "VIP",
+    price: 0,
+    discordRole: "VIP",
+    tagline: "Legacy site membership. Community tiers are on Patreon now.",
+    perks: ["Legacy vault access on this site"],
+  },
+];
 
 export const DAW_OPTIONS = [
   "Avid Pro Tools",
@@ -300,9 +330,9 @@ export function tierRank(id: AccountTierId) {
 export function tierActionLabel(current: AccountTierId | null | undefined, target: AccountTierId) {
   if (!current) {
     if (target === "free") return "Create free account";
-    return `Join ${target === "vip" ? "VIP" : "Insider"}`;
+    return "Join on Patreon";
   }
   if (current === target) return "Current Plan";
-  if (tierRank(target) > tierRank(current)) return "Upgrade";
+  if (tierRank(target) > tierRank(current)) return "Join on Patreon";
   return "Switch";
 }

@@ -4,7 +4,7 @@ import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
   title: "Refund Policy",
-  description: "Refund policy for beats, mixes, and memberships at 10K UNDERGROUNDMIX.",
+  description: "Refund policy for beats, mixes, and bookings at 10K UNDERGROUNDMIX.",
 };
 
 export default function RefundPolicyPage() {
@@ -37,10 +37,10 @@ export default function RefundPolicyPage() {
           client footage only and do not include on-location filming.
         </p>
       </LegalBlock>
-      <LegalBlock title="Memberships">
+      <LegalBlock title="Community">
         <p>
-          Insider and VIP can be canceled anytime. The current month is not prorated. Discord roles are removed when
-          the paid period ends.
+          Community tiers bill on Patreon. Cancel there. This site does not sell paid memberships. Discord roles follow
+          Patreon.
         </p>
       </LegalBlock>
       <LegalBlock title="How to ask">

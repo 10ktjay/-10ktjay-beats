@@ -4,16 +4,17 @@ import type {
   LicenseId,
   LicenseTerms,
   MapArtist,
-  MemberTier,
   MixPackage,
   SocialPlatform,
   VaultFile,
 } from "@/lib/types";
 export { STUDIO_EMAIL, BRAND_NAME, BRAND_SHORT, PRODUCER_CREDIT, PRODUCER_NAME } from "@/lib/brand";
 import { PRODUCER_CREDIT } from "@/lib/brand";
+import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
 
 export const SOCIALS = [
-  { label: "Discord", href: "https://discord.gg/cZxTJV4Vf" },
+  { label: "Patreon", href: PATREON_URL },
+  { label: "Discord", href: DISCORD_INVITE_URL },
   { label: "YouTube", href: "https://youtube.com/@10k_tjay?si=KH7nqkiaMXoo3XVe" },
   {
     label: "Instagram",
@@ -32,6 +33,7 @@ export const NAV = [
   { href: "/react", label: "Reactions", pulse: true },
   { href: "/beats", label: "Beats" },
   { href: "/vault", label: "Vault" },
+  { href: "/members", label: "Community" },
   { href: "/contact", label: "Contact" },
 ] as const;
 
@@ -566,98 +568,47 @@ export const ARTISTS: MapArtist[] = [
   },
 ];
 
-export const MEMBER_TIERS: MemberTier[] = [
-  {
-    id: "free",
-    name: "Free",
-    price: 0,
-    discordRole: "Member",
-    tagline: "Your Studio order tracking, download history, submissions & activity log.",
-    perks: [
-      "Your studio dashboard at $0/mo",
-      "Order tracking and receipts",
-      "Download history",
-      "Listen & React submissions log",
-      "Studio booking status",
-      "Full activity history tab",
-    ],
-  },
-  {
-    id: "insider",
-    name: "Insider",
-    price: 10,
-    discordRole: "Insider",
-    tagline: "Monthly member perks plus the Insider Discord role.",
-    perks: [
-      "Everything in Free",
-      "Discord role: Insider",
-      "48-hour early access to new beats",
-      "10% off beat leases",
-      "Monthly members-only loop kit",
-      "Tagged vault drops",
-    ],
-  },
-  {
-    id: "vip",
-    name: "VIP",
-    price: 25,
-    best: true,
-    discordRole: "VIP",
-    tagline: "Full vault access, priority reactions, and mix discount.",
-    perks: [
-      "Everything in Insider",
-      "Discord role: VIP",
-      "Full untagged vault access",
-      "Priority Listen & React queue",
-      "20% off beat leases",
-      "Mix booking discount + priority queue",
-      "One stereo mastering credit each month",
-      "A monthly beat held off the public store",
-    ],
-  },
-];
-
 export const VAULT_FILES: VaultFile[] = [
   {
     id: "vault-night",
     name: "Night Shift (untagged)",
-    tier: "Insider",
+    tier: "Vault Access",
     detail: "Tagged-free MP3 preview of the member edit.",
     href: "/audio/night-shift.wav",
   },
   {
     id: "vault-gold",
     name: "Gold Hour (untagged)",
-    tier: "Insider",
+    tier: "Vault Access",
     detail: "Smooth R&B loop from the monthly kit.",
     href: "/audio/gold-hour.wav",
   },
   {
     id: "vault-quiet",
     name: "Quiet Money (member edit)",
-    tier: "Insider",
+    tier: "Vault Access",
     detail: "Lo-fi edit held for the vault.",
     href: "/audio/quiet-money.wav",
   },
   {
     id: "vault-cold",
     name: "Cold Block stem preview",
-    tier: "VIP",
+    tier: "Studio VIP",
     detail: "Preview bounce of the stem folder.",
     href: "/audio/cold-block.wav",
   },
   {
     id: "vault-red",
     name: "Red Alert (exclusive drop)",
-    tier: "VIP",
+    tier: "Studio VIP",
     detail: "Monthly beat that does not hit the public store.",
     href: "/audio/red-alert.wav",
   },
   {
     id: "vault-sun",
     name: "Sun Circuit loop kit",
-    tier: "VIP",
-    detail: "Percussion loops from the VIP kit.",
+    tier: "Studio VIP",
+    detail: "Percussion loops from the monthly kit.",
     href: "/audio/sun-circuit.wav",
   },
 ];
