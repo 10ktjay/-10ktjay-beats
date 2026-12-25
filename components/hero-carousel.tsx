@@ -22,6 +22,7 @@ type HeroSlide = {
   kicker: string;
   heading: string;
   copy: string;
+  copyMobile: string;
   image: string;
   primary: HeroCta;
   secondary: HeroCta;
@@ -33,6 +34,7 @@ const SLIDES: HeroSlide[] = [
     kicker: "VIDEO EDITING",
     heading: "Video Editing $225.00",
     copy: "Full assembly edit from your footage, synced to your mix. Clip packs also available ($14 each, 6 for $60, 20 for $200).",
+    copyMobile: "Assembly edit from your footage · clips from $14",
     image: "/images/hero/video-editing.jpg",
     primary: { label: "Book Me", href: "/book?tab=video" },
     secondary: { label: "View Clip Packs", href: "/book?tab=video" },
@@ -42,6 +44,7 @@ const SLIDES: HeroSlide[] = [
     kicker: "MIXING & MASTERING",
     heading: "Studio Mix & Master — From $65.00",
     copy: "Mastering $65.00, Vocal Mix $125.00, Full Mix+Master $225.00 — clear flat rates, stems when you need them.",
+    copyMobile: "Master $65 · Vocal Mix $125 · Mix+Master $225",
     image: "/images/hero/mix-master.jpg",
     primary: { label: "Book Studio", href: "/book" },
     secondary: { label: "Try $5 AI Master", href: "/book" },
@@ -51,6 +54,7 @@ const SLIDES: HeroSlide[] = [
     kicker: "BEATS & INSTRUMENTALS",
     heading: "Shop Beats — Starting at $39.99",
     copy: "Basic $39.99, Premium $129.99, Exclusive $750.00. Tagged ~45s previews, untagged files right after checkout.",
+    copyMobile: "Basic $39.99 · Premium $129.99 · Exclusive $750",
     image: "/images/hero/beats.jpg",
     primary: { label: "Shop beats", href: "/beats" },
     secondary: { label: "Browse Vault", href: "/vault" },
@@ -60,6 +64,7 @@ const SLIDES: HeroSlide[] = [
     kicker: "10K UNDERGROUND COMMUNITY",
     heading: "Q&As, Reactions & Watch Parties",
     copy: "You don't need a paid membership to join — Patreon has a free option too. Submit beats, movies, Q&As, and anon stories anytime.",
+    copyMobile: "Free to join · submit beats, movies, Q&As anytime",
     image: "/images/hero/qa-community.jpg",
     primary: { label: "Ask a Q&A", href: "/qa" },
     secondary: { label: "Join Patreon Free", href: PATREON_URL, external: true },
@@ -206,14 +211,15 @@ export function HeroCarousel() {
           <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
             {slide.heading}
           </h1>
-          <p className="mt-3 max-w-xl text-sm leading-6 text-[#E5E7EB] sm:mt-4 sm:max-w-2xl sm:text-base sm:leading-7">
+          <p className="mt-2 max-w-xl truncate text-sm leading-6 text-[#E5E7EB] md:hidden">{slide.copyMobile}</p>
+          <p className="mt-3 hidden max-w-xl text-sm leading-6 text-[#E5E7EB] md:mt-4 md:block md:max-w-2xl md:text-base md:leading-7">
             {slide.copy}
           </p>
-          <div className="mt-5 flex flex-wrap items-center gap-2.5 sm:mt-7 sm:gap-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2.5 md:mt-7 md:gap-3">
             <CtaLink cta={slide.primary} primary />
             <CtaLink cta={slide.secondary} />
           </div>
-          <div className="hero-carousel-dots mt-5 flex items-center gap-2 sm:mt-6" role="tablist" aria-label="Hero slides">
+          <div className="hero-carousel-dots mt-3 flex items-center gap-2 md:mt-6" role="tablist" aria-label="Hero slides">
             {SLIDES.map((item, slideIndex) => (
               <button
                 key={item.id}

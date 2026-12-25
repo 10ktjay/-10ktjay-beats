@@ -271,9 +271,12 @@ function BookStudioInner() {
         <h1 className="relative mt-2 font-display text-[clamp(1.85rem,5vw,2.75rem)] font-bold leading-[1.05] tracking-tight text-white">
           Book Me
         </h1>
-        <p className="relative mt-3 max-w-2xl text-sm leading-6 text-[#E5E7EB] sm:text-base">
+        <p className="relative mt-3 hidden max-w-2xl text-sm leading-6 text-[#E5E7EB] sm:text-base md:block">
           Flat-rate mix &amp; master, video clips, and video editing. Pick a package, send stems or footage,
           pay 50% deposit or in full — no on-location shoots.
+        </p>
+        <p className="relative mt-2 max-w-2xl truncate text-sm leading-6 text-[#E5E7EB] md:hidden">
+          Flat rates · mix from {money(mixFrom)} · clips from {money(clipFrom)}
         </p>
         <div className="relative mt-5 flex flex-wrap gap-2 text-[11px] font-semibold sm:text-xs">
           <span className="rounded-full border border-white/12 bg-black/30 px-3 py-1.5 text-[#F8FAFC]">
@@ -397,8 +400,8 @@ function BookStudioInner() {
       {tab === "mix" ? (
         <>
           <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-5">
-            <h2 className="font-display text-lg font-bold tracking-[-0.02em] text-white">Prep checklist</h2>
-            <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
+            <h2 className="hidden font-display text-lg font-bold tracking-[-0.02em] text-white md:block">Prep checklist</h2>
+            <ul className="mt-3 hidden space-y-2 text-sm leading-6 text-secondary md:block">
               <li>
                 Export tracked-out stems or a stereo bounce as 24-bit WAV (48 kHz preferred) from Avid Pro Tools, FL
                 Studio, Ableton Live, Logic Pro, Studio One, or Cubase.
@@ -413,6 +416,17 @@ function BookStudioInner() {
                 Packages include 2–3 revisions.
               </li>
             </ul>
+            <details className="md:hidden">
+              <summary className="cursor-pointer font-display text-lg font-bold tracking-[-0.02em] text-white">
+                Prep checklist
+              </summary>
+              <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
+                <li>Export 24-bit WAV stems or a stereo bounce, then zip or share a download link.</li>
+                <li>
+                  Mastering 2 days · Vocal Mix 4 days · Mix+Master 7 days. Rush +{money(50)}.
+                </li>
+              </ul>
+            </details>
           </div>
 
           <div className="mt-6">
@@ -464,9 +478,10 @@ function BookStudioInner() {
 
           <div className="mt-8">
             <h2 className="font-display text-lg font-semibold text-foreground">Bundle &amp; Save</h2>
-            <p className="mt-1 text-sm text-secondary">
+            <p className="mt-1 hidden text-sm text-secondary md:block">
               Clip packs and release bundles — savings vs $14 singles; no music video shoots included.
             </p>
+            <p className="mt-1 text-sm text-secondary md:hidden">Clip packs and release bundles.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               {(clipPackages.length ? clipPackages : CLIP_PACKAGES)
                 .filter((item) => item.id === "clip-6" || item.id === "clip-20")
@@ -795,7 +810,7 @@ function PackageTable({
                     <span className={cx("block font-semibold", active ? "text-gold" : "text-foreground")}>
                       {item.name}
                     </span>
-                    <span className="mt-0.5 block text-xs text-muted">{item.includes.join(" · ")}</span>
+                    <span className="mt-0.5 hidden text-xs text-muted md:block">{item.includes.join(" · ")}</span>
                   </button>
                 </td>
                 <td className="px-4 py-3 text-secondary">
@@ -835,45 +850,52 @@ function PackageCard({
 }) {
   const priced = resolvePackagePrice(item, settings, nowMs);
   const saveAmount = savings ?? null;
+  const includes = () => (
+    <ul className="mt-4 space-y-2 text-sm text-[#D1D5DB]">
+      {item.includes.map((line) => (
+        <li key={line} className="flex gap-2">
+          <span className="mt-0.5 text-[#C81D48]" aria-hidden="true">
+            ✓
+          </span>
+          <span>{line}</span>
+        </li>
+      ))}
+    </ul>
+  );
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(item.id)}
+    <div
       className={cx(
         "editorial-card rounded-2xl border bg-white/[0.03] p-5 text-left backdrop-blur-xl sm:p-6",
         active || featured ? "is-selected" : "border-white/[0.1]",
         wide && "sm:col-span-2",
       )}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <p className={cx("font-display text-base font-bold tracking-[-0.02em] text-white", (active || featured) && "text-[#E11D2E]")}>
-              {item.name}
-            </p>
-            {featured ? <PopularBadge /> : null}
-            {saveAmount != null ? <SavingsBadge amount={saveAmount} /> : null}
+      <button type="button" onClick={() => onSelect(item.id)} className="w-full text-left">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <p className={cx("font-display text-base font-bold tracking-[-0.02em] text-white", (active || featured) && "text-[#E11D2E]")}>
+                {item.name}
+              </p>
+              {featured ? <PopularBadge /> : null}
+              {saveAmount != null ? <SavingsBadge amount={saveAmount} /> : null}
+            </div>
+            <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">{item.summary}</p>
           </div>
-          <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{item.summary}</p>
+          <div className="shrink-0 text-right font-display text-lg font-bold tracking-tight text-[#E11D2E]">
+            <SalePrice priced={priced} amountClassName="font-display text-lg font-bold text-[#E11D2E]" />
+          </div>
         </div>
-        <div className="shrink-0 text-right font-display text-lg font-bold tracking-tight text-[#E11D2E]">
-          <SalePrice priced={priced} amountClassName="font-display text-lg font-bold text-[#E11D2E]" />
-        </div>
-      </div>
-      <ul className="mt-4 space-y-2 text-sm text-[#D1D5DB]">
-        {item.includes.map((line) => (
-          <li key={line} className="flex gap-2">
-            <span className="mt-0.5 text-[#C81D48]" aria-hidden="true">
-              ✓
-            </span>
-            <span>{line}</span>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-4 text-xs text-secondary">
+      </button>
+      <div className="hidden md:block">{includes()}</div>
+      <details className="mt-3 md:hidden">
+        <summary className="cursor-pointer text-xs font-semibold tracking-wide text-[#E11D2E] uppercase">See more</summary>
+        {includes()}
+      </details>
+      <p className="mt-3 text-xs text-secondary md:mt-4">
         {packageTurnaroundLabel(item)} · rush +{money(item.rush)}
       </p>
-    </button>
+    </div>
   );
 }
 

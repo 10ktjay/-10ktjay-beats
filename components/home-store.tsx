@@ -160,7 +160,7 @@ export function HomeStore() {
   }, []);
 
   return (
-    <div>
+    <div className="home-page">
       <div className="home-continuum">
         <div className="home-continuum-glow" aria-hidden="true" />
         {sectionVisible("hero") ? <HeroCarousel /> : null}
@@ -175,9 +175,10 @@ export function HomeStore() {
               <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                 Mix, master, and video editing — flat rates
               </h2>
-              <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+              <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
                 Clear turnarounds on mix, master, and video editing. Book a package, or jump to the beat rack for leases.
               </p>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Flat mix, master, and edit rates.</p>
             </div>
             <PackageComparison
               variant="home"
@@ -219,9 +220,12 @@ export function HomeStore() {
               <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                 Shop the catalog
               </h2>
-              <p className="mt-2 max-w-xl text-sm leading-6 text-[#94A3B8]">
+              <p className="mt-2 hidden max-w-xl text-sm leading-6 text-[#94A3B8] md:block">
                 Basic {money(basic.price)} · Premium {money(premium.price)} · Exclusive {money(exclusive.price)}. Compare
                 tiers, filter the rack, and check out on the Beats page.
+              </p>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">
+                Basic {money(basic.price)} · Premium {money(premium.price)} · Exclusive {money(exclusive.price)}
               </p>
               <Link
                 href="/beats"

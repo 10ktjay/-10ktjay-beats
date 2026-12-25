@@ -426,6 +426,21 @@ input:-webkit-autofill {
   }
 }
 
+@media (max-width: 767px) {
+  .hero-carousel.hero-scroll {
+    min-height: clamp(18.5rem, 56svh, 26rem);
+  }
+
+  .hero-carousel .hero-copy {
+    padding-top: 1rem;
+    padding-bottom: 1rem;
+  }
+
+  .home-page .editorial-section {
+    padding-block: 1.5rem;
+  }
+}
+
 .hero-studio {
   inset: 0;
   overflow: visible;

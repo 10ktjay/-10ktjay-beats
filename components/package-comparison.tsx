@@ -53,9 +53,10 @@ export function PackageComparison({
         >
           {home ? "Mix & master vs video editing" : "Mix & master vs clips"}
         </h2>
-        <p className="mt-2 max-w-xl text-sm leading-6 text-[#94A3B8]">
+        <p className="mt-2 hidden max-w-xl text-sm leading-6 text-[#94A3B8] md:block">
           Flat rates before you book — pick a column, then continue to the form.
         </p>
+        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Pick a package, then book.</p>
       </div>
 
       <div className="grid gap-4 lg:grid-cols-2">
@@ -148,7 +149,7 @@ function CompareColumn({
                     </span>
                     <span
                       className={cx(
-                        "mt-0.5 block leading-5 text-[#94A3B8]",
+                        "mt-0.5 hidden leading-5 text-[#94A3B8] md:block",
                         featured ? "text-sm" : "text-xs",
                       )}
                     >

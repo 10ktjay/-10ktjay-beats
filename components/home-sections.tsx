@@ -33,9 +33,13 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
             <StudioPhotoBackdrop src={STUDIO_IMAGES.beats} hoverZoom />
             <p className="micro-label">Beats</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">Shop beats</h3>
-            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+            <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
               Basic {money(settings.license_basic)} · Premium {money(settings.license_premium)} · Exclusive{" "}
               {money(settings.license_exclusive)}. Tagged ~45s previews, then untagged files after checkout.
+            </p>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">
+              Basic {money(settings.license_basic)} · Premium {money(settings.license_premium)} · Exclusive{" "}
+              {money(settings.license_exclusive)}
             </p>
           </Link>
         </Reveal>
@@ -59,9 +63,12 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
               {money(CLIP_PACKAGES[0]?.price ?? 14)} · 6 for {money(CLIP_PACKAGES[1]?.price ?? 60)} · 20 for{" "}
               {money(CLIP_PACKAGES[2]?.price ?? 200)}
             </h3>
-            <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+            <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
               Single clips at {money(14)}, six for {money(60)}, twenty for {money(200)}. Video Editing is{" "}
               {money(video?.price ?? 225)}.
+            </p>
+            <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">
+              Video Editing {money(video?.price ?? 225)}
             </p>
           </Link>
         </Reveal>
@@ -202,10 +209,11 @@ export function HomePricing({ settings }: { settings: SiteSettings }) {
         <h2 id="home-pricing-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
           Rates up front
         </h2>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">
+        <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
           Beat leases stay on the rack. Mix, master, and video editing book on Book Me. Instant AI Master is a {money(5)} automated
           loudness pass and does not replace these studio rates.
         </p>
+        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Leases, mix, master, and edit rates.</p>
       </Reveal>
       <ul className="mt-6 grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
         {rows.map((row) => (
