@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BrandLogo } from "@/components/brand-logo";
+import { StudioHeaderShell } from "@/components/studio-photo-backdrop";
 import { BRAND_NAME, BRAND_TAGLINE, SUPPORT_EMAIL } from "@/lib/brand";
 
 export const metadata: Metadata = {
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 export default function ContactPage() {
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
+      <StudioHeaderShell src="/images/sections/contact.jpg">
       <BrandLogo
         variant="compact"
         href="/"
@@ -25,6 +27,7 @@ export default function ContactPage() {
         </a>
         .
       </p>
+      </StudioHeaderShell>
     </div>
   );
 }
