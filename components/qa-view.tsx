@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { UNIVERSAL_CATEGORIES } from "@/lib/community-options";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
 
-const TOPICS = ["Mixing", "Beats", "Industry", "General"] as const;
+const TOPICS = UNIVERSAL_CATEGORIES;
 
 type QaItem = {
   id: string;
@@ -18,7 +19,7 @@ export function QaView() {
   const [items, setItems] = useState<QaItem[]>([]);
   const [openId, setOpenId] = useState<string | null>(null);
   const [authorName, setAuthorName] = useState("");
-  const [topic, setTopic] = useState<(typeof TOPICS)[number]>("General");
+  const [topic, setTopic] = useState<(typeof TOPICS)[number]>("Other");
   const [question, setQuestion] = useState("");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
@@ -68,7 +69,7 @@ export function QaView() {
       <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold text-foreground">Q&amp;A</h1>
       <p className="mt-2 text-sm text-secondary">
-        Ask about mixing, beats, and the industry. Answered questions land here. Anyone can submit. Patreon members get
+        Ask anything for the stream. Answered questions land here. Anyone can submit. Patreon members get
         first dibs and help pick Q&amp;As. Talk it over in #qa-and-story-times.
       </p>
 

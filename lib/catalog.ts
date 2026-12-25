@@ -11,6 +11,7 @@ import type {
 export { STUDIO_EMAIL, BRAND_NAME, BRAND_SHORT, PRODUCER_CREDIT, PRODUCER_NAME } from "@/lib/brand";
 import { PRODUCER_CREDIT } from "@/lib/brand";
 import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
+import { MUSIC_GENRES } from "@/lib/community-options";
 
 export const SOCIALS = [
   { label: "Patreon", href: PATREON_URL },
@@ -87,7 +88,7 @@ export const BEATS: Beat[] = [
     id: "velvet-room",
     title: "Velvet Room",
     style: "Soulful Boom Bap",
-    genre: "Boom Bap",
+    genre: "Hip-Hop",
     mood: "Soulful",
     bpm: 88,
     key: "Am",
@@ -100,7 +101,7 @@ export const BEATS: Beat[] = [
     id: "red-alert",
     title: "Red Alert",
     style: "Rage",
-    genre: "Rage",
+    genre: "Hip-Hop",
     mood: "Aggressive",
     bpm: 156,
     key: "Dm",
@@ -113,7 +114,7 @@ export const BEATS: Beat[] = [
     id: "sun-circuit",
     title: "Sun Circuit",
     style: "Afrobeat",
-    genre: "Afrobeat",
+    genre: "Afrobeats",
     mood: "Bouncy",
     bpm: 108,
     key: "Gm",
@@ -139,7 +140,7 @@ export const BEATS: Beat[] = [
     id: "boardwalk",
     title: "Boardwalk",
     style: "Jersey Club",
-    genre: "Jersey Club",
+    genre: "Electronic/EDM",
     mood: "Bouncy",
     bpm: 132,
     key: "Fm",
@@ -165,7 +166,7 @@ export const BEATS: Beat[] = [
     id: "after-hours",
     title: "After Hours",
     style: "Pluggnb",
-    genre: "Pluggnb",
+    genre: "Trap",
     mood: "Dark",
     bpm: 148,
     key: "Bbm",
@@ -176,7 +177,7 @@ export const BEATS: Beat[] = [
   },
 ];
 
-export const GENRES = [...new Set(BEATS.map((beat) => beat.genre))];
+export const GENRES: string[] = [...MUSIC_GENRES];
 export const MOODS = [...new Set(BEATS.map((beat) => beat.mood))];
 export const KEYS = [...new Set(BEATS.map((beat) => beat.key))];
 
