@@ -12,6 +12,7 @@ import { publicUrlForKey } from "@/lib/r2";
 import { classifySafeUpload } from "@/lib/safe-upload";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox } from "@/lib/resend";
+import { filesFromMedia, notifyUploadCopy } from "@/lib/upload-copy-email";
 import { queueReceiptMessage, reactionQueuePosition } from "@/lib/hub-queue";
 import { insertActivity, insertReaction } from "@/lib/supabase/studio";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
@@ -24,6 +25,8 @@ import { createClientOrNull } from "@/utils/supabase/server";
  *   trackKey?, trackUrlUploaded?, trackName?, trackMime?,
  *   media?: [{ type, url, r2_key, mime, name }] }
  */
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "reactions", 8, 10 * 60 * 1000);
   if (limited) return limited;
@@ -223,6 +226,27 @@ export async function POST(request: Request) {
       bio || "—",
     ]),
   }).catch(() => undefined);
+
+  await notifyUploadCopy({
+    kind: "Listen & React",
+    subject: `Listen & React · ${trackTitle}`,
+    replyTo: consent === "private" && email ? email : undefined,
+    files: filesFromMedia(collected.media),
+    lines: [
+      `Artist: ${artistName}`,
+      `Track: ${trackTitle}`,
+      `Genre: ${genre || "—"}`,
+      `Category: ${category || "—"}`,
+      `Location: ${location || "—"}`,
+      `Social: ${platform || "—"} ${handle || ""}`.trim(),
+      `Email: ${email || "—"}`,
+      `Consent: ${consentLabel}`,
+      `Track link: ${trackUrl || "—"}`,
+      `Queue: #${queuePosition}`,
+      `Receipt: ${submissionId}`,
+      `About: ${bio || "—"}`,
+    ],
+  });
 
   const receipt = queueReceiptMessage("Reaction", queuePosition, submissionId);
   const baseMessage =

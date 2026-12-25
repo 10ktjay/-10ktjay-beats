@@ -2,6 +2,12 @@ import { Resend } from "resend";
 import { STUDIO_EMAIL } from "@/lib/brand";
 import { ensureBrandedEmailParts } from "@/lib/email-template";
 
+export type SendEmailAttachment = {
+  filename: string;
+  content: Buffer | string;
+  contentType?: string;
+};
+
 export type SendEmailInput = {
   to: string | string[];
   subject: string;
@@ -9,6 +15,7 @@ export type SendEmailInput = {
   html?: string;
   replyTo?: string;
   headers?: Record<string, string>;
+  attachments?: SendEmailAttachment[];
   /** Resend idempotency key — safe on Stripe webhook retries. */
   idempotencyKey?: string;
   /** Send the text body as-is (no logo wrapper, no HTML part). */
@@ -72,6 +79,7 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
       subject: input.subject,
       replyTo: input.replyTo ?? null,
       preview: branded.text.slice(0, 280),
+      attachments: input.attachments?.map((file) => file.filename) ?? [],
     });
     return { ok: true, stubbed: true, id: null };
   }
@@ -92,6 +100,13 @@ export async function sendEmail(input: SendEmailInput): Promise<SendEmailResult>
         ...(branded.html ? { html: branded.html } : {}),
         replyTo: input.replyTo,
         headers: Object.keys(headers).length ? headers : undefined,
+        attachments: input.attachments?.length
+          ? input.attachments.map((file) => ({
+              filename: file.filename,
+              content: file.content,
+              contentType: file.contentType,
+            }))
+          : undefined,
       },
       idempotencyKey ? { idempotencyKey } : undefined,
     );

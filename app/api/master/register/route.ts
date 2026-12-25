@@ -2,6 +2,9 @@ import { classifyInstantMasterFile, isMasterObjectKey } from "@/lib/instant-mast
 import { createInstantMasterJob } from "@/lib/instant-master-jobs";
 import { isEmail } from "@/lib/format";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
+import { notifyUploadCopy } from "@/lib/upload-copy-email";
+
+export const maxDuration = 60;
 
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "master-register", 12, 10 * 60 * 1000);
@@ -51,6 +54,27 @@ export async function POST(request: Request) {
   if (!created.ok) {
     return Response.json({ ok: false, error: created.error }, { status: created.status });
   }
+
+  await notifyUploadCopy({
+    kind: "Instant AI Master",
+    subject: `Instant AI Master · ${filename}`,
+    replyTo: email || undefined,
+    files: [
+      {
+        key,
+        name: filename,
+        mime: classified.contentType,
+        size,
+      },
+    ],
+    lines: [
+      `Email: ${email || "—"}`,
+      `Kind: ${kind}`,
+      `Filename: ${filename}`,
+      `Job: ${created.job.id}`,
+      `Status: ${created.job.status}`,
+    ],
+  });
 
   return Response.json({ ok: true, jobId: created.job.id, status: created.job.status });
 }

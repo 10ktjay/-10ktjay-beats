@@ -13,6 +13,7 @@ import { isEmail, isHttpUrl } from "@/lib/format";
 import { publicUrlForKey } from "@/lib/r2";
 import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
 import { getBookingInbox, sendEmail } from "@/lib/resend";
+import { notifyUploadCopy } from "@/lib/upload-copy-email";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { getStripe, isStripeConfigured, truncateStripeMeta } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
@@ -27,6 +28,8 @@ const MAX_FILE = 30 * 1024 * 1024;
  *   referenceUrl, mixNotes, editingNotes, stemLink, footageLink, payment,
  *   rightsCleared, stemKey?, stemUrl?, stemName?, stemSize? }
  */
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "bookings", 8, 10 * 60 * 1000);
   if (limited) return limited;
@@ -251,6 +254,32 @@ export async function POST(request: Request) {
       `Owner inbox mirror: ${inbox}`,
     ]),
   });
+
+  if (stemKey) {
+    await notifyUploadCopy({
+      kind: "Book Me",
+      subject: `Booking stems · ${projectTitle}`,
+      replyTo: email,
+      files: [
+        {
+          key: stemKey,
+          name: stemName || null,
+          size: stemSize || null,
+        },
+      ],
+      lines: [
+        `Client: ${name}`,
+        `Email: ${email}`,
+        `Project: ${projectTitle}`,
+        `Package: ${pack.name}`,
+        `Date: ${date}`,
+        `Payment: ${paymentLabel}`,
+        `Stem link: ${stemLink || "—"}`,
+        `Reference: ${referenceUrl || "—"}`,
+        `Booking ID: ${bookingId || "—"}`,
+      ],
+    });
+  }
 
   const clientMail = email
     ? await sendEmail({

@@ -12,6 +12,7 @@ import {
   withOptionalVisibility,
 } from "@/lib/visibility";
 import { isUniversalCategory, normalizeUniversalCategory } from "@/lib/community-options";
+import { filesFromMedia, notifyUploadCopy } from "@/lib/upload-copy-email";
 
 const QA_PUBLIC_COLS =
   "id,author_name,topic,question,answer,status,created_at,answered_at,location_text,lat,lng,media_attachments,show_name,completed_at";
@@ -64,6 +65,8 @@ export async function GET() {
  * { topic, question, showName, authorName, locationText, rightsCleared,
  *   externalLink?, lat?, lng?, media?: [...] }
  */
+export const maxDuration = 60;
+
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "qa", 8, 10 * 60 * 1000);
   if (limited) return limited;
@@ -168,6 +171,22 @@ export async function POST(request: Request) {
 
   const queuePosition = await qaQueuePosition(admin, data.created_at);
   const receipt = queueReceiptMessage("Q&A", queuePosition, String(data.id));
+
+  await notifyUploadCopy({
+    kind: "Q&A",
+    subject: `Q&A · ${topic}`,
+    files: filesFromMedia(media),
+    lines: [
+      `Name: ${authorName || "Anonymous"}`,
+      `Show name: ${showName ? "yes" : "no"}`,
+      `Topic: ${topic}`,
+      `Location: ${locationText || "—"}`,
+      `Question: ${question}`,
+      `Link: ${String(body.externalLink ?? "").trim() || "—"}`,
+      `Queue: #${queuePosition}`,
+      `Receipt: ${data.id}`,
+    ],
+  });
 
   return Response.json({
     ok: true,
