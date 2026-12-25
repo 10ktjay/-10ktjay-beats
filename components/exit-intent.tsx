@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { isEmail } from "@/lib/format";
 import { Portal } from "@/components/portal";
@@ -10,6 +11,7 @@ const STORAGE_KEY = "10ktjay-exit-offer";
 const OFFER_ID = "lease-20-percent";
 
 export function ExitIntent() {
+  const pathname = usePathname();
   const { cartOpen, licenseBeat } = useStudio();
   const blockedRef = useRef(false);
   const [open, setOpen] = useState(false);
@@ -23,6 +25,7 @@ export function ExitIntent() {
   }, [cartOpen, licenseBeat]);
 
   useEffect(() => {
+    if (pathname === "/newsletter") return;
     if (window.sessionStorage.getItem(STORAGE_KEY)) return;
     const onLeave = (event: MouseEvent) => {
       if (event.clientY > 8 || blockedRef.current) return;
@@ -32,7 +35,7 @@ export function ExitIntent() {
     };
     document.documentElement.addEventListener("mouseleave", onLeave);
     return () => document.documentElement.removeEventListener("mouseleave", onLeave);
-  }, []);
+  }, [pathname]);
 
   useEffect(() => {
     if (!open) return;

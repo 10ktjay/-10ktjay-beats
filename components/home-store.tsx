@@ -129,7 +129,7 @@ export function HomeStore() {
           <HeroScroll className="relative z-[1]">
             <div className="hero-copy relative mx-auto flex max-w-7xl flex-col justify-end px-4 py-8 sm:px-6 sm:py-14 lg:min-h-[inherit] lg:py-16">
               <Reveal delayMs={0}>
-                <p className="micro-label">Leases · Mix &amp; Master · Video Clips</p>
+                <p className="micro-label">Leases · Mix &amp; Master · Video Editing</p>
               </Reveal>
               <Reveal delayMs={50}>
                 <h1 className="mt-2.5 max-w-4xl font-display text-[clamp(2rem,7vw,4.5rem)] leading-[0.92] font-bold tracking-[-0.04em] break-words text-white sm:mt-3">
@@ -138,7 +138,10 @@ export function HomeStore() {
               </Reveal>
               <Reveal delayMs={90}>
                 <p className="mt-3 max-w-md text-sm leading-6 text-[#CBD5E1] sm:mt-4 sm:max-w-lg sm:text-base sm:leading-7">
-                  {settings.hero_subheadline}
+                  {settings.hero_subheadline ===
+                  "Lease beats with clear tiers, or book mix/master and video clips — pricing up front, stems when you need them."
+                    ? DEFAULT_SITE_SETTINGS.hero_subheadline
+                    : settings.hero_subheadline}
                 </p>
               </Reveal>
               <Reveal delayMs={130}>
@@ -177,16 +180,21 @@ export function HomeStore() {
             <div className="mb-8 max-w-2xl">
               <p className="micro-label">Studio services</p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-                Mix, master, and clips — flat rates
+                Mix, master, and video editing — flat rates
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
-                Clear turnarounds on mix, master, and video clips. Book a package, or jump to the beat rack for leases.
+                Clear turnarounds on mix, master, and video editing. Book a package, or jump to the beat rack for leases.
               </p>
             </div>
             <PackageComparison
+              variant="home"
               onSelect={(id) => {
-                const isClip = id.startsWith("clip-") || id.includes("visualizer") || id.includes("video");
-                router.push(isClip ? "/book?tab=video" : "/book");
+                const isVideo =
+                  id.startsWith("clip-") ||
+                  id === "edit-grade" ||
+                  id.includes("visualizer") ||
+                  id.includes("video");
+                router.push(isVideo ? "/book?tab=video" : "/book");
               }}
             />
             <div className="mt-6 flex flex-wrap gap-3">

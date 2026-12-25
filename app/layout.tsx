@@ -1,14 +1,13 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
+import { Suspense } from "react";
 import { AuthModal } from "@/components/auth-modal";
 import { AuthProvider } from "@/components/auth-provider";
-import { ContactSection } from "@/components/contact-section";
 import { SiteJsonLd } from "@/components/json-ld";
 import { MotionProvider } from "@/components/motion-provider";
 import { NewsletterModal } from "@/components/newsletter-modal";
 import { ScrollProgress } from "@/components/scroll-progress";
-import { SiteFooter } from "@/components/site-footer";
-import { SiteHeader } from "@/components/site-header";
+import { SiteChrome } from "@/components/site-chrome";
 import { AmbientBedProvider } from "@/components/ambient-bed-provider";
 import { StudioProvider } from "@/components/studio-provider";
 import { TipJarProvider } from "@/components/tip-jar";
@@ -125,22 +124,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               <AmbientBedProvider>
                 <TipJarProvider>
                   {/* No transform/filter on this shell — fixed modals portal to body. */}
-                  <div className="relative z-10 flex min-h-full min-w-0 max-w-[100%] flex-col">
-                    <a
-                      href="#content"
-                      className="sr-only focus:not-sr-only focus:absolute focus:top-3 focus:left-3 focus:z-50 focus:rounded-md focus:bg-gold focus:px-3 focus:py-2 focus:text-white"
-                    >
-                      Skip to content
-                    </a>
-                    <SiteHeader />
-                    <main id="content" className="flex-1">
-                      {children}
-                    </main>
-                    <ContactSection />
-                    <SiteFooter />
-                  </div>
+                  <SiteChrome>{children}</SiteChrome>
                   <AuthModal />
-                  <NewsletterModal />
+                  <Suspense fallback={null}>
+                    <NewsletterModal />
+                  </Suspense>
                 </TipJarProvider>
               </AmbientBedProvider>
             </StudioProvider>

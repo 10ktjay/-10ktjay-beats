@@ -1,15 +1,29 @@
 "use client";
 
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { isEmail } from "@/lib/format";
 import { Banner, primaryButton } from "@/components/ui";
+import { NewsletterLockForm } from "@/components/newsletter-lock-form";
+import {
+  NEWSLETTER_LOCK_HEADLINE,
+  NEWSLETTER_LOCK_SUBCOPY,
+} from "@/lib/newsletter-lock";
 import { DEFAULT_SITE_SETTINGS } from "@/lib/site-cms";
 
 const STORAGE_KEY = "10k-newsletter-dismissed";
+const SIGNUP_CLOSED_KEY = "10k-newsletter-signup-closed";
 
 export function NewsletterModal() {
+  const pathname = usePathname();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const signupRequested = pathname === "/" && searchParams.get("signup") === "true";
+  const hideOnNewsletterPage = pathname === "/newsletter";
+
   const [open, setOpen] = useState(false);
+  const [lockLatched, setLockLatched] = useState(false);
   const [email, setEmail] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
@@ -17,6 +31,12 @@ export function NewsletterModal() {
   const [title, setTitle] = useState(DEFAULT_SITE_SETTINGS.newsletter_title);
   const [body, setBody] = useState(DEFAULT_SITE_SETTINGS.newsletter_body);
   const [enabled, setEnabled] = useState(true);
+
+  if (signupRequested && !lockLatched) {
+    setLockLatched(true);
+  }
+
+  const lockMode = signupRequested || lockLatched;
 
   useEffect(() => {
     let active = true;
@@ -42,20 +62,39 @@ export function NewsletterModal() {
   }, []);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!signupRequested) return;
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete("signup");
+    const query = next.toString();
+    router.replace(query ? `/?${query}` : "/", { scroll: false });
+  }, [signupRequested, searchParams, router]);
+
+  useEffect(() => {
+    if (!enabled || hideOnNewsletterPage || signupRequested || lockMode) return;
     try {
       if (window.localStorage.getItem(STORAGE_KEY) === "1") return;
+      if (window.sessionStorage.getItem(SIGNUP_CLOSED_KEY) === "1") return;
     } catch {
       /* ignore */
     }
     const timer = window.setTimeout(() => setOpen(true), 2200);
     return () => window.clearTimeout(timer);
-  }, [enabled]);
+  }, [enabled, hideOnNewsletterPage, signupRequested, lockMode]);
 
   function dismiss() {
+    const wasLock = lockMode;
     setOpen(false);
+    setLockLatched(false);
+    if (!wasLock) {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, "1");
+      } catch {
+        /* ignore */
+      }
+      return;
+    }
     try {
-      window.localStorage.setItem(STORAGE_KEY, "1");
+      window.sessionStorage.setItem(SIGNUP_CLOSED_KEY, "1");
     } catch {
       /* ignore */
     }
@@ -90,7 +129,8 @@ export function NewsletterModal() {
     }
   }
 
-  if (!open || !enabled) return null;
+  const visible = !hideOnNewsletterPage && (lockMode || (open && enabled));
+  if (!visible) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -109,41 +149,61 @@ export function NewsletterModal() {
         >
           ×
         </button>
-        <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">Stay in the loop</p>
-        <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
-          {title}
-        </h2>
-        <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">{body}</p>
+        {lockMode ? (
+          <>
+            <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">10K Underground</p>
+            <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
+              {NEWSLETTER_LOCK_HEADLINE}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">{NEWSLETTER_LOCK_SUBCOPY}</p>
+            <div className="mt-5">
+              <NewsletterLockForm
+                inputId="newsletter-signup-email"
+                onLocked={() => {
+                  window.setTimeout(dismiss, 1600);
+                }}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <p className="text-xs font-semibold tracking-[0.18em] text-[#C81D48] uppercase">Stay in the loop</p>
+            <h2 id="newsletter-title" className="mt-2 font-display text-2xl font-semibold text-white">
+              {title}
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-[#D1D5DB]">{body}</p>
 
-        <form onSubmit={onSubmit} className="mt-5 space-y-3">
-          <div className="flex overflow-hidden rounded-full border border-white/12 bg-black/40 focus-within:border-[#C81D48]">
-            <input
-              type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              placeholder="Email address"
-              aria-label="Email address"
-              className="input-control min-w-0 flex-1 border-0 bg-transparent px-4 py-3 text-base text-white outline-none placeholder:text-muted sm:text-sm"
-              autoComplete="email"
-            />
-            <button
-              type="submit"
-              disabled={pending}
-              className="m-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] text-white shadow-[0_0_18px_rgba(158,16,50,0.4)] disabled:opacity-50"
-              aria-label="Subscribe"
-            >
-              →
+            <form onSubmit={onSubmit} className="mt-5 space-y-3">
+              <div className="flex overflow-hidden rounded-full border border-white/12 bg-black/40 focus-within:border-[#C81D48]">
+                <input
+                  type="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  placeholder="Email address"
+                  aria-label="Email address"
+                  className="input-control min-w-0 flex-1 border-0 bg-transparent px-4 py-3 text-base text-white outline-none placeholder:text-muted sm:text-sm"
+                  autoComplete="email"
+                />
+                <button
+                  type="submit"
+                  disabled={pending}
+                  className="m-1 grid h-10 w-10 shrink-0 place-items-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#C81D48] text-white shadow-[0_0_18px_rgba(158,16,50,0.4)] disabled:opacity-50"
+                  aria-label="Subscribe"
+                >
+                  →
+                </button>
+              </div>
+              {error ? <Banner tone="error">{error}</Banner> : null}
+              {note ? <Banner tone="ok">{note}</Banner> : null}
+              <button type="submit" className={primaryButton + " w-full"} disabled={pending}>
+                {pending ? "Subscribing…" : "Subscribe"}
+              </button>
+            </form>
+            <button type="button" onClick={dismiss} className="mt-3 w-full text-center text-xs text-muted hover:text-secondary">
+              No thanks
             </button>
-          </div>
-          {error ? <Banner tone="error">{error}</Banner> : null}
-          {note ? <Banner tone="ok">{note}</Banner> : null}
-          <button type="submit" className={primaryButton + " w-full"} disabled={pending}>
-            {pending ? "Subscribing…" : "Subscribe"}
-          </button>
-        </form>
-        <button type="button" onClick={dismiss} className="mt-3 w-full text-center text-xs text-muted hover:text-secondary">
-          No thanks
-        </button>
+          </>
+        )}
       </div>
     </div>,
     document.body,

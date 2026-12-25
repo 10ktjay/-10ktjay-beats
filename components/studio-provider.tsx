@@ -599,10 +599,14 @@ export function StudioProvider({ children }: { children: ReactNode }) {
   return (
     <StudioContext.Provider value={value}>
       {children}
-      <CartDrawer />
-      <LicenseModal />
-      <ExitIntent />
-      <AudioDock />
+      {pathname === "/newsletter" ? null : (
+        <>
+          <CartDrawer />
+          <LicenseModal />
+          <ExitIntent />
+          <AudioDock />
+        </>
+      )}
       <audio
         ref={audioRef}
         preload="metadata"

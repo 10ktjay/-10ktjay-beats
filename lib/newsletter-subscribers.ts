@@ -50,6 +50,50 @@ export async function upsertSubscriber(email: string, offer?: string) {
   return { ok: true as const };
 }
 
+/** Community list lock-in: detect current subscribers so we skip a second welcome email. */
+export async function lockInSubscriber(email: string, offer = "community-lock-in") {
+  const db = adminDb();
+  if (!db) return { ok: false as const, error: "Subscriber storage is not configured." };
+
+  const normalized = email.trim().toLowerCase();
+  const { data: existing, error: readError } = await db
+    .from("subscribers")
+    .select("id,unsubscribed")
+    .eq("email", normalized)
+    .maybeSingle();
+  if (readError) return { ok: false as const, error: readError.message };
+
+  if (existing?.id) {
+    if (!existing.unsubscribed) {
+      return { ok: true as const, alreadyLockedIn: true as const };
+    }
+    const { error } = await db
+      .from("subscribers")
+      .update({
+        unsubscribed: false,
+        unsubscribed_at: null,
+        offer,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", existing.id);
+    if (error) return { ok: false as const, error: error.message };
+    return { ok: true as const, alreadyLockedIn: false as const };
+  }
+
+  const { error } = await db.from("subscribers").insert({
+    email: normalized,
+    offer,
+    unsubscribed: false,
+  });
+  if (error) {
+    if (/duplicate|unique/i.test(error.message)) {
+      return { ok: true as const, alreadyLockedIn: true as const };
+    }
+    return { ok: false as const, error: error.message };
+  }
+  return { ok: true as const, alreadyLockedIn: false as const };
+}
+
 export async function listSubscribers(options?: { includeUnsubscribed?: boolean }) {
   const db = adminDb();
   if (!db) return { ok: false as const, error: "Subscriber storage is not configured.", rows: [] as SubscriberRow[] };

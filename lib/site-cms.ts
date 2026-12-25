@@ -168,7 +168,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   multi_beat_discount_pct: 0,
   hero_headline: "10K UNDERGROUNDMIX",
   hero_subheadline:
-    "Lease beats with clear tiers, or book mix/master and video clips — pricing up front, stems when you need them.",
+    "Lease beats with clear tiers, or book mix/master and video editing — pricing up front, stems when you need them.",
   hero_cta: "Shop beats",
   newsletter_title: "Don't miss a drop",
   newsletter_body: "Get beat-drop alerts and early booking windows — no spam, just signal.",
