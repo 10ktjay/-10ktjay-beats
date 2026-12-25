@@ -46,8 +46,8 @@ const SLIDES: HeroSlide[] = [
     copy: "Mastering $65.00, Vocal Mix $125.00, Full Mix+Master $225.00 — clear flat rates, stems when you need them.",
     copyMobile: "Master $65 · Mix+Master $225",
     image: "/images/hero/mix-master.jpg",
-    primary: { label: "Book Studio", href: "/book" },
-    secondary: { label: "Try $5 AI Master", href: "/book" },
+    primary: { label: "Book Studio", href: "/book?tab=mix" },
+    secondary: { label: "Try $5 AI Master", href: "/book?tab=mix" },
   },
   {
     id: "beats",

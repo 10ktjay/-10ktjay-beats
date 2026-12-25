@@ -27,13 +27,6 @@ type ActivityPayload = {
   stories: Array<Record<string, unknown>>;
 };
 
-function tierBadge(tier: string) {
-  const value = tier.toLowerCase();
-  if (value === "vip") return "VIP";
-  if (value === "insider") return "Insider";
-  return "Free";
-}
-
 export function UsersPanel() {
   const { user } = useAuth();
   const canMembership = hasPermission(
@@ -213,12 +206,6 @@ export function UsersPanel() {
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate font-semibold text-white">{row.displayName || "—"}</p>
-                    <span
-                      className="rounded-full px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase"
-                      style={{ background: ADMIN_ACCENT }}
-                    >
-                      {tierBadge(row.membershipTier)}
-                    </span>
                     {row.isBanned ? (
                       <span className="rounded-full border border-[#E11D2E]/50 px-2 py-0.5 text-[10px] font-semibold text-[#FCA5A5]">
                         Banned

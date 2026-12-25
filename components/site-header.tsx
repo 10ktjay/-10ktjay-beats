@@ -385,9 +385,6 @@ export function SiteHeader() {
                     <div className="border-b border-white/[0.08] px-4 py-2.5">
                       <div className="flex items-center gap-2">
                         <p className="truncate text-sm font-semibold text-[#F8FAFC]">{user.displayName}</p>
-                        <span className="shrink-0 rounded-full bg-[#E11D2E] px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white uppercase">
-                          {user.tier === "vip" ? "VIP" : user.tier === "insider" ? "Insider" : "Free"}
-                        </span>
                       </div>
                       <p className="truncate text-xs text-[#94A3B8]">{user.email}</p>
                     </div>

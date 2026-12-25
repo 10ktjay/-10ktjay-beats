@@ -71,7 +71,7 @@ function serviceFallback(): HomeCarouselItem[] {
       id: `service-${mix.id}`,
       title: mix.name,
       subtitle: `${mix.summary} · $${mix.price.toFixed(2)}`,
-      href: "/book",
+      href: "/book?tab=mix",
       imageUrl: null,
       kind: "service",
     });

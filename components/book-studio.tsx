@@ -33,9 +33,12 @@ import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } 
 type TabId = "mix" | "video";
 type Payment = "deposit" | "full";
 
-function parseTab(value: string | null): TabId {
+function parseTab(value: string | null, masterJob?: string | null): TabId {
+  if (value === "mix" || value === "mixing" || value === "mastering") return "mix";
   if (value === "video" || value === "clips" || value === "bundles") return "video";
-  return "mix";
+  // Instant AI Master preview lives on the mix tab; keep that query opening mix.
+  if (masterJob) return "mix";
+  return "video";
 }
 
 export function BookStudio() {
@@ -49,7 +52,7 @@ export function BookStudio() {
 function BookStudioInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const tab = parseTab(searchParams.get("tab"));
+  const tab = parseTab(searchParams.get("tab"), searchParams.get("masterJob"));
 
   const [livePackages, setLivePackages] = useState<MixPackage[]>(ALL_BOOK_PACKAGES);
   const [popularIds, setPopularIds] = useState<string[]>(["clip-6", "clip-20", "remote-drop"]);
@@ -157,8 +160,8 @@ function BookStudioInner() {
 
   function setTab(next: TabId) {
     const params = new URLSearchParams(searchParams.toString());
-    if (next === "mix") params.delete("tab");
-    else params.set("tab", "video");
+    if (next === "video") params.delete("tab");
+    else params.set("tab", "mix");
     const query = params.toString();
     router.replace(query ? `/book?${query}` : "/book");
   }
@@ -293,26 +296,26 @@ function BookStudioInner() {
           <button
             type="button"
             onClick={() => {
-              setTab("mix");
+              setTab("video");
               window.requestAnimationFrame(() =>
                 document.getElementById("book-packages")?.scrollIntoView({ behavior: "smooth", block: "start" }),
               );
             }}
             className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(225,29,46,0.35)]"
           >
-            Mixing &amp; mastering
+            Video &amp; clips
           </button>
           <button
             type="button"
             onClick={() => {
-              setTab("video");
+              setTab("mix");
               window.requestAnimationFrame(() =>
                 document.getElementById("book-packages")?.scrollIntoView({ behavior: "smooth", block: "start" }),
               );
             }}
             className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white"
           >
-            Video &amp; clips
+            Mixing &amp; mastering
           </button>
           <a
             href="#book-form"
@@ -330,8 +333,8 @@ function BookStudioInner() {
       <div className="mt-6 flex gap-2 overflow-x-auto border-b border-line pb-px">
         {(
           [
-            { id: "mix" as const, label: "Mixing & Mastering" },
             { id: "video" as const, label: "Video & Clips" },
+            { id: "mix" as const, label: "Mixing & Mastering" },
           ] as const
         ).map((item) => (
           <button

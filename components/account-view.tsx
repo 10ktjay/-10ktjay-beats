@@ -347,12 +347,6 @@ function AccountShell({ welcome }: { welcome: boolean }) {
               <h1 className="truncate font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                 {user.displayName}
               </h1>
-              <span
-                className="rounded-full px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white uppercase"
-                style={{ background: accent }}
-              >
-                {tierLabel(user.tier)}
-              </span>
             </div>
             <p className="mt-1 truncate text-sm text-[#A1A1AA]">
               {user.artistName && user.artistName !== user.displayName ? `${user.artistName} · ` : null}
@@ -640,6 +634,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                         className={inputClass}
                       />
                     </Field>
+                    <p className="text-sm text-[#A1A1AA]">Account tier: {tierLabel(user.tier)}</p>
                     <Field label="Artist / producer name" htmlFor="artist-name">
                       <input
                         id="artist-name"

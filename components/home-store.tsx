@@ -188,7 +188,7 @@ export function HomeStore() {
                   id === "edit-grade" ||
                   id.includes("visualizer") ||
                   id.includes("video");
-                router.push(isVideo ? "/book?tab=video" : "/book");
+                router.push(isVideo ? "/book?tab=video" : "/book?tab=mix");
               }}
             />
             <div className="mt-6 flex flex-wrap gap-3">

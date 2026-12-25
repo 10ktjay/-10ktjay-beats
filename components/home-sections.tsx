@@ -79,7 +79,7 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
           </Link>
         </Reveal>
         <Reveal delayMs={80} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
-          <Link href="/book" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+          <Link href="/book?tab=mix" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <StudioPhotoBackdrop src={STUDIO_IMAGES.mixMaster} hoverZoom />
             <p className="micro-label">Mixing / Mastering</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">From {money(mixFrom)}</h3>
@@ -120,7 +120,9 @@ function studioOfferImage(item: HomeCarouselItem): string | null {
   const title = item.title.toLowerCase();
   if (item.id.includes("edit-grade") || title.includes("video editing")) return STUDIO_IMAGES.videoEditing;
   if (item.href.includes("tab=video") && item.kind === "service") return STUDIO_IMAGES.videoEditing;
-  if (item.href === "/book" && item.kind === "service") return STUDIO_IMAGES.mixMaster;
+  if ((item.href === "/book" || item.href === "/book?tab=mix") && item.kind === "service") {
+    return STUDIO_IMAGES.mixMaster;
+  }
   if (item.id === "service-beats" || (item.kind === "service" && item.href === "/beats")) return STUDIO_IMAGES.beats;
   if (title.includes("mix") || title.includes("master")) return STUDIO_IMAGES.mixMaster;
   return null;
