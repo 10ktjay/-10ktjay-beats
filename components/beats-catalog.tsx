@@ -248,11 +248,7 @@ export function BeatsCatalog() {
                     transition={revealTransition(Math.min(index, 8) * 40)}
                     className={cx(
                       "editorial-card rounded-2xl border p-4",
-                      selected
-                        ? "border-[#E11D2E]/70 shadow-[0_0_18px_rgba(225,29,46,0.18)]"
-                        : active
-                          ? "border-[#E11D2E]/60 shadow-[0_0_24px_rgba(225,29,46,0.22)]"
-                          : "border-white/[0.1]",
+                      selected ? "is-selected" : active ? "is-playing" : "border-white/[0.1]",
                     )}
                   >
                     <div className="flex gap-3">
