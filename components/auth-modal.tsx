@@ -62,7 +62,7 @@ export function AuthModal() {
   }
 
   function onPasswordInput() {
-    if (readPassword().length >= 6 && error === "Password must be at least 6 characters.") {
+    if (readPassword().length >= 8 && error === "Password must be at least 8 characters.") {
       setError("");
     }
   }
@@ -121,8 +121,8 @@ export function AuthModal() {
       emailRef.current?.focus();
       return;
     }
-    if (supabaseReady && password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (supabaseReady && password.length < 8) {
+      setError("Password must be at least 8 characters.");
       passwordRef.current?.focus();
       return;
     }
@@ -240,7 +240,7 @@ export function AuthModal() {
 
           {supabaseReady ? (
             <div>
-              <Field label="Password" htmlFor={passwordInputId} hint="Min 6 characters.">
+              <Field label="Password" htmlFor={passwordInputId} hint="Min 8 characters.">
                 <div className="relative">
                   <input
                     ref={passwordRef}
