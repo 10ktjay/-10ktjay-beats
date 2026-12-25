@@ -420,17 +420,9 @@ input:-webkit-autofill {
   .hero-scroll {
     min-height: clamp(18rem, 58svh, 26rem);
   }
-
-  .hero-carousel.hero-scroll {
-    min-height: clamp(24rem, 78svh, 34rem);
-  }
 }
 
 @media (max-width: 767px) {
-  .hero-carousel.hero-scroll {
-    min-height: clamp(18.5rem, 56svh, 26rem);
-  }
-
   .hero-carousel .hero-copy {
     padding-top: 1rem;
     padding-bottom: 1rem;
@@ -516,8 +508,14 @@ input:-webkit-autofill {
 }
 
 .hero-carousel.hero-scroll {
-  min-height: clamp(26rem, 78svh, 40rem);
+  min-height: 29rem;
   overflow: hidden;
+}
+
+@media (max-width: 767px) {
+  .hero-carousel.hero-scroll {
+    min-height: 22rem;
+  }
 }
 
 .hero-carousel-stage {
