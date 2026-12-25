@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { MOVIE_TV_GENRES, MOVIE_TV_TYPES, PATREON_FIRST_DIBS_NOTE } from "@/lib/community-options";
 import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
 import { isHttpUrl } from "@/lib/format";
-import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
+import { StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 type CommentRow = {
@@ -199,7 +199,7 @@ export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: 
         onSubmit={onSubmit}
         className="studio-header-card relative mx-auto max-w-3xl space-y-4 overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-6"
       >
-        <StudioPhotoBackdrop src={STUDIO_IMAGES.qaCommunity} hoverZoom fadeOnScroll />
+        <StudioPhotoBackdrop src="/images/sections/reactions.jpg" hoverZoom fadeOnScroll />
         <div className="relative z-[1]">
           <p className="text-xs font-semibold tracking-wide text-gold uppercase">Movies, TV Shows &amp; Anime</p>
           <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Suggest a title</h2>

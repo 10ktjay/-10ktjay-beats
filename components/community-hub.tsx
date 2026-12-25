@@ -17,6 +17,7 @@ import {
   UNIVERSAL_CATEGORIES,
 } from "@/lib/community-options";
 import { MoviesTvSuggestions } from "@/components/movies-tv-suggestions";
+import { StudioHeaderShell } from "@/components/studio-photo-backdrop";
 import {
   DISCORD_INVITE_URL,
   PATREON_FREE_PARTICIPATION_NOTE,
@@ -255,6 +256,7 @@ function CommunityHubInner() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8">
+      <StudioHeaderShell src="/images/sections/reactions.jpg">
       <p className="text-xs font-semibold tracking-wide text-gold uppercase">Community</p>
       <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Reactions</h1>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
@@ -297,6 +299,7 @@ function CommunityHubInner() {
           className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
         />
       </div>
+      </StudioHeaderShell>
 
       {feedError ? (
         <div className="mt-4">
