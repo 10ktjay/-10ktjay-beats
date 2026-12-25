@@ -18,12 +18,7 @@ import {
 } from "@/lib/community-options";
 import { MoviesTvSuggestions } from "@/components/movies-tv-suggestions";
 import { StudioHeaderShell } from "@/components/studio-photo-backdrop";
-import {
-  DISCORD_INVITE_URL,
-  PATREON_FREE_PARTICIPATION_NOTE,
-  PATREON_URL,
-  SITE_BOOKING_NOTE,
-} from "@/lib/community";
+import { DISCORD_INVITE_URL, PATREON_URL, SITE_BOOKING_NOTE } from "@/lib/community";
 import {
   hubPinIsPubliclyDone,
   hubPinQueueLabels,
@@ -42,6 +37,8 @@ import { TipJarButton } from "@/components/tip-jar";
 import { SoftErrorBoundary } from "@/components/soft-error-boundary";
 
 const CYCLE_SECONDS = 12;
+const FREE_PARTICIPATION_NOTE =
+  "You don't need a paid membership to join or participate — Patreon has a free option too. Everyone gets access to submit and hang out.";
 
 const LiveMap = dynamic(() => import("@/components/live-map"), {
   ssr: false,
@@ -261,10 +258,9 @@ function CommunityHubInner() {
       <h1 className="mt-1 font-display text-3xl font-semibold tracking-tight text-foreground">Reactions</h1>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         One map for reactions, Q&amp;A, and anonymous stories — with audio, video, photos, and links. Names stay optional.
-        Anyone can submit. Tory still dips into free submissions sometimes. Patreon members get first dibs and help pick
-        what hits the stream and the voting ballot.
+        Anyone can submit. Tory still dips into free submissions sometimes.
       </p>
-      <p className="mt-2 max-w-2xl text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+      <p className="mt-2 max-w-2xl text-sm text-secondary">{FREE_PARTICIPATION_NOTE}</p>
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.{" "}
         {SITE_BOOKING_NOTE}
@@ -272,7 +268,7 @@ function CommunityHubInner() {
       <p className="mt-2 max-w-2xl text-sm text-secondary">
         Direct links:{" "}
         <a href="/reactions/movies-tv" className="font-semibold text-gold hover:underline">
-          Movies, TV &amp; Anime
+          Movies &amp; TV Shows
         </a>
         {" · "}
         <a href="/qa" className="font-semibold text-gold hover:underline">
@@ -427,7 +423,7 @@ function CommunityHubInner() {
         {(
           [
             { id: "submit", label: "Submit / React" },
-            { id: "movies", label: "Movies, TV Shows & Anime" },
+            { id: "movies", label: "Movies & TV Shows" },
             { id: "qa", label: "Q&A" },
             { id: "stories", label: "Anonymous Stories" },
             { id: "feed", label: "Feed & Map" },
@@ -697,10 +693,10 @@ function HubSubmitForm({
       {type === "reaction" ? (
         <div>
           <p className="text-xs font-semibold tracking-wide text-gold uppercase">Beat review submissions</p>
-          <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+          <p className="mt-2 text-sm text-secondary">{FREE_PARTICIPATION_NOTE}</p>
         </div>
       ) : (
-        <p className="text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+        <p className="text-sm text-secondary">{FREE_PARTICIPATION_NOTE}</p>
       )}
       {!forcedType ? (
         <div className="flex flex-wrap gap-2">

@@ -1,8 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { MOVIE_TV_GENRES, MOVIE_TV_TYPES, PATREON_FIRST_DIBS_NOTE } from "@/lib/community-options";
-import { PATREON_FREE_PARTICIPATION_NOTE } from "@/lib/community";
+import { MOVIE_TV_GENRES, MOVIE_TV_TYPES } from "@/lib/community-options";
 import { isHttpUrl } from "@/lib/format";
 import { StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
@@ -30,6 +29,10 @@ type Suggestion = {
 };
 
 type SortId = "newest" | "voted";
+
+const SUGGEST_TYPES = MOVIE_TV_TYPES.filter((item) => item !== "Anime");
+const FREE_PARTICIPATION_NOTE =
+  "You don't need a paid membership to join or participate — Patreon has a free option too. Everyone gets access to submit and hang out.";
 
 export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: boolean }) {
   const [title, setTitle] = useState("");
@@ -128,7 +131,7 @@ export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: 
     setError("");
     setSuccess("");
     if (!title.trim()) return setError("Add a title.");
-    if (!kind) return setError("Pick Movie, TV Show, Anime, or Other.");
+    if (!kind) return setError("Pick Movie, TV Show, or Other.");
     if (note.trim() && isHttpUrl(note.trim()) === false && /^https?:\/\//i.test(note.trim())) {
       return setError("Links need to start with http:// or https://.");
     }
@@ -201,10 +204,10 @@ export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: 
       >
         <StudioPhotoBackdrop src="/images/sections/reactions.jpg" hoverZoom fadeOnScroll />
         <div className="relative z-[1]">
-          <p className="text-xs font-semibold tracking-wide text-gold uppercase">Movies, TV Shows &amp; Anime</p>
+          <p className="text-xs font-semibold tracking-wide text-gold uppercase">Movies &amp; TV Shows</p>
           <h2 className="mt-1 font-display text-2xl font-semibold text-foreground">Suggest a title</h2>
-          <p className="mt-2 text-sm text-secondary">{PATREON_FIRST_DIBS_NOTE}</p>
-          <p className="mt-2 text-sm text-secondary">{PATREON_FREE_PARTICIPATION_NOTE}</p>
+          <p className="mt-2 text-sm text-secondary">Anyone can submit. Tory still dips into free submissions sometimes.</p>
+          <p className="mt-2 text-sm text-secondary">{FREE_PARTICIPATION_NOTE}</p>
           {showShareHint ? (
             <p className="mt-1 text-xs text-muted">Share this page: /reactions/movies-tv</p>
           ) : null}
@@ -222,7 +225,7 @@ export function MoviesTvSuggestions({ showShareHint = true }: { showShareHint?: 
               required
             >
               <option value="">Pick a type</option>
-              {MOVIE_TV_TYPES.map((item) => (
+              {SUGGEST_TYPES.map((item) => (
                 <option key={item} value={item}>
                   {item}
                 </option>

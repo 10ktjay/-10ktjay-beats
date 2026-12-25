@@ -1,18 +1,25 @@
 import { PATREON_TIERS, PATREON_URL } from "@/lib/community";
+import type { PatreonTier } from "@/lib/types";
 import { cx, money } from "@/lib/format";
 import { StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { STUDIO_IMAGES } from "@/lib/studio-images";
 import { ghostButton, primaryButton, PopularBadge } from "@/components/ui";
 
-function mentionsPodcast(tier: (typeof PATREON_TIERS)[number]) {
+function mentionsPodcast(tier: PatreonTier) {
   const haystack = [tier.tagline, tier.details ?? "", ...(tier.perks ?? [])].join(" ").toLowerCase();
   return haystack.includes("podcast");
 }
 
-export function PatreonTierCards({ className }: { className?: string }) {
+export function PatreonTierCards({
+  className,
+  tiers = PATREON_TIERS,
+}: {
+  className?: string;
+  tiers?: PatreonTier[];
+}) {
   return (
     <div className={cx("grid gap-4 sm:grid-cols-2 xl:grid-cols-4", className)}>
-      {PATREON_TIERS.map((tier) => {
+      {tiers.map((tier) => {
         const isFree = tier.id === "free";
         return (
           <article
