@@ -33,15 +33,15 @@ function PatreonTierCard({ tier }: { tier: PatreonTier }) {
   const isFree = tier.id === "free";
   const [open, setOpen] = useState(false);
   const secondary = tier.details ? (
-    <p className="flex-1 px-5 py-5 text-sm leading-6 text-[#D1D5DB]">{tier.details}</p>
+    <p className="relative z-[1] flex-1 px-5 py-5 text-sm leading-6 text-white/85">{tier.details}</p>
   ) : (
-    <ul className="flex-1 space-y-3 px-5 py-5 text-sm text-[#D1D5DB]">
+    <ul className="relative z-[1] flex-1 space-y-3 px-5 py-5 text-sm text-zinc-200">
       {tier.perks.map((perk) => (
         <li key={perk} className="flex gap-2">
-          <span className="text-[#C81D48]" aria-hidden="true">
+          <span className="text-[#E11D2E]" aria-hidden="true">
             ✓
           </span>
-          <span>{perk}</span>
+          <span className="text-white/85">{perk}</span>
         </li>
       ))}
     </ul>
@@ -77,7 +77,7 @@ function PatreonTierCard({ tier }: { tier: PatreonTier }) {
         <p className="mt-2 line-clamp-2 text-sm text-[#D1D5DB] md:hidden">{tier.tagline}</p>
       </div>
       <div className="hidden md:contents">{secondary}</div>
-      <div className="md:hidden">
+      <div className="relative z-[1] md:hidden">
         <button
           type="button"
           className="px-5 pt-3 text-left text-xs font-semibold tracking-wide text-[#E11D2E] uppercase"
@@ -98,9 +98,9 @@ function PatreonTierCard({ tier }: { tier: PatreonTier }) {
           {tier.cta ?? `Join ${tier.name} on Patreon`}
         </a>
         {isFree ? (
-          <p className="mt-2 text-center text-[11px] text-muted">No paid membership required</p>
+          <p className="mt-2 text-center text-[11px] text-zinc-300">No paid membership required</p>
         ) : (
-          <p className="mt-2 text-center text-[11px] text-muted">Discord role: {tier.discordRole}</p>
+          <p className="mt-2 text-center text-[11px] text-zinc-300">Discord role: {tier.discordRole}</p>
         )}
       </div>
     </article>
