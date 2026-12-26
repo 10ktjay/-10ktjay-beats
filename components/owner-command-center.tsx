@@ -9,10 +9,23 @@ import { OwnerDonations } from "@/components/owner-donations";
 import { OccSubPanel, OccSubTabBar } from "@/components/occ-sub-tabs";
 import { OwnerCustomBeatPrices } from "@/components/owner-custom-beat-prices";
 import {
-  isSaleCategoryId,
   OwnerMasterSale,
   type SaleCatalog,
 } from "@/components/owner-master-sale";
+import {
+  canAccessPanel,
+  DEFAULT_SUB,
+  isOccPanelId as isTabId,
+  isSubForTab,
+  OCC_GROUPS as GROUPS,
+  OCC_PANELS as PANELS,
+  occSearchFromState,
+  occStateFromLocation,
+  panelGroup,
+  type OccGroupId as GroupId,
+  type OccPanelId as TabId,
+  type OccSubId as SubId,
+} from "@/lib/occ-command-nav";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
 import { OwnerMerchManager } from "@/components/owner-merch-manager";
 import { OwnerNewsletterBroadcast } from "@/components/owner-newsletter-broadcast";
@@ -22,9 +35,7 @@ import { useAuth } from "@/components/auth-provider";
 import {
   canAccessOccTab,
   canEditOccTab,
-  isAdminOrOwner,
   isOwnerAccount,
-  type OccTabId,
 } from "@/lib/auth/permissions";
 import { money } from "@/lib/format";
 import type {
@@ -146,42 +157,6 @@ function promoStatusBits(promo: PromoRow) {
   return bits;
 }
 
-type TabId = OccTabId;
-
-type SubId = string;
-
-const DEFAULT_SUB: Record<TabId, SubId> = {
-  pricing: "master",
-  beats: "uploads",
-  media: "ab",
-  homepage: "copy",
-  faq: "add",
-  ops: "promos",
-  legal: "legal",
-  newsletter: "compose",
-  team: "members",
-  assistant: "chat",
-  audit: "log",
-};
-
-const SUB_BY_TAB: Record<TabId, readonly SubId[]> = {
-  pricing: ["master", "licenses", "buyer", "add", "manage"],
-  beats: ["uploads", "catalog"],
-  media: ["ab", "video", "library"],
-  homepage: ["copy", "sections"],
-  faq: ["add", "manage"],
-  ops: ["promos", "bookings", "orders", "donations"],
-  legal: ["legal", "email"],
-  newsletter: ["compose", "subscribers"],
-  team: ["members"],
-  assistant: ["chat"],
-  audit: ["log"],
-};
-
-function isSubForTab(tab: TabId, value: string | null | undefined): value is SubId {
-  return Boolean(value && SUB_BY_TAB[tab].includes(value));
-}
-
 type BeatRow = {
   id: string;
   title: string;
@@ -220,71 +195,6 @@ type OrderRow = {
   user_id?: string | null;
 };
 
-const TABS: Array<{ id: TabId; label: string; shortLabel?: string }> = [
-  { id: "newsletter", label: "Newsletter Broadcast", shortLabel: "Newsletter" },
-  { id: "pricing", label: "Pricing & Packages", shortLabel: "Pricing" },
-  { id: "beats", label: "Beats & Vault", shortLabel: "Beats" },
-  { id: "media", label: "Media Previews", shortLabel: "Media" },
-  { id: "homepage", label: "Homepage & Sections", shortLabel: "Homepage" },
-  { id: "faq", label: "FAQ Manager", shortLabel: "FAQ" },
-  { id: "ops", label: "Promos & Orders", shortLabel: "Orders" },
-  { id: "legal", label: "Legal & Email", shortLabel: "Legal" },
-  { id: "team", label: "Team & Permissions", shortLabel: "Team" },
-  { id: "assistant", label: "AI Assistant", shortLabel: "Assistant" },
-  { id: "audit", label: "Audit Logs", shortLabel: "Audit" },
-];
-
-const TAB_IDS = new Set<TabId>(TABS.map((item) => item.id));
-
-function isTabId(value: string | null | undefined): value is TabId {
-  return Boolean(value && TAB_IDS.has(value as TabId));
-}
-
-type LocationState = { tab: TabId; sub: SubId; cat: SaleCategoryId };
-
-/** On /admin, OCC uses ?occ= to avoid clashing with AdminShell ?tab=. Elsewhere ?tab=. */
-function occTabParamKey(pathname = typeof window !== "undefined" ? window.location.pathname : "") {
-  return pathname.startsWith("/admin") ? "occ" : "tab";
-}
-
-/** Prefer ?tab=&sub=&cat= (or ?occ= on /admin) / #tab= / #master-sale; otherwise Newsletter Broadcast. */
-function stateFromLocation(): LocationState {
-  const fallback: LocationState = {
-    tab: "newsletter",
-    sub: DEFAULT_SUB.newsletter,
-    cat: "packages",
-  };
-  if (typeof window === "undefined") return fallback;
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const rawHash = window.location.hash.replace(/^#/, "").trim();
-    const tabKey = occTabParamKey(window.location.pathname);
-
-    // Legacy deep-link: #master-sale → Pricing → Master Sale
-    if (rawHash === "master-sale") {
-      return { tab: "pricing", sub: "master", cat: "packages" };
-    }
-
-    let tab: TabId = "newsletter";
-    const fromQuery = params.get(tabKey) || params.get(tabKey === "occ" ? "tab" : "occ");
-    if (isTabId(fromQuery)) {
-      tab = fromQuery;
-    } else if (rawHash) {
-      const hashParams = new URLSearchParams(rawHash.includes("=") ? rawHash : `tab=${rawHash}`);
-      const fromHash = hashParams.get("tab") || hashParams.get("occ") || rawHash;
-      if (isTabId(fromHash)) tab = fromHash;
-    }
-
-    const subRaw = params.get("sub");
-    const sub = isSubForTab(tab, subRaw) ? subRaw : DEFAULT_SUB[tab];
-    const catRaw = params.get("cat");
-    const cat = isSaleCategoryId(catRaw) ? catRaw : "packages";
-    return { tab, sub, cat };
-  } catch {
-    return fallback;
-  }
-}
-
 function swapOrder<T extends { sort_order: number }>(items: T[], index: number, direction: -1 | 1): T[] {
   const target = index + direction;
   if (target < 0 || target >= items.length) return items;
@@ -304,14 +214,19 @@ export function OwnerCommandCenter() {
   );
   const owner = isOwnerAccount(access);
   const visibleTabs = useMemo(
-    () => TABS.filter((item) => canAccessOccTab(access, item.id)),
+    () => PANELS.filter((item) => canAccessPanel(access, item.id)),
     [access],
+  );
+  const visibleGroups = useMemo(
+    () => GROUPS.filter((group) => visibleTabs.some((item) => item.group === group.id)),
+    [visibleTabs],
   );
 
   const [tab, setTab] = useState<TabId>("newsletter");
   const [sub, setSub] = useState<SubId>(DEFAULT_SUB.newsletter);
   const [saleCat, setSaleCat] = useState<SaleCategoryId>("packages");
   const [visitedTabs, setVisitedTabs] = useState<Set<TabId>>(() => new Set(["newsletter"]));
+  const group = panelGroup(tab);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState<{ tone: "ok" | "error"; message: string } | null>(null);
   const [packages, setPackages] = useState<ServicePackageRow[]>([]);
@@ -333,6 +248,7 @@ export function OwnerCommandCenter() {
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
   const subByTabRef = useRef<Partial<Record<TabId, SubId>>>({});
+  const panelByGroupRef = useRef<Partial<Record<GroupId, TabId>>>({});
 
   const [newPkg, setNewPkg] = useState({
     id: "",
@@ -406,7 +322,7 @@ export function OwnerCommandCenter() {
   }, [flash]);
 
   useEffect(() => {
-    const needsCms = visibleTabs.some((item) => item.id !== "team");
+    const needsCms = visibleTabs.some((item) => item.id !== "team" && item.id !== "merch");
     if (!needsCms) {
       setLoading(false);
       return;
@@ -433,22 +349,16 @@ export function OwnerCommandCenter() {
 
   const writeUrl = useCallback((nextTab: TabId, nextSub: SubId, nextCat: SaleCategoryId) => {
     try {
-      const url = new URL(window.location.href);
-      const tabKey = occTabParamKey(url.pathname);
-      url.searchParams.set(tabKey, nextTab);
-      // Avoid stomping AdminShell ?tab= when embedded under /admin
-      if (tabKey === "occ") {
-        if (!url.searchParams.get("tab")) url.searchParams.set("tab", "owner");
-      }
-      url.searchParams.set("sub", nextSub);
-      if (nextTab === "pricing" && nextSub === "master") {
-        url.searchParams.set("cat", nextCat);
-      } else {
-        url.searchParams.delete("cat");
-      }
+      const search = occSearchFromState(
+        window.location.pathname,
+        window.location.search,
+        nextTab,
+        nextSub,
+        nextCat,
+      );
       // Clear legacy hash once URL params own navigation
-      const hash = url.hash.replace(/^#/, "") === "master-sale" ? "" : url.hash;
-      window.history.replaceState(null, "", `${url.pathname}${url.search}${hash}`);
+      const hash = window.location.hash.replace(/^#/, "") === "master-sale" ? "" : window.location.hash;
+      window.history.replaceState(null, "", `${window.location.pathname}${search}${hash}`);
     } catch {
       /* ignore */
     }
@@ -456,11 +366,12 @@ export function OwnerCommandCenter() {
 
   useEffect(() => {
     const apply = () => {
-      const next = stateFromLocation();
+      const next = occStateFromLocation();
       setTab(next.tab);
       setSub(next.sub);
       setSaleCat(next.cat);
       subByTabRef.current[next.tab] = next.sub;
+      panelByGroupRef.current[panelGroup(next.tab)] = next.tab;
       setVisitedTabs((prev) => {
         if (prev.has(next.tab)) return prev;
         const copy = new Set(prev);
@@ -478,13 +389,23 @@ export function OwnerCommandCenter() {
   }, []);
 
   function selectTab(next: TabId) {
-    if (!canAccessOccTab(access, next)) return;
+    if (!canAccessPanel(access, next)) return;
     subByTabRef.current[tab] = sub;
+    panelByGroupRef.current[panelGroup(tab)] = tab;
     const remembered = subByTabRef.current[next];
     const resolved = isSubForTab(next, remembered) ? remembered : DEFAULT_SUB[next];
     setTab(next);
     setSub(resolved);
+    panelByGroupRef.current[panelGroup(next)] = next;
     writeUrl(next, resolved, saleCat);
+  }
+
+  function selectGroup(next: GroupId) {
+    const allowed = visibleTabs.filter((item) => item.group === next);
+    if (!allowed.length) return;
+    const remembered = panelByGroupRef.current[next];
+    const pick = allowed.find((item) => item.id === remembered)?.id ?? allowed[0].id;
+    selectTab(pick);
   }
 
   function selectSub(next: SubId) {
@@ -508,9 +429,10 @@ export function OwnerCommandCenter() {
   }, [visibleTabs, tab]);
 
   const showTab = (id: TabId) =>
-    !loading && visitedTabs.has(id) && canAccessOccTab(access, id);
+    !loading && visitedTabs.has(id) && canAccessPanel(access, id);
 
-  const canEdit = (id: Exclude<TabId, "team" | "assistant" | "audit">) => canEditOccTab(access, id);
+  const canEdit = (id: Exclude<TabId, "team" | "assistant" | "audit" | "merch">) =>
+    canEditOccTab(access, id);
 
   const sortedPackages = useMemo(
     () => [...packages].sort((a, b) => a.sort_order - b.sort_order),
@@ -1023,36 +945,61 @@ export function OwnerCommandCenter() {
       </div>
 
       <div className="border-b border-white/10 px-3 py-2.5">
-        <div className="-mx-1 flex flex-wrap gap-1.5 sm:flex-nowrap sm:overflow-x-auto sm:pb-0.5 sm:pe-3 [scrollbar-width:thin]">
-          {visibleTabs.map((item) => (
+        <div
+          role="tablist"
+          aria-label="Command Center categories"
+          className="grid grid-cols-2 gap-1.5 sm:grid-cols-4"
+        >
+          {visibleGroups.map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => selectTab(item.id)}
+              role="tab"
+              aria-selected={group === item.id}
+              onClick={() => selectGroup(item.id)}
               title={item.label}
               className={
-                tab === item.id
-                  ? "shrink-0 rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-white"
-                  : "shrink-0 rounded-full border border-white/12 px-3 py-1.5 text-xs font-semibold whitespace-nowrap text-[#D1D5DB] hover:border-[#E11D2E]/40"
+                group === item.id
+                  ? "rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-2 py-1.5 text-xs font-semibold text-white sm:px-3"
+                  : "rounded-full border border-white/12 px-2 py-1.5 text-xs font-semibold text-[#D1D5DB] hover:border-[#E11D2E]/40 sm:px-3"
               }
             >
-              <span className="sm:hidden">{item.shortLabel ?? item.label}</span>
+              <span className="sm:hidden">{item.shortLabel}</span>
               <span className="hidden sm:inline">{item.label}</span>
             </button>
           ))}
-          {/* Trailing spacer so the last tab isn't clipped when the strip scrolls */}
-          <span className="hidden w-3 shrink-0 sm:block" aria-hidden="true" />
         </div>
+        {visibleTabs.some((item) => item.group === group) ? (
+          <div className="mt-2">
+            <OccSubTabBar
+              idPrefix="occ-panel"
+              size="sm"
+              aria-label={`${GROUPS.find((item) => item.id === group)?.label ?? "Command Center"} sections`}
+              items={visibleTabs
+                .filter((item) => item.group === group)
+                .map((item) => ({
+                  id: item.id,
+                  label: item.label,
+                  shortLabel: item.shortLabel,
+                }))}
+              value={tab}
+              onChange={(id) => {
+                if (isTabId(id)) selectTab(id);
+              }}
+            />
+          </div>
+        ) : null}
       </div>
 
       <div className="space-y-4 p-4 sm:p-5">
         {toast ? <Banner tone={toast.tone}>{toast.message}</Banner> : null}
-        {loading && tab !== "team" ? (
+        {loading && tab !== "team" && tab !== "merch" ? (
           <p className="text-sm text-[#D1D5DB]">Loading command center…</p>
         ) : null}
         {tab !== "team" &&
         tab !== "assistant" &&
         tab !== "audit" &&
+        tab !== "merch" &&
         !canEdit(tab) &&
         canAccessOccTab(access, tab) ? (
           <Banner tone="ok">View only — edit actions are disabled for this section.</Banner>
@@ -2061,12 +2008,13 @@ export function OwnerCommandCenter() {
             <OwnerAuditLogs />
           </div>
         ) : null}
+
+        {tab === "merch" && canAccessPanel(access, "merch") ? (
+          <div>
+            <OwnerMerchManager />
+          </div>
+        ) : null}
       </div>
-      {isAdminOrOwner({ role: user?.role }) ? (
-        <div className="border-t border-white/10 p-4 sm:p-5">
-          <OwnerMerchManager />
-        </div>
-      ) : null}
     </section>
   );
 }

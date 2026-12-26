@@ -17,6 +17,8 @@ type OccSubTabBarProps = {
   "aria-label"?: string;
   /** denser pills for nested category rows */
   size?: "md" | "sm";
+  /** Unique id prefix so category sub-tabs and panel inner tabs can share ids like "legal". */
+  idPrefix?: string;
 };
 
 /**
@@ -29,6 +31,7 @@ export function OccSubTabBar({
   onChange,
   "aria-label": ariaLabel = "Sub sections",
   size = "md",
+  idPrefix = "occ-sub",
 }: OccSubTabBarProps) {
   const pad = size === "sm" ? "px-2.5 py-1 text-[11px]" : "px-3 py-1.5 text-xs";
 
@@ -46,7 +49,7 @@ export function OccSubTabBar({
             type="button"
             role="tab"
             aria-selected={active}
-            id={`occ-sub-${item.id}`}
+            id={`${idPrefix}-${item.id}`}
             onClick={() => onChange(item.id)}
             title={item.label}
             className={
@@ -82,18 +85,20 @@ export function OccSubPanel({
   active,
   children,
   className = "",
+  idPrefix = "occ-sub",
 }: {
   when: string;
   active: string;
   children: ReactNode;
   className?: string;
+  idPrefix?: string;
 }) {
   const shown = when === active;
   return (
     <div
       role="tabpanel"
       id={`occ-panel-${when}`}
-      aria-labelledby={`occ-sub-${when}`}
+      aria-labelledby={`${idPrefix}-${when}`}
       hidden={!shown}
       className={shown ? className : undefined}
     >
