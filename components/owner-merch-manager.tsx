@@ -2,7 +2,15 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { money } from "@/lib/format";
-import { DEFAULT_MERCH_SIZES, merchSaleActive, type MerchItem } from "@/lib/merch";
+import {
+  DEFAULT_MERCH_SIZES,
+  fulfillmentStatusLabel,
+  fulfillmentTypeLabel,
+  merchSaleActive,
+  type MerchFulfillmentType,
+  type MerchItem,
+  type MerchOrder,
+} from "@/lib/merch";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
 const FILE_INPUT_CLASS =
@@ -32,6 +40,12 @@ export function OwnerMerchManager() {
   const [sizes, setSizes] = useState(sizesLabel([...DEFAULT_MERCH_SIZES]));
   const [sortOrder, setSortOrder] = useState("0");
   const [fileInputKey, setFileInputKey] = useState(0);
+  const [fulfillmentType, setFulfillmentType] = useState<MerchFulfillmentType>("self_ship");
+  const [providerName, setProviderName] = useState("");
+  const [externalSku, setExternalSku] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [orders, setOrders] = useState<MerchOrder[]>([]);
+  const [ordersError, setOrdersError] = useState<string | null>(null);
 
   function applyMerchPayload(data: { ok?: boolean; items?: MerchItem[]; error?: string }, ok: boolean) {
     if (!ok || !data.ok) {
@@ -57,6 +71,28 @@ export function OwnerMerchManager() {
     setSizes(sizesLabel([...DEFAULT_MERCH_SIZES]));
     setSortOrder("0");
     setFileInputKey((key) => key + 1);
+    setFulfillmentType("self_ship");
+    setProviderName("");
+    setExternalSku("");
+    setWebhookUrl("");
+  }
+
+  function loadOrders() {
+    fetch("/api/admin/merch/orders", { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json()) as { ok?: boolean; orders?: MerchOrder[]; error?: string };
+        if (!response.ok || !data.ok) {
+          setOrders([]);
+          setOrdersError(data.error || "Could not load merch orders.");
+          return;
+        }
+        setOrders(data.orders ?? []);
+        setOrdersError(null);
+      })
+      .catch(() => {
+        setOrders([]);
+        setOrdersError("Could not load merch orders.");
+      });
   }
 
   function load() {
@@ -72,6 +108,7 @@ export function OwnerMerchManager() {
       .finally(() => {
         setLoading(false);
       });
+    loadOrders();
   }
 
   useEffect(() => {
@@ -90,6 +127,23 @@ export function OwnerMerchManager() {
       .finally(() => {
         if (active) setLoading(false);
       });
+    fetch("/api/admin/merch/orders", { cache: "no-store" })
+      .then(async (response) => {
+        const data = (await response.json()) as { ok?: boolean; orders?: MerchOrder[]; error?: string };
+        if (!active) return;
+        if (!response.ok || !data.ok) {
+          setOrders([]);
+          setOrdersError(data.error || "Could not load merch orders.");
+          return;
+        }
+        setOrders(data.orders ?? []);
+        setOrdersError(null);
+      })
+      .catch(() => {
+        if (!active) return;
+        setOrders([]);
+        setOrdersError("Could not load merch orders.");
+      });
     return () => {
       active = false;
     };
@@ -107,6 +161,10 @@ export function OwnerMerchManager() {
     setSizes(sizesLabel(item.sizes));
     setSortOrder(String(item.sort_order));
     setFileInputKey((key) => key + 1);
+    setFulfillmentType(item.fulfillment_type);
+    setProviderName(item.fulfillment_provider ?? "");
+    setExternalSku(item.external_sku ?? "");
+    setWebhookUrl(item.fulfillment_webhook_url ?? "");
     setToast(null);
   }
 
@@ -137,6 +195,10 @@ export function OwnerMerchManager() {
         description,
         sizes,
         sort_order: Number.parseInt(sortOrder, 10) || 0,
+        fulfillment_type: fulfillmentType,
+        fulfillment_provider: fulfillmentType === "self_ship" ? null : providerName,
+        external_sku: fulfillmentType === "self_ship" ? null : externalSku,
+        fulfillment_webhook_url: fulfillmentType === "self_ship" ? null : webhookUrl,
         ...(wasEditing ? {} : { active: true }),
       };
       const response = await fetch("/api/admin/merch", {
@@ -193,6 +255,27 @@ export function OwnerMerchManager() {
       { on_sale: !item.on_sale },
       item.on_sale ? "Sale removed." : "Item is on sale.",
     );
+  }
+
+  async function retryOrder(order: MerchOrder) {
+    setPending(true);
+    setToast(null);
+    try {
+      const response = await fetch("/api/admin/merch/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: order.id }),
+      });
+      const data = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !data.ok) {
+        setToast({ tone: "error", message: data.error || "Could not send order to provider." });
+        return;
+      }
+      setToast({ tone: "ok", message: "Order sent to provider." });
+      loadOrders();
+    } finally {
+      setPending(false);
+    }
   }
 
   async function removeItem(item: MerchItem) {
@@ -317,6 +400,51 @@ export function OwnerMerchManager() {
             />
             On sale
           </label>
+          <Field label="Fulfillment" htmlFor="merch-fulfillment">
+            <select
+              id="merch-fulfillment"
+              className={inputClass}
+              value={fulfillmentType}
+              onChange={(event) => setFulfillmentType(event.target.value as MerchFulfillmentType)}
+            >
+              <option value="self_ship">Self-Ship</option>
+              <option value="pod">Print-on-Demand</option>
+              <option value="third_party">Third-Party / Dropship</option>
+            </select>
+          </Field>
+          {fulfillmentType !== "self_ship" ? (
+            <>
+              <Field label="Provider Name" htmlFor="merch-provider">
+                <input
+                  id="merch-provider"
+                  className={inputClass}
+                  value={providerName}
+                  onChange={(event) => setProviderName(event.target.value)}
+                />
+              </Field>
+              <Field label="External SKU" htmlFor="merch-sku">
+                <input
+                  id="merch-sku"
+                  className={inputClass}
+                  value={externalSku}
+                  onChange={(event) => setExternalSku(event.target.value)}
+                />
+              </Field>
+              <Field
+                label="HTTPS webhook (optional)"
+                htmlFor="merch-webhook"
+                hint="Falls back to MERCH_FULFILLMENT_WEBHOOK_URL when blank."
+              >
+                <input
+                  id="merch-webhook"
+                  className={inputClass}
+                  value={webhookUrl}
+                  onChange={(event) => setWebhookUrl(event.target.value)}
+                  placeholder="https://"
+                />
+              </Field>
+            </>
+          ) : null}
           <div className="flex flex-wrap gap-2 sm:col-span-2">
             <button type="submit" className={primaryButton} disabled={pending}>
               {editingId ? "Save item" : "Add item"}
@@ -362,7 +490,8 @@ export function OwnerMerchManager() {
                       ? ` · sale ${money(item.sale_price_cents / 100)}`
                       : ""}
                     {" · "}
-                    {item.sizes.join(" / ")} · {item.active ? "Live" : "Hidden"}
+                    {item.sizes.join(" / ")} · {item.active ? "Live" : "Hidden"} ·{" "}
+                    {fulfillmentTypeLabel(item.fulfillment_type)}
                   </p>
                 </div>
               </div>
@@ -400,6 +529,53 @@ export function OwnerMerchManager() {
             </li>
           ))}
         </ul>
+
+        <div className="space-y-3">
+          <h3 className="font-display text-lg font-semibold text-[#F3F4F6]">Merch Orders</h3>
+          {ordersError ? <Banner tone="error">{ordersError}</Banner> : null}
+          {orders.length === 0 && !ordersError ? (
+            <p className="text-sm text-[#94A3B8]">No merch orders yet.</p>
+          ) : null}
+          <ul className="divide-y divide-white/10 rounded-2xl border border-white/10">
+            {orders.map((order) => {
+              const canRetry =
+                order.fulfillment_type !== "self_ship" &&
+                (order.fulfillment_status === "pending" || order.fulfillment_status === "failed");
+              return (
+                <li key={order.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-white">{order.item_title}</p>
+                    <p className="mt-1 text-xs text-[#94A3B8]">
+                      {fulfillmentTypeLabel(order.fulfillment_type)}
+                      {order.fulfillment_provider ? ` · ${order.fulfillment_provider}` : ""}
+                      {order.external_order_id ? ` · ${order.external_order_id}` : ""}
+                      {order.selected_option ? ` · ${order.selected_option}` : ""}
+                      {order.tracking_number ? ` · ${order.tracking_number}` : ""}
+                    </p>
+                    {order.fulfillment_error ? (
+                      <p className="mt-1 text-xs text-[#FF8FA3]">{order.fulfillment_error}</p>
+                    ) : null}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.08em] text-[#FF8FA3] uppercase">
+                      {fulfillmentStatusLabel(order.fulfillment_status)}
+                    </span>
+                    {canRetry ? (
+                      <button
+                        type="button"
+                        className={ghostButton}
+                        disabled={pending}
+                        onClick={() => void retryOrder(order)}
+                      >
+                        {order.fulfillment_status === "failed" ? "Retry" : "Send to Provider"}
+                      </button>
+                    ) : null}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
       </div>
     </section>
   );

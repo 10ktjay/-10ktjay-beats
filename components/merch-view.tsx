@@ -1,3 +1,4 @@
+import { MerchBuyButton } from "@/components/merch-buy-button";
 import { SalePrice } from "@/components/sale-price";
 import { StudioHeaderShell, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
 import { money } from "@/lib/format";
@@ -89,6 +90,7 @@ export function MerchView({ items }: { items: MerchItem[] }) {
                     {item.description ? (
                       <p className="mt-2 text-sm leading-6 text-[#94A3B8]">{item.description}</p>
                     ) : null}
+                    <MerchBuyButton item={item} />
                   </div>
                 </li>
               );

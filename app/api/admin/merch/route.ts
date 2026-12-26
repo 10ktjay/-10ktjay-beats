@@ -3,10 +3,12 @@ import { isAdminOrOwner } from "@/lib/auth/permissions";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import {
   DEFAULT_MERCH_SIZES,
-  MERCH_SELECT,
+  MERCH_ADMIN_SELECT,
   dollarsToCents,
   mapMerchRow,
+  parseFulfillmentType,
   parseMerchSizes,
+  safeMerchWebhookUrl,
 } from "@/lib/merch";
 import { createServiceRoleClient, hasServiceRoleKey } from "@/lib/supabase/admin";
 import { revalidatePath } from "next/cache";
@@ -75,6 +77,41 @@ function parseSortOrder(value: unknown) {
   return n;
 }
 
+function parseFulfillmentFields(body: {
+  fulfillment_type?: unknown;
+  fulfillment_provider?: unknown;
+  external_sku?: unknown;
+  fulfillment_webhook_url?: unknown;
+}) {
+  const patch: Record<string, unknown> = {};
+  if (body.fulfillment_type !== undefined) {
+    const type = parseFulfillmentType(body.fulfillment_type);
+    if (!type) {
+      return { ok: false as const, error: "Fulfillment must be Self-Ship, Print-on-Demand, or Third-Party." };
+    }
+    patch.fulfillment_type = type;
+  }
+  if (body.fulfillment_provider !== undefined) {
+    patch.fulfillment_provider = String(body.fulfillment_provider ?? "").trim() || null;
+  }
+  if (body.external_sku !== undefined) {
+    patch.external_sku = String(body.external_sku ?? "").trim() || null;
+  }
+  if (body.fulfillment_webhook_url !== undefined) {
+    const raw = String(body.fulfillment_webhook_url ?? "").trim();
+    if (!raw) {
+      patch.fulfillment_webhook_url = null;
+    } else {
+      const safe = safeMerchWebhookUrl(raw);
+      if (!safe) {
+        return { ok: false as const, error: "Fulfillment webhook must be a public HTTPS URL." };
+      }
+      patch.fulfillment_webhook_url = safe;
+    }
+  }
+  return { ok: true as const, patch };
+}
+
 export async function GET() {
   await connection();
   const auth = await requireMerchAdmin();
@@ -90,7 +127,7 @@ export async function GET() {
 
   const { data, error } = await admin
     .from("merch_items")
-    .select(MERCH_SELECT)
+    .select(MERCH_ADMIN_SELECT)
     .order("sort_order", { ascending: true })
     .order("created_at", { ascending: false });
 
@@ -132,6 +169,10 @@ export async function POST(request: Request) {
     sizes?: unknown;
     active?: unknown;
     sort_order?: unknown;
+    fulfillment_type?: unknown;
+    fulfillment_provider?: unknown;
+    external_sku?: unknown;
+    fulfillment_webhook_url?: unknown;
   } | null;
 
   const title = String(body?.title ?? "").trim();
@@ -170,6 +211,13 @@ export async function POST(request: Request) {
   const imageUrl = String(body?.image_url ?? "").trim() || null;
   const description = String(body?.description ?? "").trim() || null;
   const active = body?.active === false ? false : true;
+  const fulfillment = parseFulfillmentFields({
+    fulfillment_type: body?.fulfillment_type ?? "self_ship",
+    fulfillment_provider: body?.fulfillment_provider,
+    external_sku: body?.external_sku,
+    fulfillment_webhook_url: body?.fulfillment_webhook_url,
+  });
+  if (!fulfillment.ok) return Response.json({ ok: false, error: fulfillment.error }, { status: 400 });
 
   const { data, error } = await admin
     .from("merch_items")
@@ -183,9 +231,13 @@ export async function POST(request: Request) {
       sizes,
       active,
       sort_order: sortOrder,
+      fulfillment_type: fulfillment.patch.fulfillment_type ?? "self_ship",
+      fulfillment_provider: fulfillment.patch.fulfillment_provider ?? null,
+      external_sku: fulfillment.patch.external_sku ?? null,
+      fulfillment_webhook_url: fulfillment.patch.fulfillment_webhook_url ?? null,
       updated_at: new Date().toISOString(),
     })
-    .select(MERCH_SELECT)
+    .select(MERCH_ADMIN_SELECT)
     .single();
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
@@ -219,6 +271,10 @@ export async function PATCH(request: Request) {
     sizes?: unknown;
     active?: unknown;
     sort_order?: unknown;
+    fulfillment_type?: unknown;
+    fulfillment_provider?: unknown;
+    external_sku?: unknown;
+    fulfillment_webhook_url?: unknown;
   } | null;
 
   const id = String(body?.id ?? "").trim();
@@ -270,6 +326,9 @@ export async function PATCH(request: Request) {
     }
     patch.sort_order = parsed;
   }
+  const fulfillment = parseFulfillmentFields(body ?? {});
+  if (!fulfillment.ok) return Response.json({ ok: false, error: fulfillment.error }, { status: 400 });
+  Object.assign(patch, fulfillment.patch);
 
   if (patch.on_sale === true) {
     let saleCents = typeof patch.sale_price_cents === "number" ? patch.sale_price_cents : null;
@@ -296,7 +355,7 @@ export async function PATCH(request: Request) {
     .from("merch_items")
     .update(patch)
     .eq("id", id)
-    .select(MERCH_SELECT)
+    .select(MERCH_ADMIN_SELECT)
     .maybeSingle();
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });

@@ -16,6 +16,7 @@ import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { incrementStudioPromoUses, releaseStudioPromoUse } from "@/lib/studio-promo";
 import { extractR2Key, getSignedR2Url, R2_SIGNED_DOWNLOAD_TTL_SECONDS } from "@/lib/r2";
 import { fulfillPaidInstantMaster } from "@/lib/instant-master-jobs";
+import { recordPaidMerchOrder } from "@/lib/merch/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
 import type { LicenseId } from "@/lib/types";
@@ -260,6 +261,11 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       paymentIntent,
       email: buyerEmail,
     });
+    return;
+  }
+
+  if (kind === "merch") {
+    await recordPaidMerchOrder(session);
     return;
   }
 
