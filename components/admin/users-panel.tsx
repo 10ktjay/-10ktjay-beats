@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { hasPermission, type PermissionsMap } from "@/lib/auth/permissions";
+import { hasPermission, isOwnerAccount, type PermissionsMap } from "@/lib/auth/permissions";
 import { ADMIN_ACCENT, ADMIN_GLASS } from "@/lib/admin-ui";
 import { cx } from "@/lib/format";
 import { Banner, ghostButton, inputClass, primaryButton } from "@/components/ui";
@@ -27,6 +27,23 @@ type ActivityPayload = {
   stories: Array<Record<string, unknown>>;
 };
 
+type UserStatusFilter = "all" | "active" | "banned";
+
+function isProtectedUserCard(
+  row: AdminUser,
+  signedIn: { id?: string; email?: string | null } | null | undefined,
+) {
+  if (signedIn?.id && row.id === signedIn.id) return true;
+  if (
+    signedIn?.email &&
+    row.email &&
+    signedIn.email.trim().toLowerCase() === row.email.trim().toLowerCase()
+  ) {
+    return true;
+  }
+  return isOwnerAccount({ role: row.role });
+}
+
 export function UsersPanel() {
   const { user } = useAuth();
   const canMembership = hasPermission(
@@ -35,6 +52,7 @@ export function UsersPanel() {
   );
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [query, setQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("all");
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -65,18 +83,36 @@ export function UsersPanel() {
     void load();
   }, [load]);
 
+  const counts = useMemo(() => {
+    const banned = users.filter((row) => row.isBanned).length;
+    return {
+      all: users.length,
+      active: users.length - banned,
+      banned,
+    };
+  }, [users]);
+
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    if (!needle) return users;
     return users.filter((row) => {
+      if (statusFilter === "active" && row.isBanned) return false;
+      if (statusFilter === "banned" && !row.isBanned) return false;
+      if (!needle) return true;
       return (
         row.displayName.toLowerCase().includes(needle) ||
         row.email.toLowerCase().includes(needle)
       );
     });
-  }, [users, query]);
+  }, [users, query, statusFilter]);
 
   async function toggleBan(target: AdminUser) {
+    if (isProtectedUserCard(target, user)) return;
+    if (!target.isBanned) {
+      const label = target.displayName || target.email || "this user";
+      if (!window.confirm(`Ban ${label}? They will lose site access until unbanned.`)) {
+        return;
+      }
+    }
     setPendingId(target.id);
     setNote("");
     setError("");
@@ -106,6 +142,7 @@ export function UsersPanel() {
 
   async function cancelMembership(target: AdminUser) {
     if (!canMembership) return;
+    if (isProtectedUserCard(target, user)) return;
     setPendingId(target.id);
     setNote("");
     setError("");
@@ -156,6 +193,12 @@ export function UsersPanel() {
     }
   }
 
+  const filterPills: Array<{ id: UserStatusFilter; label: string; count: number }> = [
+    { id: "all", label: "All", count: counts.all },
+    { id: "active", label: "Active", count: counts.active },
+    { id: "banned", label: "Banned", count: counts.banned },
+  ];
+
   return (
     <div>
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -183,6 +226,41 @@ export function UsersPanel() {
         />
       </div>
 
+      <div
+        className="mt-3 flex flex-wrap gap-1.5"
+        role="tablist"
+        aria-label="Filter users by status"
+      >
+        {filterPills.map((pill) => {
+          const active = statusFilter === pill.id;
+          return (
+            <button
+              key={pill.id}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              onClick={() => setStatusFilter(pill.id)}
+              className={
+                active
+                  ? "shrink-0 rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]"
+                  : "shrink-0 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-semibold whitespace-nowrap text-[#A1A1AA] transition hover:border-white/[0.12] hover:bg-white/[0.055] hover:text-white"
+              }
+            >
+              {pill.label}
+              <span
+                className={
+                  active
+                    ? "ms-1.5 inline-block rounded-full bg-black/25 px-1.5 py-px text-[10px] font-semibold tracking-wide text-white/90"
+                    : "ms-1.5 inline-block rounded-full border border-white/10 bg-white/5 px-1.5 py-px text-[10px] font-semibold tracking-wide text-[#94A3B8]"
+                }
+              >
+                {pill.count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {error ? (
         <div className="mt-4">
           <Banner tone="error">{error}</Banner>
@@ -197,58 +275,87 @@ export function UsersPanel() {
       <ul className="mt-5 space-y-3">
         {filtered.length === 0 ? (
           <li className={`${ADMIN_GLASS} px-4 py-8 text-center text-sm text-[#A1A1AA]`}>
-            {users.length === 0 ? "No profiles yet." : "No matches."}
+            {users.length === 0
+              ? "No profiles yet."
+              : statusFilter === "banned" && counts.banned === 0 && !query.trim()
+                ? "No banned users."
+                : "No matches."}
           </li>
         ) : (
-          filtered.map((row) => (
-            <li key={row.id} className={`${ADMIN_GLASS} p-4`}>
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <p className="truncate font-semibold text-white">{row.displayName || "—"}</p>
+          filtered.map((row) => {
+            const locked = isProtectedUserCard(row, user);
+            return (
+              <li key={row.id} className={`${ADMIN_GLASS} p-4`}>
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="truncate font-semibold text-white">{row.displayName || "—"}</p>
+                      {row.isBanned ? (
+                        <span className="inline-flex items-center rounded-full border border-[#E11D2E]/55 bg-[#E11D2E]/15 px-2 py-0.5 text-[10px] font-bold tracking-[0.08em] text-[#FF8FA3] uppercase">
+                          Banned
+                        </span>
+                      ) : null}
+                    </div>
+                    <p className="mt-1 truncate text-xs text-[#A1A1AA]">{row.email}</p>
+                    <p className="mt-1 text-xs text-[#71717A]">
+                      Joined {(row.createdAt ?? "").slice(0, 10) || "—"} · {row.role}
+                    </p>
                     {row.isBanned ? (
-                      <span className="rounded-full border border-[#E11D2E]/50 px-2 py-0.5 text-[10px] font-semibold text-[#FCA5A5]">
-                        Banned
-                      </span>
+                      <p className="mt-1 text-xs text-[#FCA5A5]">
+                        Ban date is not stored. Reason: {row.bannedReason?.trim() || "No reason stored"}
+                      </p>
+                    ) : null}
+                    {locked ? (
+                      <p className="mt-1 text-xs text-[#71717A]">
+                        Ban and membership actions are locked on this account.
+                      </p>
                     ) : null}
                   </div>
-                  <p className="mt-1 truncate text-xs text-[#A1A1AA]">{row.email}</p>
-                  <p className="mt-1 text-xs text-[#71717A]">
-                    Joined {(row.createdAt ?? "").slice(0, 10) || "—"} · {row.role}
-                  </p>
                 </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button
-                  type="button"
-                  className={cx(ghostButton, "h-9 px-3 text-xs")}
-                  disabled={pendingId === row.id}
-                  onClick={() => void openActivity(row)}
-                >
-                  Activity
-                </button>
-                <button
-                  type="button"
-                  className={cx(ghostButton, "h-9 px-3 text-xs")}
-                  disabled={pendingId === row.id}
-                  onClick={() => void toggleBan(row)}
-                >
-                  {row.isBanned ? "Unban" : "Ban"}
-                </button>
-                {canMembership && row.membershipTier !== "free" ? (
+                <div className="mt-3 flex flex-wrap gap-2">
                   <button
                     type="button"
-                    className={cx(primaryButton, "h-9 border-0 px-3 text-xs")}
-                    style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
+                    className={cx(ghostButton, "h-9 px-3 text-xs")}
                     disabled={pendingId === row.id}
-                    onClick={() => void cancelMembership(row)}
+                    onClick={() => void openActivity(row)}
                   >
-                    Cancel membership
+                    Activity
                   </button>
-                ) : null}
-              </div>
-            </li>
-          ))
+                  {locked ? (
+                    <button
+                      type="button"
+                      className={cx(ghostButton, "h-9 px-3 text-xs")}
+                      disabled
+                      title="This account cannot be banned from the Users tab."
+                    >
+                      {row.isBanned ? "Unban" : "Ban"}
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      className={cx(ghostButton, "h-9 px-3 text-xs")}
+                      disabled={pendingId === row.id}
+                      onClick={() => void toggleBan(row)}
+                    >
+                      {row.isBanned ? "Unban" : "Ban"}
+                    </button>
+                  )}
+                  {canMembership && row.membershipTier !== "free" ? (
+                    <button
+                      type="button"
+                      className={cx(primaryButton, "h-9 border-0 px-3 text-xs")}
+                      style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
+                      disabled={locked || pendingId === row.id}
+                      title={locked ? "Membership cannot be cancelled on this account." : undefined}
+                      onClick={() => void cancelMembership(row)}
+                    >
+                      Cancel membership
+                    </button>
+                  ) : null}
+                </div>
+              </li>
+            );
+          })
         )}
       </ul>
 
