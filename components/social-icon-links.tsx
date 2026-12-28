@@ -10,6 +10,21 @@ const PLATFORM_NAMES: Record<(typeof SOCIALS)[number]["label"], string> = {
   Facebook: "Facebook",
 };
 
+const ICON_ORDER = [
+  "Patreon Free",
+  "Facebook",
+  "Instagram",
+  "YouTube",
+  "X",
+  "TikTok",
+  "Discord",
+] as const satisfies ReadonlyArray<(typeof SOCIALS)[number]["label"]>;
+
+const SOCIAL_BY_LABEL = Object.fromEntries(SOCIALS.map((social) => [social.label, social])) as Record<
+  (typeof SOCIALS)[number]["label"],
+  (typeof SOCIALS)[number]
+>;
+
 const ICON_PATHS: Record<(typeof SOCIALS)[number]["label"], string> = {
   "Patreon Free":
     "M22.957 7.21c-.004-3.064-2.391-5.576-5.191-6.482-3.478-1.125-8.064-.962-11.384.604C2.357 3.231 1.093 7.391 1.046 11.54c-.039 3.411.302 12.396 5.369 12.46 3.765.047 4.326-4.804 6.068-7.141 1.24-1.662 2.836-2.132 4.801-2.618 3.376-.836 5.678-3.501 5.673-7.031Z",
@@ -31,7 +46,8 @@ export function SocialIconLinks({ className = "" }: { className?: string }) {
     <div className={className}>
       <p className="text-xs font-semibold tracking-[0.18em] text-muted uppercase">Stay connected</p>
       <ul className="mt-3 flex flex-wrap items-center gap-2">
-        {SOCIALS.map((social) => {
+        {ICON_ORDER.map((label) => {
+          const social = SOCIAL_BY_LABEL[label];
           const name = PLATFORM_NAMES[social.label];
           return (
             <li key={social.label}>
