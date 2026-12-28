@@ -2,10 +2,11 @@
 
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
-import { SOCIALS, STUDIO_EMAIL } from "@/lib/catalog";
+import { STUDIO_EMAIL } from "@/lib/catalog";
 import { isEmail } from "@/lib/format";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
+import { SocialIconLinks } from "@/components/social-icon-links";
 
 const SUBJECTS = [
   "Beat Licensing",
@@ -82,20 +83,7 @@ export function ContactSection() {
               className="inline-flex min-h-10 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-4 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
             />
           </div>
-          <ul className="mt-5 flex flex-wrap gap-x-4 gap-y-2">
-            {SOCIALS.map((social) => (
-              <li key={social.label}>
-                <a
-                  href={social.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="text-sm text-secondary transition hover:text-foreground"
-                >
-                  {social.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          <SocialIconLinks className="mt-5" />
 
           <figure className="mt-6 max-w-sm">
             <div className="card-surface relative aspect-[4/5] max-h-72 w-full overflow-hidden rounded-2xl shadow-[0_0_28px_rgba(158,16,50,0.22)]">

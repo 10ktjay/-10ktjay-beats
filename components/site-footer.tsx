@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
 import { BRAND_NAME, BRAND_TAGLINE, STUDIO_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
-import { NAV, SOCIALS } from "@/lib/catalog";
+import { NAV } from "@/lib/catalog";
 import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
 import { isEmail } from "@/lib/format";
 import { BrandLogo } from "@/components/brand-logo";
@@ -11,6 +11,7 @@ import { useAuth } from "@/components/auth-provider";
 import { AmbientBedPill } from "@/components/ambient-bed-pill";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, primaryButton } from "@/components/ui";
+import { SocialIconLinks } from "@/components/social-icon-links";
 
 const LEGAL = [
   { href: "/terms", label: "Terms" },
@@ -91,20 +92,7 @@ export function SiteFooter() {
               </a>
             </li>
           </ul>
-          <ul className="mt-5 flex flex-wrap gap-2">
-            {SOCIALS.map((social) => (
-              <li key={social.label}>
-                <a
-                  href={social.href}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex rounded-full border border-white/12 bg-black/30 px-3 py-1.5 text-xs text-secondary transition hover:border-[#C81D48]/40 hover:text-foreground"
-                >
-                  {social.label}
-                </a>
-              </li>
-            ))}
-          </ul>
+          <SocialIconLinks className="mt-5" />
         </div>
 
         <div>
