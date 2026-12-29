@@ -778,7 +778,7 @@ function BookStudioInner() {
               <Field
                 label="File upload"
                 htmlFor="stem-upload"
-                hint={`ZIP, stems, WAV, or video. Direct upload up to ${formatBookingBytes(BOOKING_FILE_MAX_BYTES)}. Large files never go through email.`}
+                hint={`ZIP, stems, WAV, or video. Direct upload up to ${formatBookingBytes(BOOKING_FILE_MAX_BYTES)}. Large files never go through email. Recommended: Name files clearly (Lead Vox, Adlibs, Kick, 808, etc.) and zip them, or share a Google Drive / Dropbox / WeTransfer link.`}
               >
                 <input
                   id="stem-upload"
