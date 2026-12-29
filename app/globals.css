@@ -364,10 +364,11 @@ input:-webkit-autofill {
 }
 
 /* Book Me studio photo sits behind /book and /book?tab=mix, above the canvas.
-   Sticky (not fixed) keeps the photo in the booking column so Contact/footer stay opaque. */
+   Clip overflow so the sticky photo cannot paint over Contact or the footer. */
 .book-studio-page {
   position: relative;
   isolation: isolate;
+  overflow: clip;
   min-height: 70vh;
 }
 
@@ -403,6 +404,48 @@ input:-webkit-autofill {
 }
 
 .book-studio-page-content {
+  position: relative;
+  z-index: 1;
+}
+
+#contact,
+footer {
+  position: relative;
+  z-index: 2;
+  background-color: #0c0c0e;
+}
+
+/* Shared /book contrast: keep existing page photos, add the obsidian/crimson scrim
+   and denser Liquid Glass so cards and copy stay readable. */
+.site-contrast-page {
+  --liquid-surface: rgba(12, 12, 14, 0.62);
+  --liquid-surface-hover: rgba(18, 16, 18, 0.72);
+  --liquid-surface-raised: rgba(18, 16, 18, 0.78);
+  --liquid-hairline: rgba(255, 255, 255, 0.14);
+  --liquid-hairline-strong: rgba(255, 255, 255, 0.18);
+  --liquid-blur: 22px;
+  --liquid-blur-strong: 24px;
+  position: relative;
+  isolation: isolate;
+}
+
+.site-contrast-page::before {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(225, 29, 46, 0.16), transparent 58%),
+    linear-gradient(
+      180deg,
+      rgba(7, 7, 9, 0.28) 0%,
+      rgba(7, 7, 9, 0.4) 42%,
+      rgba(12, 6, 8, 0.52) 100%
+    );
+}
+
+.site-contrast-page > * {
   position: relative;
   z-index: 1;
 }
@@ -805,13 +848,14 @@ input:-webkit-autofill {
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(
-    90deg,
-    rgba(7, 7, 9, 0.9) 0%,
-    rgba(7, 7, 9, 0.86) 40%,
-    rgba(7, 7, 9, 0.5) 70%,
-    rgba(7, 7, 9, 0.45) 100%
-  );
+  background:
+    radial-gradient(ellipse 90% 55% at 50% -10%, rgba(225, 29, 46, 0.18), transparent 58%),
+    linear-gradient(
+      180deg,
+      rgba(7, 7, 9, 0.52) 0%,
+      rgba(7, 7, 9, 0.66) 42%,
+      rgba(12, 6, 8, 0.8) 100%
+    );
 }
 
 .studio-photo-backdrop.is-fade-scroll {

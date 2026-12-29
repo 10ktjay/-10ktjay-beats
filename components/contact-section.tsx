@@ -67,7 +67,7 @@ export function ContactSection() {
   }
 
   return (
-    <section id="contact" className="border-t border-line bg-panel scroll-mt-16">
+    <section id="contact" className="relative z-[2] border-t border-line bg-[#0c0c0e] scroll-mt-16">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 lg:grid-cols-2">
         <div>
           <h2 className="font-display text-2xl font-semibold tracking-tight text-foreground">Contact 10K Undergroundmix</h2>

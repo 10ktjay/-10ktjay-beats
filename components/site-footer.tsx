@@ -59,7 +59,7 @@ export function SiteFooter() {
   }
 
   return (
-    <footer className="border-t border-white/[0.08] bg-[#07070b]/90 backdrop-blur-xl">
+    <footer className="relative z-[2] border-t border-white/[0.08] bg-[#07070b] backdrop-blur-xl">
       <div className="mx-auto grid max-w-7xl gap-10 px-4 py-12 md:grid-cols-2 lg:grid-cols-[1.2fr_1fr_1fr_1fr]">
         <div>
           <BrandLogo

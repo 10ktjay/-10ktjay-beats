@@ -23,7 +23,7 @@ export function MerchView({ items }: { items: MerchItem[] }) {
     <div className="relative overflow-hidden">
       <StudioPhotoBackdrop src={MERCH_STORE_IMAGE} className="absolute inset-0" />
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#07070b]/78 via-[#07070b]/88 to-[#07070b]"
+        className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_90%_55%_at_50%_-10%,rgba(225,29,46,0.18),transparent_58%),linear-gradient(180deg,rgba(7,7,9,0.52)_0%,rgba(7,7,9,0.66)_42%,rgba(12,6,8,0.8)_100%)]"
         aria-hidden="true"
       />
 

@@ -8,9 +8,27 @@ import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { BrandLogo } from "@/components/brand-logo";
 
+const CONTRAST_PREFIXES = [
+  "/reactions",
+  "/react",
+  "/vault",
+  "/merch",
+  "/members",
+  "/community",
+  "/contact",
+  "/account",
+  "/admin",
+] as const;
+
+function usesContrastTreatment(pathname: string) {
+  if (pathname === "/") return true;
+  return CONTRAST_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));
+}
+
 export function SiteChrome({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const newsletterOnly = pathname === "/newsletter";
+  const contrastPage = usesContrastTreatment(pathname);
 
   if (newsletterOnly) {
     return (
@@ -44,7 +62,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
         Skip to content
       </a>
       <SiteHeader />
-      <main id="content" className="flex-1">
+      <main id="content" className={contrastPage ? "site-contrast-page flex-1" : "flex-1"}>
         {children}
       </main>
       <ContactSection />
