@@ -614,6 +614,10 @@ export function clipPackSaveVsSingles(pkg: Pick<MixPackage, "id" | "price">): nu
   return save > 0 ? save : null;
 }
 
+/** Homepage and Book Me service line. */
+export const SERVICE_BOOKING_COPY =
+  "Mix & master, video clips, and video editing at flat rates. Pick a package, send your files, and lock it in with a 50% deposit or full payment.";
+
 /** Video services from client footage — no on-location filming or music video shoots. */
 export const VIDEO_PACKAGES: MixPackage[] = [
   ...CLIP_PACKAGES,

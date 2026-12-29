@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LICENSES } from "@/lib/catalog";
+import { LICENSES, SERVICE_BOOKING_COPY } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import { resolveCatalogItemPrice } from "@/lib/pricing";
 import { formatTrackLabel } from "@/lib/track-label";
@@ -173,9 +173,9 @@ export function HomeStore() {
                 Mix, master, and video editing — flat rates
               </h2>
               <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
-                Clear turnarounds on mix, master, and video editing. Book a package, or jump to the beat rack for leases.
+                {SERVICE_BOOKING_COPY}
               </p>
-              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">Flat mix, master, and edit rates.</p>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">{SERVICE_BOOKING_COPY}</p>
               <Link href="/book" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
                 See all →
               </Link>

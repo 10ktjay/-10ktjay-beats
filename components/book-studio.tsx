@@ -10,7 +10,9 @@ import {
   EXTRA_REVISION_FEE,
   MIX_BUNDLE_PACKAGES,
   MIX_MASTER_CARD_IDS,
+  MIXED_STEMS_FEE_PER_TRACK,
   PACKAGES,
+  SERVICE_BOOKING_COPY,
   STUDIO_EMAIL,
   VIDEO_PACKAGES,
   clipPackSaveVsSingles,
@@ -19,6 +21,7 @@ import {
   mixedStemsFeeDollars,
   packageById,
   packageOffersMixedStems,
+  packageRushLines,
   packageTurnaroundLabel,
 } from "@/lib/catalog";
 import {
@@ -48,11 +51,12 @@ import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } 
 type TabId = "mix" | "video";
 type Payment = "deposit" | "full";
 
-function parseTab(value: string | null, masterJob?: string | null): TabId {
+function parseTab(value: string | null, masterJob?: string | null, packageId?: string | null): TabId {
   if (value === "mix" || value === "mixing" || value === "mastering") return "mix";
   if (value === "video" || value === "clips" || value === "bundles") return "video";
   // Instant AI Master preview lives on the mix tab; keep that query opening mix.
   if (masterJob) return "mix";
+  if (packageId === "full-review") return "mix";
   return "video";
 }
 
@@ -68,7 +72,8 @@ function BookStudioInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { user } = useAuth();
-  const tab = parseTab(searchParams.get("tab"), searchParams.get("masterJob"));
+  const packageQuery = searchParams.get("package");
+  const tab = parseTab(searchParams.get("tab"), searchParams.get("masterJob"), packageQuery);
   const checkoutState = searchParams.get("checkout");
   const checkoutBookingId = searchParams.get("booking") ?? "";
 
@@ -76,11 +81,12 @@ function BookStudioInner() {
   const [popularIds, setPopularIds] = useState<string[]>(["clip-6", "clip-20", "remote-drop"]);
   const [consentCopy, setConsentCopy] = useState("");
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
-  const [packageId, setPackageId] = useState<string>(tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id);
+  const [packageId, setPackageId] = useState<string>(
+    packageQuery && packageById(packageQuery) ? packageQuery : tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id,
+  );
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState("");
-  const [returnEmail, setReturnEmail] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [rush, setRush] = useState(false);
@@ -109,7 +115,6 @@ function BookStudioInner() {
 
   const signedInEmail = user?.email ?? "";
   const emailValue = email || signedInEmail;
-  const returnEmailValue = returnEmail || emailValue;
 
   const mixPackages = useMemo(
     () => livePackages.filter((pkg) => pkg.category === "mix"),
@@ -160,10 +165,11 @@ function BookStudioInner() {
         ? (videoPackages[0] ?? VIDEO_PACKAGES[0]).id
         : (mixPackages[0] ?? PACKAGES[0]).id;
     const current = livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId);
+    if (packageQuery && current?.id === packageQuery) return;
     if (!current || (tab === "mix" && current.category !== "mix") || (tab === "video" && current.category === "mix")) {
       setPackageId(nextDefault);
     }
-  }, [tab, packageId, livePackages, mixPackages, videoPackages]);
+  }, [tab, packageId, livePackages, mixPackages, videoPackages, packageQuery]);
 
   const selected =
     livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
@@ -186,7 +192,7 @@ function BookStudioInner() {
         (pkg): pkg is MixPackage => Boolean(pkg),
       );
       const selectedBundle = source.find((pkg) => pkg.id === packageId && isMixMasterBundleId(pkg.id));
-      const extras = source.filter((pkg) => pkg.id === "queue-skip" || pkg.id === "full-review");
+      const extras = source.filter((pkg) => pkg.id === "queue-skip" || (pkg.id === "full-review" && packageId === "full-review"));
       return [...cards, ...(selectedBundle ? [selectedBundle] : []), ...extras];
     }
     const video = videoPackages.length ? videoPackages : VIDEO_PACKAGES;
@@ -198,6 +204,7 @@ function BookStudioInner() {
     const params = new URLSearchParams(searchParams.toString());
     if (next === "video") params.delete("tab");
     else params.set("tab", "mix");
+    params.delete("package");
     const query = params.toString();
     router.replace(query ? `/book?${query}` : "/book");
   }
@@ -209,7 +216,6 @@ function BookStudioInner() {
     if (name.trim().length < 2) return setError("Add the client's full legal name.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return setError("Add the client's date of birth.");
     if (!isEmail(emailValue)) return setError("Add a valid email.");
-    if (!isEmail(returnEmailValue)) return setError("Add a valid client return email.");
     if (title.trim().length < 2) return setError("Add a project / track name.");
     if (!date) return setError("Pick the date you want delivery.");
     if (reference.trim() && !isHttpUrl(reference)) {
@@ -256,7 +262,7 @@ function BookStudioInner() {
           name: name.trim(),
           dob,
           email: emailValue.trim(),
-          returnEmail: returnEmailValue.trim(),
+          returnEmail: emailValue.trim(),
           projectTitle: title.trim(),
           packageId: selected.id,
           date,
@@ -315,8 +321,7 @@ function BookStudioInner() {
           Book Me
         </h1>
         <p className="relative mt-3 hidden max-w-2xl text-sm leading-6 text-[#E5E7EB] sm:text-base md:block">
-          Mix &amp; master, video clips, and video editing at flat rates. Pick a package, send your files, and
-          lock it in with a 50% deposit or full payment.
+          {SERVICE_BOOKING_COPY}
         </p>
         <p className="relative mt-2 max-w-2xl truncate text-sm leading-6 text-[#E5E7EB] md:hidden">
           Flat rates · mix from {money(mixFrom)} · clips from {money(clipFrom)}
@@ -490,17 +495,11 @@ function BookStudioInner() {
                 }}
                 settings={siteSettings}
                 nowMs={nowMs}
-                mixedStems={mixedStems}
-                albumTracks={albumTracks}
-                onMixedStemsChange={setMixedStems}
-                onAlbumTracksChange={setAlbumTracks}
               />
             </div>
             <div className="mt-4">
               <PackageTable
-                items={(mixPackages.length ? mixPackages : PACKAGES).filter(
-                  (pkg) => pkg.id === "queue-skip" || pkg.id === "full-review",
-                )}
+                items={(mixPackages.length ? mixPackages : PACKAGES).filter((pkg) => pkg.id === "queue-skip")}
                 selectedId={packageId}
                 onSelect={setPackageId}
                 settings={siteSettings}
@@ -553,7 +552,9 @@ function BookStudioInner() {
             </p>
             <p className="mt-1 text-sm text-secondary md:hidden">Release bundles — no music video shoots included.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {(bundlePackages.length ? bundlePackages : BUNDLE_PACKAGES).map((item) => (
+              {(bundlePackages.length ? bundlePackages : BUNDLE_PACKAGES)
+                .filter((item) => !item.id.startsWith("clip-"))
+                .map((item) => (
                 <PackageCard
                   key={item.id}
                   item={item}
@@ -576,7 +577,7 @@ function BookStudioInner() {
           {checkoutBookingId ? (
             <BookingFilesForm
               bookingId={checkoutBookingId}
-              defaultEmail={returnEmailValue}
+              defaultEmail={emailValue}
               defaultProject={title}
             />
           ) : null}
@@ -612,26 +613,18 @@ function BookStudioInner() {
               className={inputClass}
             />
           </Field>
-          <Field label="Email" htmlFor="client-email">
+          <Field
+            label="Email"
+            htmlFor="client-email"
+            hint="Owner replies and your delivery ZIP go here. Pre-filled when you are signed in."
+          >
             <input
               id="client-email"
               type="email"
               value={emailValue}
-              onChange={(event) => {
-                setEmail(event.target.value);
-                if (!returnEmail || returnEmail === emailValue) setReturnEmail(event.target.value);
-              }}
+              onChange={(event) => setEmail(event.target.value)}
               autoComplete="email"
-              className={inputClass}
-            />
-          </Field>
-          <Field label="Client Return Email" htmlFor="client-return-email" hint="Owner replies go here. Pre-filled when you are signed in.">
-            <input
-              id="client-return-email"
-              type="email"
-              value={returnEmailValue}
-              onChange={(event) => setReturnEmail(event.target.value)}
-              autoComplete="email"
+              required
               className={inputClass}
             />
           </Field>
@@ -714,8 +707,7 @@ function BookStudioInner() {
             className="mt-1 h-4 w-4 accent-gold"
           />
           <span>
-            Extra revision. Adds <span className={moneyClassName}>{money(EXTRA_REVISION_FEE)}</span> for one more pass
-            beyond the 2–3 rounds included with Intermediate Studio packages.
+            Extra revision. Adds <span className={moneyClassName}>{money(EXTRA_REVISION_FEE)}</span> for one more pass beyond the 2–3 included revisions.
           </span>
         </label>
         {stemsOffered ? (
@@ -727,8 +719,18 @@ function BookStudioInner() {
               className="mt-1 h-4 w-4 accent-gold"
             />
             <span>
-              Individual mixed stems. Adds <span className={moneyClassName}>{money(mixedStemsFeeDollars(selected.id, true, albumTracks))}</span>
-              {selected.id === "album" ? " for this album." : " for this booking."}
+              Individual mixed stems. Adds{" "}
+              <span className={moneyClassName}>{money(mixedStemsFeeDollars(selected.id, true, albumTracks))}</span>
+              {" "}
+              ({money(MIXED_STEMS_FEE_PER_TRACK)} per track
+              {selected.id.endsWith("-3")
+                ? " × 3 tracks"
+                : selected.id.endsWith("-5")
+                  ? " × 5 tracks"
+                  : selected.id === "album"
+                    ? ` × ${albumTracks} tracks`
+                    : ""}
+              ).
               {selected.id === "album" ? (
                 <span className="mt-2 block">
                   Album tracks
@@ -927,8 +929,15 @@ function PackageTable({
                   </button>
                 </td>
                 <td className="px-4 py-3 text-secondary">
-                  <span className="block">Standard: {packageTurnaroundLabel(item)}</span>
-                  <span className="block text-xs text-muted">Rush: (+{money(item.rush)})</span>
+                  {(() => {
+                    const rush = packageRushLines(packageTurnaroundLabel(item), item.rush);
+                    return (
+                      <>
+                        <span className="block">{rush.standard}</span>
+                        <span className="block text-xs text-muted">{rush.rush}</span>
+                      </>
+                    );
+                  })()}
                 </td>
                 <td className="px-4 py-3 text-right font-semibold text-gold">
                   <SalePrice priced={priced} amountClassName="font-semibold text-gold" />
@@ -1006,8 +1015,15 @@ function PackageCard({
         {includes()}
       </details>
       <p className="mt-3 text-xs text-secondary md:mt-4">
-        <span className="block">Standard: {packageTurnaroundLabel(item)}</span>
-        <span className="block">Rush: (+{money(item.rush)})</span>
+        {(() => {
+          const rush = packageRushLines(packageTurnaroundLabel(item), item.rush);
+          return (
+            <>
+              <span className="block">{rush.standard}</span>
+              <span className="block">{rush.rush}</span>
+            </>
+          );
+        })()}
       </p>
     </div>
   );

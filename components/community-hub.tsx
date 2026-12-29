@@ -11,7 +11,8 @@ import {
   type FormEvent,
 } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { SHOUTOUT_PLATFORMS } from "@/lib/catalog";
+import Link from "next/link";
+import { PACKAGES, SHOUTOUT_PLATFORMS, packageRushLines, packageTurnaroundLabel } from "@/lib/catalog";
 import {
   genresForReactionCategory,
   UNIVERSAL_CATEGORIES,
@@ -27,7 +28,7 @@ import {
   type HubKind,
   type HubPin,
 } from "@/lib/hub";
-import { cx, isEmail, isHttpUrl } from "@/lib/format";
+import { cx, isEmail, isHttpUrl, money } from "@/lib/format";
 import { PUBLIC_ACCEPT } from "@/lib/safe-upload";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { LocationAutocomplete, type LocationValue } from "@/components/location-autocomplete";
@@ -445,11 +446,14 @@ function CommunityHubInner() {
 
       <div className="mt-6">
         {tab === "submit" || tab === "qa" || tab === "stories" ? (
-          <HubSubmitForm
-            forcedType={tab === "qa" ? "qa" : tab === "stories" ? "story" : undefined}
-            submitType={submitType}
-            setSubmitType={setSubmitType}
-          />
+          <>
+            {tab === "submit" ? <FullReviewCard /> : null}
+            <HubSubmitForm
+              forcedType={tab === "qa" ? "qa" : tab === "stories" ? "story" : undefined}
+              submitType={submitType}
+              setSubmitType={setSubmitType}
+            />
+          </>
         ) : null}
         {tab === "feed" ? (
           <HubFeed
@@ -918,5 +922,33 @@ function HubSubmitForm({
         {pending ? "Sending…" : `Submit ${type === "qa" ? "question" : type === "story" ? "story" : "reaction"}`}
       </button>
     </form>
+  );
+}
+
+function FullReviewCard() {
+  const pack = PACKAGES.find((item) => item.id === "full-review");
+  if (!pack) return null;
+  return (
+    <div className="mx-auto mb-6 max-w-3xl rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-5">
+      <p className="text-xs font-semibold tracking-wide text-gold uppercase">Paid feedback</p>
+      <div className="mt-2 flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-lg font-semibold text-white">{pack.name}</h2>
+          <p className="mt-1 text-sm leading-6 text-secondary">{pack.summary}</p>
+        </div>
+        <p className="shrink-0 font-display text-lg font-bold text-[#E11D2E]">{money(pack.price)}</p>
+      </div>
+      <p className="mt-2 text-xs text-secondary">
+        {packageRushLines(packageTurnaroundLabel(pack), pack.rush).standard}
+        {" · "}
+        {packageRushLines(packageTurnaroundLabel(pack), pack.rush).rush}
+      </p>
+      <Link
+        href="/book?tab=mix&package=full-review"
+        className="mt-4 inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white"
+      >
+        Book Full Review
+      </Link>
+    </div>
   );
 }

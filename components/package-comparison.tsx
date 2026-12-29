@@ -1,6 +1,7 @@
 "use client";
 
 import { LayoutGroup, motion } from "framer-motion";
+import type { ReactNode } from "react";
 import { GlassGlint } from "@/components/glass-glint";
 import { CLIP_PACKAGES, MIX_MASTER_CARD_IDS, PACKAGES, VIDEO_PACKAGES, clipPackSaveVsSingles } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
@@ -18,39 +19,10 @@ type Props = {
   variant?: "book" | "home";
 };
 
-/** Homepage compare stays on the previous three mix rows so Book Me card copy can change independently. */
-const HOME_MIX_COMPARE: MixPackage[] = [
-  {
-    id: "stereo",
-    category: "mix",
-    name: "Mastering",
-    price: 65,
-    days: 2,
-    rush: 50,
-    summary: "Loudness, tone, and a clean master on a finished stereo mix.",
-    includes: ["Stereo WAV in (24-bit preferred)", "Mastered WAV out", "2–3 revisions"],
-  },
-  {
-    id: "vocal",
-    category: "mix",
-    name: "Vocal Mix",
-    price: 125,
-    days: 4,
-    rush: 50,
-    summary: "Lead vocal production over your beat, then a finished master.",
-    includes: ["Vocal balance and effects", "Mastered stereo WAV", "2–3 revisions"],
-  },
-  {
-    id: "stem",
-    category: "mix",
-    name: "Full Mix+Master",
-    price: 225,
-    days: 7,
-    rush: 50,
-    summary: "A full mix from stems (Pro Tools–friendly WAVs), printed and mastered for release.",
-    includes: ["Stem session mix", "Mastered WAV print", "2–3 revisions"],
-  },
-];
+/** Homepage mix compare uses the Book Me five-tier ladder. */
+const HOME_MIX_COMPARE: MixPackage[] = MIX_MASTER_CARD_IDS.map((id) => PACKAGES.find((pkg) => pkg.id === id)).filter(
+  (pkg): pkg is MixPackage => Boolean(pkg),
+);
 
 const HOME_VIDEO_EDITING: MixPackage = {
   ...(VIDEO_PACKAGES.find((item) => item.id === "edit-grade") ?? {
@@ -103,6 +75,13 @@ export function PackageComparison({
           items={leftItems}
           selectedId={selectedId}
           onSelect={onSelect}
+          footer={
+            home ? (
+              <p className="mt-3 text-xs leading-5 text-[#F8FAFC]">
+                3-Track Pack 15% off · 5-Track EP 20% off
+              </p>
+            ) : null
+          }
         />
         <CompareColumn
           eyebrow={home ? "Video Editing" : "Video"}
@@ -124,6 +103,7 @@ function CompareColumn({
   onSelect,
   accent,
   featuredId,
+  footer,
 }: {
   eyebrow: string;
   items: MixPackage[];
@@ -131,6 +111,7 @@ function CompareColumn({
   onSelect?: (id: string) => void;
   accent?: boolean;
   featuredId?: string;
+  footer?: ReactNode;
 }) {
   return (
     <GlassGlint
@@ -208,6 +189,7 @@ function CompareColumn({
           })}
         </ul>
       </LayoutGroup>
+      {footer}
     </GlassGlint>
   );
 }
