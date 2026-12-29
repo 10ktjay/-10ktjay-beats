@@ -40,7 +40,6 @@ import { useAuth } from "@/components/auth-provider";
 import { BookingFilesForm } from "@/components/booking-files-form";
 import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
 import { MixMasterCards } from "@/components/mix-master-cards";
-import { PackageComparison } from "@/components/package-comparison";
 import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
 import { StudioShowcase } from "@/components/studio-showcase";
@@ -405,7 +404,7 @@ function BookStudioInner() {
 
       <div id="book-packages" className="scroll-mt-24" />
 
-      {/* Players sit under Book Me hero / tabs — above compare, prep, and form */}
+      {/* Players sit under Book Me hero / tabs — above prep, cards, and form */}
       {tab === "mix" ? (
         <div className="mt-8">
           <ABPlayer />
@@ -426,26 +425,8 @@ function BookStudioInner() {
         </div>
       )}
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)] lg:items-start">
+      <div className="mt-8 max-w-2xl">
         <Reveal delayMs={40}>
-          <PackageComparison
-            mixItems={MIX_MASTER_CARD_IDS.map(
-              (id) =>
-                (mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === id) ??
-                PACKAGES.find((pkg) => pkg.id === id),
-            ).filter((pkg): pkg is MixPackage => Boolean(pkg))}
-            clipItems={videoPackages.length ? videoPackages : VIDEO_PACKAGES}
-            selectedId={packageId}
-            onSelect={(id) => {
-              setPackageId(id);
-              if (!packageOffersMixedStems(id)) setMixedStems(false);
-              const next = (livePackages.find((pkg) => pkg.id === id) ?? packageById(id))?.category;
-              if (next === "mix") setTab("mix");
-              else setTab("video");
-            }}
-          />
-        </Reveal>
-        <Reveal delayMs={90}>
           <StudioShowcase />
         </Reveal>
       </div>

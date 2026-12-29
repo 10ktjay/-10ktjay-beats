@@ -48,8 +48,18 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default function BookPage() {
   return (
-    <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-16 text-sm text-muted">Loading booking…</div>}>
-      <BookStudio />
-    </Suspense>
+    <div className="book-studio-page">
+      <div className="book-studio-page-bg" aria-hidden="true">
+        {/* Decorative page backdrop; CSS overlay keeps booking copy readable. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/images/book-studio-bg.jpg" alt="" className="book-studio-page-bg-img" />
+        <div className="book-studio-page-overlay" />
+      </div>
+      <div className="book-studio-page-content">
+        <Suspense fallback={<div className="mx-auto max-w-7xl px-4 py-16 text-sm text-muted">Loading booking…</div>}>
+          <BookStudio />
+        </Suspense>
+      </div>
+    </div>
   );
 }
