@@ -412,28 +412,6 @@ function BookStudioInner() {
         </div>
       ) : null}
 
-      <ServicesAddons
-        queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
-        queueSkipSelected={queueSkipOn}
-        onToggleQueueSkip={() => {
-          if (!packageAllowsQueueSkipAddon(packageId)) {
-            setTab("mix");
-            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
-          }
-          setQueueSkip((current) => !current);
-        }}
-        rushSelected={rushOn}
-        onToggleRush={() => {
-          if (!packageAllowsRushTurnaround(packageId)) {
-            setTab("mix");
-            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
-          }
-          setRush((current) => !current);
-        }}
-        settings={siteSettings}
-        nowMs={nowMs}
-      />
-
       {tab === "mix" ? (
         <>
           <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-5">
@@ -551,6 +529,28 @@ function BookStudioInner() {
         </>
       )}
 
+      <ServicesAddons
+        queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
+        queueSkipSelected={queueSkipOn}
+        onToggleQueueSkip={() => {
+          if (!packageAllowsQueueSkipAddon(packageId)) {
+            setTab("mix");
+            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
+          }
+          setQueueSkip((current) => !current);
+        }}
+        rushSelected={rushOn}
+        onToggleRush={() => {
+          if (!packageAllowsRushTurnaround(packageId)) {
+            setTab("mix");
+            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
+          }
+          setRush((current) => !current);
+        }}
+        settings={siteSettings}
+        nowMs={nowMs}
+      />
+
       {checkoutState === "success" ? (
         <div className="mt-6">
           <Banner tone="ok">Checkout confirmed. Send or update your project files below.</Banner>
@@ -572,7 +572,7 @@ function BookStudioInner() {
       <form id="book-form" onSubmit={onSubmit} className="mt-8 border border-line bg-panel p-4 sm:p-5">
         <h2 className="font-display text-xl font-semibold text-foreground">Book a session</h2>
         <p className="mt-1 text-sm text-muted">
-          Submissions post to /api/bookings. When Resend is connected, a notice goes to {STUDIO_EMAIL}.
+          A confirmation notice goes to 10ktjaybooking@gmail.com.
         </p>
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Full legal name" htmlFor="client-name" hint="Private booking record — not shown publicly.">

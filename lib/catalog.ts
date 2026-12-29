@@ -738,7 +738,7 @@ export const QUEUE_SKIP_COPY =
   "Priority intake. Moves files to the front of the intake queue when a slot opens. Does not shorten the turnaround clock on its own.";
 
 export const RUSH_TURNAROUND_COPY =
-  "Separate add-on. Expedited delivery clock on eligible packages (+$50.00 on qualifying tiers; Full Album Mix & Master +$350.00). Separate from Queue Skip. Select both for front-of-line intake and faster delivery.";
+  "Separate add-on. +$50.00 on qualifying mix tiers; varies by video/bundle tier; Full Album +$350.00. Does not replace Queue Skip. Select both for front-of-line intake and faster delivery.";
 
 /** Queue Skip is intake-only. Rush Turnaround is a separate add-on on eligible packages. */
 export function packageAllowsRushTurnaround(packageId: string) {
