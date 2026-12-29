@@ -410,10 +410,13 @@ input:-webkit-autofill {
 
 .book-subtabs {
   position: relative;
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-start;
   gap: 0.25rem;
-  width: 100%;
+  width: max-content;
+  max-width: 100%;
   padding: 0.25rem;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -425,8 +428,7 @@ input:-webkit-autofill {
 
 .book-subtab-pill {
   position: absolute;
-  top: 0.25rem;
-  bottom: 0.25rem;
+  top: 0;
   left: 0;
   z-index: 0;
   border-radius: 999px;
@@ -438,7 +440,8 @@ input:-webkit-autofill {
   pointer-events: none;
   transition:
     transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
-    width 280ms cubic-bezier(0.22, 1, 0.36, 1);
+    width 280ms cubic-bezier(0.22, 1, 0.36, 1),
+    height 280ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .book-subtab {
@@ -446,17 +449,19 @@ input:-webkit-autofill {
   z-index: 1;
   display: inline-flex;
   min-height: 2.75rem;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  padding: 0.45rem 0.4rem;
+  padding: 0.5rem 1rem;
   border: 0;
   border-radius: 999px;
   background: transparent;
   color: #f8fafc;
-  font-size: 0.68rem;
+  font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.15;
   text-align: center;
+  white-space: nowrap;
   transition:
     color 160ms ease,
     background-color 160ms ease;
@@ -473,7 +478,7 @@ input:-webkit-autofill {
 
 @media (min-width: 640px) {
   .book-subtab {
-    padding: 0.55rem 0.75rem;
+    padding: 0.55rem 1.25rem;
     font-size: 0.875rem;
   }
 }

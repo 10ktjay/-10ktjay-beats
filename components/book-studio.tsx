@@ -54,6 +54,7 @@ import { BookingFilesForm } from "@/components/booking-files-form";
 import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
 import { MixMasterCards } from "@/components/mix-master-cards";
 import { SalePrice } from "@/components/sale-price";
+import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } from "@/components/ui";
 
@@ -408,6 +409,19 @@ function BookStudioInner() {
       {tab === "mix" ? (
         <div className="mt-8">
           <ABPlayer />
+        </div>
+      ) : tab === "video" ? (
+        <div className="mt-8">
+          <h2 className="font-display text-lg font-semibold text-foreground">Recent work samples</h2>
+          <p className="mt-1 text-sm text-secondary">
+            Client footage only — Video Clips, Visualizer / Lyric Video, and Video Editing.
+          </p>
+          <VideoPreviewShowcase
+            onBookStyle={(nextPackageId) => {
+              setPackageId(nextPackageId);
+              document.getElementById("book-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
+            }}
+          />
         </div>
       ) : null}
 
@@ -896,7 +910,7 @@ function BookStudioInner() {
 function BookServiceTabs({ tab, onChange }: { tab: TabId; onChange: (next: TabId) => void }) {
   const listRef = useRef<HTMLDivElement | null>(null);
   const buttonRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
-  const [pill, setPill] = useState({ left: 0, width: 0, ready: false });
+  const [pill, setPill] = useState({ left: 0, top: 0, width: 0, height: 0, ready: false });
 
   useLayoutEffect(() => {
     const list = listRef.current;
@@ -906,7 +920,9 @@ function BookServiceTabs({ tab, onChange }: { tab: TabId; onChange: (next: TabId
     const measure = () => {
       setPill({
         left: active.offsetLeft,
+        top: active.offsetTop,
         width: active.offsetWidth,
+        height: active.offsetHeight,
         ready: true,
       });
     };
@@ -929,7 +945,8 @@ function BookServiceTabs({ tab, onChange }: { tab: TabId; onChange: (next: TabId
         aria-hidden="true"
         style={{
           width: pill.width,
-          transform: `translateX(${pill.left}px)`,
+          height: pill.height,
+          transform: `translate(${pill.left}px, ${pill.top}px)`,
           opacity: pill.ready ? 1 : 0,
         }}
       />
