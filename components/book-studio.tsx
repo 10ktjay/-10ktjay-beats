@@ -418,8 +418,8 @@ function BookStudioInner() {
               <li>
                 Turnaround: Mastering Only 2–3 business days, Vocal Mix 3–5 business days, Full Mix Only and Full Mix +
                 Master 5–7 business days, 3-Track / 5-Track bundles 7–14 business days, Full Album Mix &amp; Master 3–4
-                weeks. Intermediate rush is +{money(50)}; Extra revision +{money(EXTRA_REVISION_FEE)}. Packages include
-                2–3 revisions.
+                weeks. Intermediate rush is +{money(50)}. Full Album rush is +{money(350)}. Extra revision +
+                {money(EXTRA_REVISION_FEE)}. Packages include 2–3 revisions.
               </li>
             </ul>
             <details className="md:hidden">
@@ -429,7 +429,8 @@ function BookStudioInner() {
               <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
                 <li>Export 24-bit WAV stems or a stereo bounce, then zip or share a download link.</li>
                 <li>
-                  Mastering Only 2–3 business days · Vocal Mix 3–5 · Full Mix 5–7. Rush +{money(50)}.
+                  Mastering Only 2–3 business days · Vocal Mix 3–5 · Full Mix 5–7 · Full Album Mix &amp; Master 3–4
+                  weeks. Intermediate rush is +{money(50)}. Full Album rush is +{money(350)}.
                 </li>
               </ul>
             </details>
