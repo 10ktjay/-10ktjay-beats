@@ -2,7 +2,7 @@
 
 import { LayoutGroup, motion } from "framer-motion";
 import { GlassGlint } from "@/components/glass-glint";
-import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES, clipPackSaveVsSingles } from "@/lib/catalog";
+import { CLIP_PACKAGES, MIX_MASTER_CARD_IDS, PACKAGES, VIDEO_PACKAGES, clipPackSaveVsSingles } from "@/lib/catalog";
 import { cx, money } from "@/lib/format";
 import { HOME_VIDEO_EDITING_SUMMARY } from "@/lib/newsletter-lock";
 import type { MixPackage } from "@/lib/types";
@@ -75,8 +75,11 @@ export function PackageComparison({
   variant = "book",
 }: Props) {
   const home = variant === "home";
-  const leftItems = mixItems ?? (home ? HOME_MIX_COMPARE : PACKAGES.slice(0, 3));
-  const rightItems = clipItems ?? (home ? [HOME_VIDEO_EDITING, ...CLIP_PACKAGES] : CLIP_PACKAGES);
+  const bookMix = MIX_MASTER_CARD_IDS.map((id) => PACKAGES.find((pkg) => pkg.id === id)).filter(
+    (pkg): pkg is MixPackage => Boolean(pkg),
+  );
+  const leftItems = mixItems ?? (home ? HOME_MIX_COMPARE : bookMix);
+  const rightItems = clipItems ?? (home ? [HOME_VIDEO_EDITING, ...CLIP_PACKAGES] : VIDEO_PACKAGES);
 
   return (
     <section id="compare-packages" className="scroll-mt-24" aria-labelledby="package-compare-heading">
@@ -86,7 +89,7 @@ export function PackageComparison({
           id="package-compare-heading"
           className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl"
         >
-          {home ? "Mix & master vs video editing" : "Mix & master vs clips"}
+          {home ? "Mix & master vs video editing" : "Mix & master vs video"}
         </h2>
         <p className="mt-2 hidden max-w-xl text-sm leading-6 text-[#94A3B8] md:block">
           Flat rates before you book — pick a column, then continue to the form.
@@ -102,7 +105,7 @@ export function PackageComparison({
           onSelect={onSelect}
         />
         <CompareColumn
-          eyebrow={home ? "Video Editing" : "Video Clips"}
+          eyebrow={home ? "Video Editing" : "Video"}
           items={rightItems}
           selectedId={selectedId}
           onSelect={onSelect}

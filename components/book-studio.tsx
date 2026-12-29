@@ -16,7 +16,9 @@ import {
   clipPackSaveVsSingles,
   isMixMasterBundleId,
   mixMasterTurnaroundLabel,
+  mixedStemsFeeDollars,
   packageById,
+  packageOffersMixedStems,
   packageTurnaroundLabel,
 } from "@/lib/catalog";
 import {
@@ -83,6 +85,8 @@ function BookStudioInner() {
   const [date, setDate] = useState("");
   const [rush, setRush] = useState(false);
   const [extraRevision, setExtraRevision] = useState(false);
+  const [mixedStems, setMixedStems] = useState(false);
+  const [albumTracks, setAlbumTracks] = useState(10);
   const [reference, setReference] = useState("");
   const [mixNotes, setMixNotes] = useState("");
   const [editingNotes, setEditingNotes] = useState("");
@@ -167,8 +171,11 @@ function BookStudioInner() {
   const needsFiles = packageNeedsClientFiles(selected);
   const rushFee = rush ? selected.rush : 0;
   const extraRevisionFee = extraRevision ? EXTRA_REVISION_FEE : 0;
+  const stemsOffered = packageOffersMixedStems(selected.id);
+  const stemsSelected = stemsOffered && mixedStems;
+  const stemsFee = mixedStemsFeeDollars(selected.id, stemsSelected, albumTracks);
   const selectedPriced = resolvePackagePrice(selected, siteSettings, nowMs);
-  const total = selectedPriced.amount + rushFee + extraRevisionFee;
+  const total = selectedPriced.amount + rushFee + extraRevisionFee + stemsFee;
   const due = payment === "full" ? total : total / 2;
   const dateWarning = dateInsideWindow(date, selected.days, rush, nowMs);
 
@@ -255,6 +262,8 @@ function BookStudioInner() {
           date,
           rush,
           extraRevision,
+          mixedStems: stemsSelected,
+          albumTracks,
           referenceUrl: reference.trim(),
           mixNotes: isMix ? mixNotes.trim() : "",
           editingNotes: isMix ? "" : editingNotes.trim(),
@@ -420,10 +429,11 @@ function BookStudioInner() {
                 (mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === id) ??
                 PACKAGES.find((pkg) => pkg.id === id),
             ).filter((pkg): pkg is MixPackage => Boolean(pkg))}
-            clipItems={clipPackages.length ? clipPackages : CLIP_PACKAGES}
+            clipItems={videoPackages.length ? videoPackages : VIDEO_PACKAGES}
             selectedId={packageId}
             onSelect={(id) => {
               setPackageId(id);
+              if (!packageOffersMixedStems(id)) setMixedStems(false);
               const next = (livePackages.find((pkg) => pkg.id === id) ?? packageById(id))?.category;
               if (next === "mix") setTab("mix");
               else setTab("video");
@@ -474,9 +484,16 @@ function BookStudioInner() {
               <MixMasterCards
                 packages={mixPackages.length ? mixPackages : [...PACKAGES, ...MIX_BUNDLE_PACKAGES]}
                 selectedId={packageId}
-                onSelect={setPackageId}
+                onSelect={(id) => {
+                  setPackageId(id);
+                  if (!packageOffersMixedStems(id)) setMixedStems(false);
+                }}
                 settings={siteSettings}
                 nowMs={nowMs}
+                mixedStems={mixedStems}
+                albumTracks={albumTracks}
+                onMixedStemsChange={setMixedStems}
+                onAlbumTracksChange={setAlbumTracks}
               />
             </div>
             <div className="mt-4">
@@ -511,7 +528,7 @@ function BookStudioInner() {
               ))}
             </div>
 
-            <h3 className="mt-6 text-sm font-semibold tracking-wide text-gold uppercase">Other video</h3>
+            <h3 className="mt-6 overflow-visible text-sm font-semibold tracking-wide text-gold">Other Video</h3>
             <div className="mt-3 grid gap-3 sm:grid-cols-2">
               {(videoPackages.length ? videoPackages : VIDEO_PACKAGES)
                 .filter((item) => !item.id.startsWith("clip-"))
@@ -532,24 +549,10 @@ function BookStudioInner() {
           <div className="mt-8">
             <h2 className="font-display text-lg font-semibold text-foreground">Bundle &amp; Save</h2>
             <p className="mt-1 hidden text-sm text-secondary md:block">
-              Clip packs and release bundles — savings vs $14 singles; no music video shoots included.
+              Release bundles — no music video shoots included.
             </p>
-            <p className="mt-1 text-sm text-secondary md:hidden">Clip packs and release bundles.</p>
+            <p className="mt-1 text-sm text-secondary md:hidden">Release bundles — no music video shoots included.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              {(clipPackages.length ? clipPackages : CLIP_PACKAGES)
-                .filter((item) => item.id === "clip-6" || item.id === "clip-20")
-                .map((item) => (
-                  <PackageCard
-                    key={item.id}
-                    item={item}
-                    active={item.id === packageId}
-                    onSelect={setPackageId}
-                    featured
-                    savings={clipPackSaveVsSingles(item)}
-                    settings={siteSettings}
-                    nowMs={nowMs}
-                  />
-                ))}
               {(bundlePackages.length ? bundlePackages : BUNDLE_PACKAGES).map((item) => (
                 <PackageCard
                   key={item.id}
@@ -639,7 +642,11 @@ function BookStudioInner() {
             <select
               id="package-select"
               value={packageId}
-              onChange={(event) => setPackageId(event.target.value)}
+              onChange={(event) => {
+                const next = event.target.value;
+                setPackageId(next);
+                if (!packageOffersMixedStems(next)) setMixedStems(false);
+              }}
               className={inputClass}
             >
               {catalog.map((item) => {
@@ -711,6 +718,33 @@ function BookStudioInner() {
             beyond the 2–3 rounds included with Intermediate Studio packages.
           </span>
         </label>
+        {stemsOffered ? (
+          <label className="mt-3 flex items-start gap-3 text-sm text-secondary">
+            <input
+              type="checkbox"
+              checked={stemsSelected}
+              onChange={(event) => setMixedStems(event.target.checked)}
+              className="mt-1 h-4 w-4 accent-gold"
+            />
+            <span>
+              Individual mixed stems. Adds <span className={moneyClassName}>{money(mixedStemsFeeDollars(selected.id, true, albumTracks))}</span>
+              {selected.id === "album" ? " for this album." : " for this booking."}
+              {selected.id === "album" ? (
+                <span className="mt-2 block">
+                  Album tracks
+                  <input
+                    type="number"
+                    min={10}
+                    max={40}
+                    value={albumTracks}
+                    onChange={(event) => setAlbumTracks(Math.min(40, Math.max(10, Math.round(Number(event.target.value) || 10))))}
+                    className="ml-2 w-20 rounded-md border border-line bg-canvas px-2 py-1 text-sm text-foreground"
+                  />
+                </span>
+              ) : null}
+            </span>
+          </label>
+        ) : null}
         {dateWarning ? <p className="mt-3 text-sm text-gold">{dateWarning}</p> : null}
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -816,6 +850,12 @@ function BookStudioInner() {
                 <span>+{money(EXTRA_REVISION_FEE)}</span>
               </div>
             ) : null}
+            {stemsFee > 0 ? (
+              <div className="mt-1 flex justify-between gap-6 text-xs">
+                <span>Includes mixed stems</span>
+                <span>+{money(stemsFee)}</span>
+              </div>
+            ) : null}
             <div className="mt-1 flex justify-between gap-6 font-semibold text-gold">
               <span>Due today</span>
               <span>{money(due)}</span>
@@ -887,8 +927,8 @@ function PackageTable({
                   </button>
                 </td>
                 <td className="px-4 py-3 text-secondary">
-                  {packageTurnaroundLabel(item)}
-                  <span className="block text-xs text-muted">rush +{money(item.rush)}</span>
+                  <span className="block">Standard: {packageTurnaroundLabel(item)}</span>
+                  <span className="block text-xs text-muted">Rush: (+{money(item.rush)})</span>
                 </td>
                 <td className="px-4 py-3 text-right font-semibold text-gold">
                   <SalePrice priced={priced} amountClassName="font-semibold text-gold" />
@@ -966,7 +1006,8 @@ function PackageCard({
         {includes()}
       </details>
       <p className="mt-3 text-xs text-secondary md:mt-4">
-        {packageTurnaroundLabel(item)} · rush +{money(item.rush)}
+        <span className="block">Standard: {packageTurnaroundLabel(item)}</span>
+        <span className="block">Rush: (+{money(item.rush)})</span>
       </p>
     </div>
   );

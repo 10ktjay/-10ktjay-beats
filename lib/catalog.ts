@@ -274,8 +274,15 @@ export const LICENSES: Array<{
   },
 ];
 
-const MIXED_STEMS_ADDON = "Individual mixed stems available as a paid add-on.";
 const MIX_BUNDLE_NOTE = "Same project — redeem within 90 days.";
+
+/** Individual mixed stems, priced per track on eligible mix packages. */
+export const MIXED_STEMS_FEE_PER_TRACK = 35;
+export const MIXED_STEMS_ADDON_NOTE = "Individual mixed stems available as a paid add-on.";
+export const ALBUM_MIXED_STEMS_MIN_TRACKS = 10;
+export const ALBUM_MIXED_STEMS_MAX_TRACKS = 40;
+
+const MIXED_STEMS_PARENT_IDS = new Set(["vocal", "full-mix", "stem", "album"]);
 
 function mixIncluded(lines: {
   send: string;
@@ -333,7 +340,7 @@ export const PACKAGES: MixPackage[] = [
     summary: "Vocals mixed over a 2-track beat (no beat stems).",
     includes: mixIncluded({
       send: "2-track beat + lead/ad-lib vocal tracks.",
-      delivery: `final WAV + 320kbps MP3, instrumental, and show mix. ${MIXED_STEMS_ADDON}`,
+      delivery: "final WAV + 320kbps MP3, instrumental, and show mix.",
       turnaround: "3–5 business days.",
     }),
   },
@@ -348,7 +355,7 @@ export const PACKAGES: MixPackage[] = [
     summary: "Full multitrack mix (vocals + beat stems), no master.",
     includes: mixIncluded({
       send: "full tracked-out stems (vocals + beat stems).",
-      delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+      delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
       turnaround: "5–7 business days.",
     }),
   },
@@ -363,7 +370,7 @@ export const PACKAGES: MixPackage[] = [
     summary: "Full multitrack mix + final master.",
     includes: mixIncluded({
       send: "full tracked-out stems (vocals + beat stems).",
-      delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+      delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
       turnaround: "5–7 business days.",
     }),
   },
@@ -398,7 +405,7 @@ export const PACKAGES: MixPackage[] = [
     summary: "Full project (10+ tracks) mixed & mastered.",
     includes: mixIncluded({
       send: "full tracked-out stems (vocals + beat stems) for the full project (10+ tracks).",
-      delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+      delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
       revisions: "2–3 revisions per track.",
       turnaround: "3–4 weeks, schedule confirmed after files arrive.",
     }),
@@ -463,7 +470,7 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     save: 56,
     percent: 15,
     send: "2-track beat + lead/ad-lib vocal tracks.",
-    delivery: `final WAV + 320kbps MP3, instrumental, and show mix. ${MIXED_STEMS_ADDON}`,
+    delivery: "final WAV + 320kbps MP3, instrumental, and show mix.",
   }),
   mixBundlePackage({
     id: "vocal-5",
@@ -473,7 +480,7 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     save: 125,
     percent: 20,
     send: "2-track beat + lead/ad-lib vocal tracks.",
-    delivery: `final WAV + 320kbps MP3, instrumental, and show mix. ${MIXED_STEMS_ADDON}`,
+    delivery: "final WAV + 320kbps MP3, instrumental, and show mix.",
   }),
   mixBundlePackage({
     id: "full-mix-3",
@@ -483,7 +490,7 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     save: 79,
     percent: 15,
     send: "full tracked-out stems (vocals + beat stems).",
-    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+    delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
   mixBundlePackage({
     id: "full-mix-5",
@@ -493,7 +500,7 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     save: 175,
     percent: 20,
     send: "full tracked-out stems (vocals + beat stems).",
-    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+    delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
   mixBundlePackage({
     id: "stem-3",
@@ -503,7 +510,7 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     save: 101,
     percent: 15,
     send: "full tracked-out stems (vocals + beat stems).",
-    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+    delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
   mixBundlePackage({
     id: "stem-5",
@@ -513,7 +520,7 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     save: 225,
     percent: 20,
     send: "full tracked-out stems (vocals + beat stems).",
-    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+    delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
 ];
 
@@ -676,13 +683,54 @@ export function mixMasterTurnaroundLabel(pkg: MixPackage) {
   return packageTurnaroundLabel(pkg);
 }
 
+export function packageOffersMixedStems(packageId: string) {
+  return MIXED_STEMS_PARENT_IDS.has(mixMasterParentId(packageId));
+}
+
+export function clampAlbumMixedStemsTracks(tracks: unknown) {
+  const n = typeof tracks === "number" ? tracks : Number(tracks);
+  if (!Number.isFinite(n)) return ALBUM_MIXED_STEMS_MIN_TRACKS;
+  return Math.min(ALBUM_MIXED_STEMS_MAX_TRACKS, Math.max(ALBUM_MIXED_STEMS_MIN_TRACKS, Math.round(n)));
+}
+
+/** Track count the $35 mixed-stems fee scales across. 0 when the package does not offer the add-on. */
+export function mixedStemsTrackCount(packageId: string, albumTracks?: unknown) {
+  if (!packageOffersMixedStems(packageId)) return 0;
+  if (mixMasterParentId(packageId) === "album") return clampAlbumMixedStemsTracks(albumTracks);
+  if (packageId.endsWith("-5")) return 5;
+  if (packageId.endsWith("-3")) return 3;
+  return 1;
+}
+
+export function mixedStemsFeeDollars(packageId: string, selected: boolean, albumTracks?: unknown) {
+  if (!selected) return 0;
+  return mixedStemsTrackCount(packageId, albumTracks) * MIXED_STEMS_FEE_PER_TRACK;
+}
+
+export function stripMixedStemsAddonNote(line: string) {
+  return line.replace(/\s*Individual mixed stems available as a paid add-on\.?/gi, "").replace(/\s+/g, " ").trim();
+}
+
+export function visiblePackageIncludes(lines: string[] | undefined) {
+  return (lines ?? []).map(stripMixedStemsAddonNote).filter(Boolean);
+}
+
+/** Standard window on one line, rush fee labeled so it is not read as the standard turnaround. */
+export function packageRushLines(standardLabel: string, rushFee: number) {
+  return {
+    standard: `Standard: ${standardLabel}`,
+    rush: `Rush: (+$${rushFee.toFixed(2)})`,
+  };
+}
+
 export function packageQuotedPriceCents(
   pkg: MixPackage,
   rush: boolean,
-  options?: { extraRevision?: boolean },
+  options?: { extraRevision?: boolean; mixedStems?: boolean; albumTracks?: unknown },
 ) {
   const extra = options?.extraRevision ? EXTRA_REVISION_FEE : 0;
-  const total = pkg.price + (rush ? pkg.rush : 0) + extra;
+  const stems = mixedStemsFeeDollars(pkg.id, Boolean(options?.mixedStems), options?.albumTracks);
+  const total = pkg.price + (rush ? pkg.rush : 0) + extra + stems;
   return Math.round(total * 100);
 }
 

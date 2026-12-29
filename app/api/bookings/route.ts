@@ -10,8 +10,11 @@ import { resolveBookingDownloadUrl } from "@/lib/booking-download";
 import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
+  clampAlbumMixedStemsTracks,
+  mixedStemsFeeDollars,
   packageById,
   packageDueTodayCents,
+  packageOffersMixedStems,
   packageQuotedPriceCents,
 } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
@@ -27,7 +30,7 @@ import { createClientOrNull } from "@/utils/supabase/server";
  * JSON after optional direct R2 file upload:
  * { name, dob, email, returnEmail, projectTitle, packageId, date, rush, extraRevision,
  *   referenceUrl, mixNotes, editingNotes, stemLink, footageLink, payment,
- *   rightsCleared, stemKey?, stemUrl?, stemName?, stemSize? }
+ *   rightsCleared, mixedStems?, albumTracks?, stemKey?, stemUrl?, stemName?, stemSize? }
  */
 export const maxDuration = 60;
 
@@ -48,6 +51,8 @@ export async function POST(request: Request) {
     date?: string;
     rush?: boolean | string;
     extraRevision?: boolean | string;
+    mixedStems?: boolean | string;
+    albumTracks?: number | string;
     referenceUrl?: string;
     mixNotes?: string;
     editingNotes?: string;
@@ -73,6 +78,8 @@ export async function POST(request: Request) {
   const date = String(body.date ?? "").trim();
   const rush = body.rush === true || body.rush === "true";
   const extraRevision = body.extraRevision === true || body.extraRevision === "true";
+  const mixedStemsRequested = body.mixedStems === true || body.mixedStems === "true";
+  const albumTracks = clampAlbumMixedStemsTracks(body.albumTracks);
   const referenceUrl = String(body.referenceUrl ?? "").trim();
   const mixNotes = String(body.mixNotes ?? body.notes ?? "").trim();
   const editingNotes = String(body.editingNotes ?? "").trim();
@@ -149,7 +156,14 @@ export async function POST(request: Request) {
     const priced = resolvePackagePrice(pack, siteSettings);
     packForQuote = { ...pack, price: priced.amount };
   }
-  const quotedPriceCents = packageQuotedPriceCents(packForQuote!, rush, { extraRevision });
+  const mixedStems = mixedStemsRequested && packageOffersMixedStems(pack.id);
+  const stemsFee = mixedStemsFeeDollars(pack.id, mixedStems, albumTracks);
+  const quotedPriceCents = packageQuotedPriceCents(packForQuote!, rush, {
+    extraRevision,
+    mixedStems,
+    albumTracks,
+  });
+  const bookingPackageName = mixedStems ? `${pack.name} + Mixed stems` : pack.name;
   const dueTodayCents = packageDueTodayCents(quotedPriceCents, payment as "deposit" | "full");
   const total = quotedPriceCents / 100;
   const dueToday = dueTodayCents / 100;
@@ -195,7 +209,7 @@ export async function POST(request: Request) {
         email: returnEmail,
         projectTitle,
         packageId: pack.id,
-        packageName: pack.name,
+        packageName: bookingPackageName,
         rush,
         payment: payment as "deposit" | "full",
         quotedPriceCents,
@@ -212,13 +226,13 @@ export async function POST(request: Request) {
       await sendOwnerAlert({
         kind: "booking",
         subject: `New booking · ${projectTitle}`,
-        text: `${name} requested ${pack.name} for ${projectTitle}. Due today $${dueToday.toFixed(2)}. Status: ${needsPayment ? "pending payment" : "awaiting stems"}.`,
+        text: `${name} requested ${bookingPackageName} for ${projectTitle}. Due today $${dueToday.toFixed(2)}. Status: ${needsPayment ? "pending payment" : "awaiting stems"}.`,
       });
       if (userId) {
         await insertActivity(writer, userId, {
           kind: "booking",
           title: "Booking submitted",
-          detail: `${projectTitle} · ${pack.name} · ${paymentLabel}`,
+          detail: `${projectTitle} · ${bookingPackageName} · ${paymentLabel}`,
         }).catch(() => undefined);
       }
     } catch (err) {
@@ -237,7 +251,7 @@ export async function POST(request: Request) {
   let filesClientMail: Awaited<ReturnType<typeof sendEmail>> | null = null;
   if (filesSubmitted) {
     filesOwnerMail = await sendBookingOwnerEmail(
-      bookingNotifyFromPackage(pack, {
+      bookingNotifyFromPackage({ ...pack, name: bookingPackageName }, {
         kind: "files",
         projectName: projectTitle,
         returnEmail,
@@ -259,7 +273,7 @@ export async function POST(request: Request) {
     const filesClient = buildBookingFilesReceivedEmail({
       clientName: name,
       projectName: projectTitle,
-      packageName: pack.name,
+      packageName: bookingPackageName,
     });
     filesClientMail = await sendEmail({
       to: returnEmail,
@@ -272,7 +286,7 @@ export async function POST(request: Request) {
   let paidOwnerMail: Awaited<ReturnType<typeof sendBookingOwnerEmail>> | null = null;
   if (!needsPayment) {
     paidOwnerMail = await sendBookingOwnerEmail(
-      bookingNotifyFromPackage(pack, {
+      bookingNotifyFromPackage({ ...pack, name: bookingPackageName }, {
         kind: payment === "full" ? "paid" : "deposit",
         projectName: projectTitle,
         returnEmail,
@@ -300,7 +314,7 @@ export async function POST(request: Request) {
         text: [
           `Thanks ${name},`,
           ``,
-          `10K UNDERGROUNDMIX received your ${pack.name} request for ${projectTitle}.`,
+          `10K UNDERGROUNDMIX received your ${bookingPackageName} request for ${projectTitle}.`,
           needsPayment
             ? `Due today: $${dueToday.toFixed(2)}. Complete the Stripe checkout to confirm the booking.`
             : `Nothing is due today.`,
@@ -347,8 +361,13 @@ export async function POST(request: Request) {
             currency: "usd",
             unit_amount: dueTodayCents,
             product_data: {
-              name: truncateStripeMeta(`${pack.name} · ${paymentLabel}`, 120),
-              description: truncateStripeMeta(projectTitle, 200),
+              name: truncateStripeMeta(`${bookingPackageName} · ${paymentLabel}`, 120),
+              description: truncateStripeMeta(
+                mixedStems
+                  ? `${projectTitle} · mixed stems +$${stemsFee.toFixed(2)}`
+                  : projectTitle,
+                200,
+              ),
             },
           },
         },
@@ -363,7 +382,9 @@ export async function POST(request: Request) {
         dueTodayCents: String(dueTodayCents),
         quotedPriceCents: String(quotedPriceCents),
         payment,
-        packageName: truncateStripeMeta(pack.name, 120),
+        packageName: truncateStripeMeta(bookingPackageName, 120),
+        mixedStems: mixedStems ? "true" : "false",
+        mixedStemsFeeCents: String(Math.round(stemsFee * 100)),
         projectTitle: truncateStripeMeta(projectTitle, 200),
         returnEmail: truncateStripeMeta(returnEmail, 120),
         desiredDate: truncateStripeMeta(date, 40),
@@ -384,6 +405,8 @@ export async function POST(request: Request) {
     quotedPriceCents,
     dueTodayCents,
     packageId: pack.id,
+    mixedStems,
+    mixedStemsFee: stemsFee,
     persisted,
     emailed: mailed,
     stubbed,
