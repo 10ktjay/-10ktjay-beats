@@ -428,7 +428,7 @@ export async function POST(request: Request) {
           unit_amount: masteringCents,
           product_data: {
             name: "Instant AI Mastering",
-            description: "Optional loudness pass on leased files",
+            description: "Quick loudness pass when you cannot wait on a studio turnaround",
             metadata: {
               beatId: "mastering",
               license: "addon",

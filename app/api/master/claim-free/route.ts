@@ -1,4 +1,5 @@
-import { isEmail } from "@/lib/format";
+import { isEmail, money } from "@/lib/format";
+import { INSTANT_MASTER_PRICE_USD } from "@/lib/instant-master-public";
 import {
   countRecentIpClaims,
   createInstantMasterJob,
@@ -15,7 +16,7 @@ import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 export const maxDuration = 60;
 
 const ALREADY =
-  "This email already used its 1 free Instant AI Master. You can buy a $5 Instant AI Master or book human studio services.";
+  `This email already used its 1 free Instant AI Master. You can buy a ${money(INSTANT_MASTER_PRICE_USD)} Instant AI Master or book human studio services.`;
 
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "master-free", 6, 60 * 60 * 1000);
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
   const ip = clientIp(request);
   if ((await countRecentIpClaims(ip)) >= 3) {
     return Response.json(
-      { ok: false, error: "Too many free masters from this network today. Try the $5 Instant AI Master or Book Me." },
+      { ok: false, error: `Too many free masters from this network today. Try the ${money(INSTANT_MASTER_PRICE_USD)} Instant AI Master or Book Me.` },
       { status: 429 },
     );
   }

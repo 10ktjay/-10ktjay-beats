@@ -209,7 +209,7 @@ export function CartDrawer() {
                   <span className="font-semibold text-foreground">Instant AI Master</span>
                   <span className="text-gold"> · {money(sheet.mastering)}</span>
                   <span className="mt-1 block text-xs leading-5 text-muted">
-                    Automated loudness pass that complements human studio services. Upload your mix below — not a replacement for Book Me.
+                    Quick loudness pass when you cannot wait on a studio turnaround. Complements human studio services. Upload your mix below — not a replacement for Book Me.
                   </span>
                 </span>
               </label>

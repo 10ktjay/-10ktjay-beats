@@ -5,7 +5,11 @@ import { useEffect, useRef, useState, useSyncExternalStore, type DragEvent, type
 import { InstantMasterAb } from "@/components/instant-master-ab";
 import { ObsidianNeumorphicCard } from "@/components/ObsidianNeumorphicCard";
 import { Banner, inputClass, primaryButton } from "@/components/ui";
-import { INSTANT_MASTER_COMPLEMENT_COPY, INSTANT_MASTER_MAX_BYTES } from "@/lib/instant-master-public";
+import {
+  INSTANT_MASTER_COMPLEMENT_COPY,
+  INSTANT_MASTER_MAX_BYTES,
+  INSTANT_MASTER_PRICE_USD,
+} from "@/lib/instant-master-public";
 import { cx, isEmail, money } from "@/lib/format";
 
 type JobStatus = {
@@ -241,7 +245,7 @@ export function InstantAiMaster({
     setPending(true);
     try {
       const uploaded = await uploadAndRegister("addon");
-      setNote("Mix attached. Checkout will include Instant AI Master · $5.00.");
+      setNote(`Mix attached. Checkout will include Instant AI Master · ${money(INSTANT_MASTER_PRICE_USD)}.`);
       onJobReady?.(uploaded.jobId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not attach the mix.");
@@ -258,7 +262,7 @@ export function InstantAiMaster({
         <div className="mb-4">
           <p className="micro-label">Instant AI Master</p>
           <h2 id="instant-ai-master-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white">
-            Instant AI Master · {money(5)}
+            Instant AI Master · {money(INSTANT_MASTER_PRICE_USD)}
           </h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">{INSTANT_MASTER_COMPLEMENT_COPY}</p>
         </div>
@@ -325,12 +329,12 @@ export function InstantAiMaster({
 
           {compact ? (
             <button type="button" className={cx(primaryButton, "w-full")} disabled={pending || !file} onClick={() => void attachAddon()}>
-              {pending ? "Uploading…" : "Attach mix for $5 add-on"}
+              {pending ? "Uploading…" : `Attach mix for ${money(INSTANT_MASTER_PRICE_USD)} add-on`}
             </button>
           ) : (
             <div className="flex flex-col gap-2 sm:flex-row">
               <button type="submit" className={cx(primaryButton, "flex-1")} disabled={pending || !file}>
-                {pending ? "Working…" : `Pay ${money(5)} and master`}
+                {pending ? "Working…" : `Pay ${money(INSTANT_MASTER_PRICE_USD)} and master`}
               </button>
               <button
                 type="button"
@@ -350,7 +354,7 @@ export function InstantAiMaster({
             <Link href="/book" className="text-[#E11D2E] hover:underline">
               Book Me
             </Link>{" "}
-            or pay {money(5)}.
+            or pay {money(INSTANT_MASTER_PRICE_USD)}.
           </p>
         ) : null}
       </ObsidianNeumorphicCard>

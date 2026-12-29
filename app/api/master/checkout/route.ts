@@ -73,7 +73,8 @@ export async function POST(request: Request) {
             unit_amount: Math.max(1, dollarsToCents(INSTANT_MASTER_PRICE_USD)),
             product_data: {
               name: "Instant AI Master",
-              description: "Automated loudness pass. Complements human studio services.",
+              description:
+                "Quick automated loudness pass when you cannot wait on a studio turnaround. Complements human studio services.",
             },
           },
         },

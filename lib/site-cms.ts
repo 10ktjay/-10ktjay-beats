@@ -172,7 +172,7 @@ export const DEFAULT_SITE_SETTINGS: SiteSettings = {
   license_basic: LICENSES[0]?.price ?? 39.99,
   license_premium: LICENSES[1]?.price ?? 129.99,
   license_exclusive: LICENSES[2]?.price ?? 750,
-  mastering_addon: 5,
+  mastering_addon: 15,
   multi_beat_discount_pct: 0,
   hero_headline: "10K UNDERGROUNDMIX",
   hero_subheadline:
@@ -270,7 +270,7 @@ export const DEFAULT_FAQS: Array<{
     category: "mixing-bookings",
     question: "What is Instant AI Master?",
     answer:
-      "Instant AI Master is $5.00, or 1 free newsletter perk per email. It is an automated loudness pass that complements human mixing and mastering. It does not replace Book Me studio work.",
+      "Instant AI Master is $15.00, or 1 free newsletter perk per email. Use it when you need a quick instant master or do not have time to wait on a studio turnaround. It is an automated loudness pass that complements human mixing and mastering. It does not replace Book Me studio work.",
     sort_order: 9,
   },
   {

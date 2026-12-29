@@ -7,6 +7,7 @@ import {
   sendOwnerCopy,
 } from "@/lib/owner-notify";
 import { sendEmail } from "@/lib/resend";
+import { sendBuyerCheckoutEmail } from "@/lib/buyer-checkout-email";
 import { buildPurchaseOrderEmail } from "@/lib/purchase-email";
 import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
@@ -18,6 +19,7 @@ import { extractR2Key, getSignedR2Url, R2_SIGNED_DOWNLOAD_TTL_SECONDS } from "@/
 import { bookingNotifyFromPackage, sendBookingOwnerEmail } from "@/lib/booking-emails";
 import { resolveBookingDownloadUrl } from "@/lib/booking-download";
 import { fulfillPaidInstantMaster } from "@/lib/instant-master-jobs";
+import { INSTANT_MASTER_PRICE_USD } from "@/lib/instant-master-public";
 import { recordPaidMerchOrder } from "@/lib/merch/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
@@ -263,18 +265,54 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       paymentIntent,
       email: buyerEmail,
     });
+    if (buyerEmail) {
+      const siteUrl = getConfiguredSiteUrl();
+      await sendBuyerCheckoutEmail({
+        to: buyerEmail,
+        subject: `Instant AI Master payment received · ${BRAND_NAME}`,
+        lines: [
+          "Thanks — your Instant AI Master payment was received.",
+          "",
+          `Amount paid: ${paid}`,
+          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
+          jobId ? `A/B preview: ${siteUrl}/book?masterJob=${encodeURIComponent(jobId)}` : `${siteUrl}/book?tab=ai-master`,
+          "",
+          "We will email the download link when the automated master is ready. Instant AI Master is a loudness pass that complements human studio mixing and mastering.",
+        ],
+        idempotencyKey: `instant-master-paid-${session.id}`,
+        logLabel: "buyer-email:instant-master",
+      });
+    }
     return;
   }
 
   if (kind === "merch") {
     await recordPaidMerchOrder(session);
+    if (buyerEmail) {
+      await sendBuyerCheckoutEmail({
+        to: buyerEmail,
+        subject: `Merch order confirmed · ${BRAND_NAME}`,
+        lines: [
+          "Thanks for the merch order.",
+          "",
+          `Amount paid: ${paid}`,
+          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
+          session.metadata?.quantity ? `Quantity: ${session.metadata.quantity}` : null,
+          session.metadata?.selectedOption ? `Option: ${session.metadata.selectedOption}` : null,
+        ],
+        idempotencyKey: `merch-buyer-${session.id}`,
+        logLabel: "buyer-email:merch",
+      });
+    }
     return;
   }
 
   if (kind === "cart") {
     const items = parseCartItems(session.metadata?.items ?? "[]");
     const labels = items.map(labelForItem);
-    if (session.metadata?.mastering === "1") labels.push("Instant AI Mastering · $5.00");
+    if (session.metadata?.mastering === "1") {
+      labels.push(`Instant AI Mastering · $${INSTANT_MASTER_PRICE_USD.toFixed(2)}`);
+    }
     if (session.metadata?.mastering === "1" && session.metadata?.masterJobId) {
       const paymentIntent =
         typeof session.payment_intent === "string" ? session.payment_intent : session.payment_intent?.id || "";
@@ -351,7 +389,7 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
         `Buyer DOB: ${dob || "— (not collected)"}`,
         `Buyer email: ${buyerEmail || "—"}`,
         `User ID: ${userId || "—"}`,
-        `Mastering add-on: ${session.metadata?.mastering === "1" ? "Yes ($5.00)" : "No"}`,
+        `Mastering add-on: ${session.metadata?.mastering === "1" ? `Yes ($${INSTANT_MASTER_PRICE_USD.toFixed(2)})` : "No"}`,
         `Promo code: ${promoCode || "—"}`,
         `Promo discount (session): ${moneyFromCents(session.total_details?.amount_discount ?? 0)}`,
         `Total paid: ${paid}`,
@@ -429,6 +467,7 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
         text: [
           "Thanks for the pack order.",
           "",
+          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
           ...(links.length ? ["Downloads (links expire in 7 days):", ...links] : ["Downloads will follow from the studio if a file was not ready."]),
           "",
           `— ${BRAND_NAME}`,
@@ -498,6 +537,26 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
             rush: Boolean(booking?.rush),
           }),
         ).catch((err) => console.error("[owner-email:booking]", err));
+        await sendBuyerCheckoutEmail({
+          to: returnEmail,
+          subject:
+            payment === "full"
+              ? `Booking payment received · ${projectName}`
+              : `Booking deposit received · ${projectName}`,
+          lines: [
+            `Thanks — we received your ${payment === "full" ? "payment" : "50% deposit"} for ${projectName}.`,
+            "",
+            `Package: ${pack.name}`,
+            `Amount paid: ${paid}`,
+            receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
+            booking?.stems_url
+              ? "The studio has your files and will follow up at this email."
+              : "Send stems or a stereo bounce from Book Me if you have not already.",
+            `Book Me: ${getConfiguredSiteUrl()}/book`,
+          ],
+          idempotencyKey: `booking-buyer-${session.id}`,
+          logLabel: "buyer-email:booking",
+        });
       }
     } else {
       console.error("[stripe:webhook] booking not fulfilled", session.id, expected, paidCents);
