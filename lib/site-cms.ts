@@ -284,7 +284,7 @@ export const DEFAULT_FAQS: Array<{
     category: "reactions-community",
     question: "Is the Reactions map anonymous?",
     answer:
-      "Reactions: public pins appear on /react only when you opt in. Community: join on /members; Patreon has a free option. Merch: shop /merch.",
+      "Yes, your exact location stays anonymous. The map does not track or ping your device—you just type in your city and state (for example, Jacksonville, FL), and only that general area appears on /react if you opt in.",
     sort_order: 11,
   },
   {
