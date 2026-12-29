@@ -1,6 +1,15 @@
 "use client";
 
-import { Suspense, startTransition, useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Suspense,
+  startTransition,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
   ALL_BOOK_PACKAGES,
@@ -48,14 +57,21 @@ import { SalePrice } from "@/components/sale-price";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } from "@/components/ui";
 
-type TabId = "mix" | "video";
+type TabId = "mix" | "video" | "ai-master";
 type Payment = "deposit" | "full";
 
+const BOOK_TABS: { id: TabId; label: string }[] = [
+  { id: "video", label: "Video & clips" },
+  { id: "mix", label: "Mixing & mastering" },
+  { id: "ai-master", label: "Instant AI Master" },
+];
+
 function parseTab(value: string | null, masterJob?: string | null, packageId?: string | null): TabId {
+  if (value === "ai-master" || value === "aimaster" || value === "instant-ai-master") return "ai-master";
   if (value === "mix" || value === "mixing" || value === "mastering") return "mix";
   if (value === "video" || value === "clips" || value === "bundles") return "video";
-  // Instant AI Master preview lives on the mix tab; keep that query opening mix.
-  if (masterJob) return "mix";
+  // Instant AI Master checkout and email previews return with masterJob.
+  if (masterJob) return "ai-master";
   if (packageId === "full-review" || packageId === "queue-skip") return "mix";
   return "video";
 }
@@ -174,6 +190,7 @@ function BookStudioInner() {
   }, []);
 
   useEffect(() => {
+    if (tab === "ai-master") return;
     const nextDefault =
       tab === "video"
         ? (videoPackages[0] ?? VIDEO_PACKAGES[0]).id
@@ -229,7 +246,7 @@ function BookStudioInner() {
   function setTab(next: TabId) {
     const params = new URLSearchParams(searchParams.toString());
     if (next === "video") params.delete("tab");
-    else params.set("tab", "mix");
+    else params.set("tab", next);
     params.delete("package");
     const query = params.toString();
     router.replace(query ? `/book?${query}` : "/book");
@@ -338,7 +355,7 @@ function BookStudioInner() {
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
-      <section className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-7">
+      <section className="relative overflow-visible rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5 shadow-[0_0_40px_rgba(0,0,0,0.35)] backdrop-blur-xl sm:p-7">
         <div
           className="pointer-events-none absolute inset-0 bg-gradient-to-br from-[#E11D2E]/12 via-transparent to-transparent"
           aria-hidden="true"
@@ -364,37 +381,18 @@ function BookStudioInner() {
             Bundle from {money(bundleFrom)}
           </span>
         </div>
-        <div className="relative mt-6 flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={() => {
-              setTab("video");
-              window.requestAnimationFrame(() =>
-                document.getElementById("book-packages")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-              );
-            }}
-            className="inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_20px_rgba(225,29,46,0.35)]"
-          >
-            Video &amp; clips
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              setTab("mix");
-              window.requestAnimationFrame(() =>
-                document.getElementById("book-packages")?.scrollIntoView({ behavior: "smooth", block: "start" }),
-              );
-            }}
-            className="glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white"
-          >
-            Mixing &amp; mastering
-          </button>
-          <a
-            href="#book-form"
-            className="inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#CBD5E1] hover:text-[#E11D2E]"
-          >
-            Jump to form →
-          </a>
+        <div className="relative mt-6">
+          <BookServiceTabs tab={tab} onChange={setTab} />
+        </div>
+        <div className="relative mt-4 flex flex-wrap gap-3">
+          {tab !== "ai-master" ? (
+            <a
+              href="#book-form"
+              className="inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#CBD5E1] hover:text-[#E11D2E]"
+            >
+              Jump to form →
+            </a>
+          ) : null}
           <TipJarButton
             source="book"
             className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/10 px-5 py-2.5 text-sm font-semibold text-[#E11D2E] transition hover:bg-[#E11D2E]/20"
@@ -404,16 +402,35 @@ function BookStudioInner() {
 
       <div id="book-packages" className="scroll-mt-24" />
 
-      {/* Players sit under Book Me hero / tabs — above prep, cards, and form */}
+      {tab === "ai-master" ? <InstantAiMasterGate /> : null}
+
+      {/* Mix monitor sits under Book Me hero / tabs — above cards, prep, add-ons, and form */}
       {tab === "mix" ? (
         <div className="mt-8">
           <ABPlayer />
-          <InstantAiMasterGate />
         </div>
       ) : null}
 
       {tab === "mix" ? (
         <>
+          <div className="mt-6">
+            <h2 className="font-display text-lg font-semibold text-white">Mix &amp; Master</h2>
+            <div className="mt-3">
+              <MixMasterCards
+                packages={mixPackages.length ? mixPackages : [...PACKAGES, ...MIX_BUNDLE_PACKAGES]}
+                selectedId={packageId}
+                onSelect={(id) => {
+                  setPackageId(id);
+                  if (!packageOffersMixedStems(id)) setMixedStems(false);
+                  if (!packageAllowsQueueSkipAddon(id)) setQueueSkip(false);
+                  if (!packageAllowsRushTurnaround(id)) setRush(false);
+                }}
+                settings={siteSettings}
+                nowMs={nowMs}
+              />
+            </div>
+          </div>
+
           <div className="mt-8 rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 backdrop-blur-xl sm:p-5">
             <h2 className="hidden font-display text-lg font-bold tracking-[-0.02em] text-white md:block">Prep checklist</h2>
             <ul className="mt-3 hidden space-y-2 text-sm leading-6 text-secondary md:block">
@@ -447,26 +464,8 @@ function BookStudioInner() {
               </ul>
             </details>
           </div>
-
-          <div className="mt-6">
-            <h2 className="font-display text-lg font-semibold text-white">Mix &amp; Master</h2>
-            <div className="mt-3">
-              <MixMasterCards
-                packages={mixPackages.length ? mixPackages : [...PACKAGES, ...MIX_BUNDLE_PACKAGES]}
-                selectedId={packageId}
-                onSelect={(id) => {
-                  setPackageId(id);
-                  if (!packageOffersMixedStems(id)) setMixedStems(false);
-                  if (!packageAllowsQueueSkipAddon(id)) setQueueSkip(false);
-                  if (!packageAllowsRushTurnaround(id)) setRush(false);
-                }}
-                settings={siteSettings}
-                nowMs={nowMs}
-              />
-            </div>
-          </div>
         </>
-      ) : (
+      ) : tab === "video" ? (
         <>
           <div className="mt-6">
             <h3 className="mt-0 text-sm font-semibold tracking-wide text-gold uppercase">Video Clips</h3>
@@ -527,31 +526,33 @@ function BookStudioInner() {
             </div>
           </div>
         </>
-      )}
+      ) : null}
 
-      <ServicesAddons
-        queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
-        queueSkipSelected={queueSkipOn}
-        onToggleQueueSkip={() => {
-          if (!packageAllowsQueueSkipAddon(packageId)) {
-            setTab("mix");
-            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
-          }
-          setQueueSkip((current) => !current);
-        }}
-        rushSelected={rushOn}
-        onToggleRush={() => {
-          if (!packageAllowsRushTurnaround(packageId)) {
-            setTab("mix");
-            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
-          }
-          setRush((current) => !current);
-        }}
-        settings={siteSettings}
-        nowMs={nowMs}
-      />
+      {tab !== "ai-master" ? (
+        <ServicesAddons
+          queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
+          queueSkipSelected={queueSkipOn}
+          onToggleQueueSkip={() => {
+            if (!packageAllowsQueueSkipAddon(packageId)) {
+              setTab("mix");
+              setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
+            }
+            setQueueSkip((current) => !current);
+          }}
+          rushSelected={rushOn}
+          onToggleRush={() => {
+            if (!packageAllowsRushTurnaround(packageId)) {
+              setTab("mix");
+              setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
+            }
+            setRush((current) => !current);
+          }}
+          settings={siteSettings}
+          nowMs={nowMs}
+        />
+      ) : null}
 
-      {checkoutState === "success" ? (
+      {tab !== "ai-master" && checkoutState === "success" ? (
         <div className="mt-6">
           <Banner tone="ok">Checkout confirmed. Send or update your project files below.</Banner>
           {checkoutBookingId ? (
@@ -563,12 +564,13 @@ function BookStudioInner() {
           ) : null}
         </div>
       ) : null}
-      {checkoutState === "cancel" ? (
+      {tab !== "ai-master" && checkoutState === "cancel" ? (
         <div className="mt-6">
           <Banner tone="error">Checkout was cancelled. You can submit the booking again when you are ready.</Banner>
         </div>
       ) : null}
 
+      {tab !== "ai-master" ? (
       <form id="book-form" onSubmit={onSubmit} className="mt-8 border border-line bg-panel p-4 sm:p-5">
         <h2 className="font-display text-xl font-semibold text-foreground">Book a session</h2>
         <p className="mt-1 text-sm text-muted">
@@ -886,6 +888,70 @@ function BookStudioInner() {
           </div>
         ) : null}
       </form>
+      ) : null}
+    </div>
+  );
+}
+
+function BookServiceTabs({ tab, onChange }: { tab: TabId; onChange: (next: TabId) => void }) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const buttonRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+  const [pill, setPill] = useState({ left: 0, width: 0, ready: false });
+
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const active = buttonRefs.current[tab];
+    if (!list || !active) return;
+
+    const measure = () => {
+      setPill({
+        left: active.offsetLeft,
+        width: active.offsetWidth,
+        ready: true,
+      });
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(list);
+    observer.observe(active);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, [tab]);
+
+  return (
+    <div ref={listRef} className="book-subtabs" role="tablist" aria-label="Book Me services">
+      <span
+        className="book-subtab-pill"
+        aria-hidden="true"
+        style={{
+          width: pill.width,
+          transform: `translateX(${pill.left}px)`,
+          opacity: pill.ready ? 1 : 0,
+        }}
+      />
+      {BOOK_TABS.map((item) => {
+        const active = item.id === tab;
+        return (
+          <button
+            key={item.id}
+            ref={(node) => {
+              buttonRefs.current[item.id] = node;
+            }}
+            type="button"
+            role="tab"
+            aria-selected={active}
+            id={`book-tab-${item.id}`}
+            className="book-subtab"
+            onClick={() => onChange(item.id)}
+          >
+            {item.label}
+          </button>
+        );
+      })}
     </div>
   );
 }

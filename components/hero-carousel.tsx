@@ -47,7 +47,7 @@ const SLIDES: HeroSlide[] = [
     copyMobile: "Mastering Only $65 · Full Album $2,000",
     image: "/images/hero/mix-master.jpg",
     primary: { label: "Book Studio", href: "/book?tab=mix" },
-    secondary: { label: "Try $5 AI Master", href: "/book?tab=mix" },
+    secondary: { label: "Try $5 AI Master", href: "/book?tab=ai-master" },
   },
   {
     id: "beats",
