@@ -274,37 +274,98 @@ export const LICENSES: Array<{
   },
 ];
 
+const MIXED_STEMS_ADDON = "Individual mixed stems available as a paid add-on.";
+const MIX_BUNDLE_NOTE = "Same project — redeem within 90 days.";
+
+function mixIncluded(lines: {
+  send: string;
+  delivery: string;
+  revisions?: string;
+  turnaround: string;
+}): string[] {
+  return [
+    `What to send: ${lines.send}`,
+    `Delivery ZIP via email: ${lines.delivery}`,
+    `Revisions: ${lines.revisions ?? "2–3 revisions per track."}`,
+    `Turnaround: ${lines.turnaround}`,
+  ];
+}
+
+/** Book Me Mix & Master card order. Keep stable ids for bookings / Stripe. */
+export const MIX_MASTER_CARD_IDS = ["stereo", "vocal", "full-mix", "stem", "album"] as const;
+
+const MIX_BUNDLE_PARENT: Record<string, string> = {
+  "stereo-3": "stereo",
+  "stereo-5": "stereo",
+  "vocal-3": "vocal",
+  "vocal-5": "vocal",
+  "full-mix-3": "full-mix",
+  "full-mix-5": "full-mix",
+  "stem-3": "stem",
+  "stem-5": "stem",
+};
+
 /** Intermediate Studio mix packages (editable in OCC). Keep stable ids for bookings. */
 export const PACKAGES: MixPackage[] = [
   {
     id: "stereo",
     category: "mix",
-    name: "Mastering",
+    name: "Mastering Only",
     price: 65,
     days: 2,
+    daysMax: 3,
     rush: INTERMEDIATE_RUSH_FEE,
-    summary: "Loudness, tone, and a clean master on a finished stereo mix.",
-    includes: ["Stereo WAV in (24-bit preferred)", "Mastered WAV out", "2–3 revisions"],
+    summary: "Final loudness & polish on a finished stereo mix.",
+    includes: mixIncluded({
+      send: "finished stereo WAV (no clipping, ~-6dB headroom recommended).",
+      delivery: "final mastered WAV + 320kbps MP3.",
+      turnaround: "2–3 business days.",
+    }),
   },
   {
     id: "vocal",
     category: "mix",
     name: "Vocal Mix",
     price: 125,
-    days: 4,
+    days: 3,
+    daysMax: 5,
     rush: INTERMEDIATE_RUSH_FEE,
-    summary: "Lead vocal production over your beat, then a finished master.",
-    includes: ["Vocal balance and effects", "Mastered stereo WAV", "2–3 revisions"],
+    summary: "Vocals mixed over a 2-track beat (no beat stems).",
+    includes: mixIncluded({
+      send: "2-track beat + lead/ad-lib vocal tracks.",
+      delivery: `final WAV + 320kbps MP3, instrumental, and show mix. ${MIXED_STEMS_ADDON}`,
+      turnaround: "3–5 business days.",
+    }),
+  },
+  {
+    id: "full-mix",
+    category: "mix",
+    name: "Full Mix Only",
+    price: 175,
+    days: 5,
+    daysMax: 7,
+    rush: INTERMEDIATE_RUSH_FEE,
+    summary: "Full multitrack mix (vocals + beat stems), no master.",
+    includes: mixIncluded({
+      send: "full tracked-out stems (vocals + beat stems).",
+      delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+      turnaround: "5–7 business days.",
+    }),
   },
   {
     id: "stem",
     category: "mix",
-    name: "Full Mix+Master",
+    name: "Full Mix + Master",
     price: 225,
-    days: 7,
+    days: 5,
+    daysMax: 7,
     rush: INTERMEDIATE_RUSH_FEE,
-    summary: "A full mix from stems (Pro Tools–friendly WAVs), printed and mastered for release.",
-    includes: ["Stem session mix", "Mastered WAV print", "2–3 revisions"],
+    summary: "Full multitrack mix + final master.",
+    includes: mixIncluded({
+      send: "full tracked-out stems (vocals + beat stems).",
+      delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+      turnaround: "5–7 business days.",
+    }),
   },
   {
     id: "queue-skip",
@@ -332,16 +393,174 @@ export const PACKAGES: MixPackage[] = [
     name: "Full Album Mix & Master",
     price: 2000,
     days: 21,
+    daysMax: 28,
     rush: 350,
-    summary: "Full album / project mix and master from stems — priced for a complete body of work.",
-    includes: [
-      "Album / project stem mix",
-      "Mastered WAV print per track",
-      "Consistent loudness across the project",
-      "2–3 revision rounds",
-    ],
+    summary: "Full project (10+ tracks) mixed & mastered.",
+    includes: mixIncluded({
+      send: "full tracked-out stems (vocals + beat stems) for the full project (10+ tracks).",
+      delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+      revisions: "2–3 revisions per track.",
+      turnaround: "3–4 weeks, schedule confirmed after files arrive.",
+    }),
   },
 ];
+
+function mixBundlePackage(input: {
+  id: string;
+  parentName: string;
+  tracks: 3 | 5;
+  price: number;
+  save: number;
+  percent: number;
+  send: string;
+  delivery: string;
+}): MixPackage {
+  const packLabel = input.tracks === 3 ? "3-Track Pack" : "5-Track EP";
+  return {
+    id: input.id,
+    category: "mix",
+    name: `${input.parentName} · ${packLabel}`,
+    price: input.price,
+    days: 7,
+    daysMax: 14,
+    rush: INTERMEDIATE_RUSH_FEE,
+    summary: `${packLabel} for ${input.parentName}. Save $${input.save} (${input.percent}% off). ${MIX_BUNDLE_NOTE}`,
+    includes: mixIncluded({
+      send: input.send,
+      delivery: input.delivery,
+      turnaround: `7–14 business days. ${MIX_BUNDLE_NOTE}`,
+    }),
+  };
+}
+
+/** 3-track / 5-track mix bundles. Editable as their own Pricing & Packages rows. */
+export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
+  mixBundlePackage({
+    id: "stereo-3",
+    parentName: "Mastering Only",
+    tracks: 3,
+    price: 165,
+    save: 30,
+    percent: 15,
+    send: "finished stereo WAV (no clipping, ~-6dB headroom recommended).",
+    delivery: "final mastered WAV + 320kbps MP3.",
+  }),
+  mixBundlePackage({
+    id: "stereo-5",
+    parentName: "Mastering Only",
+    tracks: 5,
+    price: 260,
+    save: 65,
+    percent: 20,
+    send: "finished stereo WAV (no clipping, ~-6dB headroom recommended).",
+    delivery: "final mastered WAV + 320kbps MP3.",
+  }),
+  mixBundlePackage({
+    id: "vocal-3",
+    parentName: "Vocal Mix",
+    tracks: 3,
+    price: 319,
+    save: 56,
+    percent: 15,
+    send: "2-track beat + lead/ad-lib vocal tracks.",
+    delivery: `final WAV + 320kbps MP3, instrumental, and show mix. ${MIXED_STEMS_ADDON}`,
+  }),
+  mixBundlePackage({
+    id: "vocal-5",
+    parentName: "Vocal Mix",
+    tracks: 5,
+    price: 500,
+    save: 125,
+    percent: 20,
+    send: "2-track beat + lead/ad-lib vocal tracks.",
+    delivery: `final WAV + 320kbps MP3, instrumental, and show mix. ${MIXED_STEMS_ADDON}`,
+  }),
+  mixBundlePackage({
+    id: "full-mix-3",
+    parentName: "Full Mix Only",
+    tracks: 3,
+    price: 446,
+    save: 79,
+    percent: 15,
+    send: "full tracked-out stems (vocals + beat stems).",
+    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+  }),
+  mixBundlePackage({
+    id: "full-mix-5",
+    parentName: "Full Mix Only",
+    tracks: 5,
+    price: 700,
+    save: 175,
+    percent: 20,
+    send: "full tracked-out stems (vocals + beat stems).",
+    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+  }),
+  mixBundlePackage({
+    id: "stem-3",
+    parentName: "Full Mix + Master",
+    tracks: 3,
+    price: 574,
+    save: 101,
+    percent: 15,
+    send: "full tracked-out stems (vocals + beat stems).",
+    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+  }),
+  mixBundlePackage({
+    id: "stem-5",
+    parentName: "Full Mix + Master",
+    tracks: 5,
+    price: 900,
+    save: 225,
+    percent: 20,
+    send: "full tracked-out stems (vocals + beat stems).",
+    delivery: `final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV. ${MIXED_STEMS_ADDON}`,
+  }),
+];
+
+export const MIX_BUNDLE_NOTE_COPY = MIX_BUNDLE_NOTE;
+
+export type MixBundleChoice = {
+  tracks: 1 | 3 | 5;
+  label: string;
+  packageId: string;
+  save: number | null;
+  percent: number | null;
+};
+
+export function isMixMasterBundleId(id: string) {
+  return id in MIX_BUNDLE_PARENT;
+}
+
+export function mixMasterParentId(id: string) {
+  return MIX_BUNDLE_PARENT[id] ?? id;
+}
+
+export function mixMasterBundleChoices(parentId: string): MixBundleChoice[] {
+  if (parentId === "album" || !MIX_MASTER_CARD_IDS.includes(parentId as (typeof MIX_MASTER_CARD_IDS)[number])) {
+    return [];
+  }
+  const three = MIX_BUNDLE_PACKAGES.find((pkg) => pkg.id === `${parentId}-3`);
+  const five = MIX_BUNDLE_PACKAGES.find((pkg) => pkg.id === `${parentId}-5`);
+  const single = PACKAGES.find((pkg) => pkg.id === parentId);
+  if (!single || !three || !five) return [];
+  return [
+    { tracks: 1, label: "Single", packageId: single.id, save: null, percent: null },
+    {
+      tracks: 3,
+      label: "3-Track Pack",
+      packageId: three.id,
+      save: Math.round(single.price * 3 - three.price),
+      percent: 15,
+    },
+    {
+      tracks: 5,
+      label: "5-Track EP",
+      packageId: five.id,
+      save: Math.round(single.price * 5 - five.price),
+      percent: 20,
+    },
+  ];
+}
 
 /** Single video clip list price — packs quote savings vs this rate. */
 export const VIDEO_CLIP_SINGLE_PRICE = 14;
@@ -432,13 +651,29 @@ export const BUNDLE_PACKAGES: MixPackage[] = [
   },
 ];
 
-export const ALL_BOOK_PACKAGES: MixPackage[] = [...PACKAGES, ...VIDEO_PACKAGES, ...BUNDLE_PACKAGES];
+export const ALL_BOOK_PACKAGES: MixPackage[] = [
+  ...PACKAGES,
+  ...MIX_BUNDLE_PACKAGES,
+  ...VIDEO_PACKAGES,
+  ...BUNDLE_PACKAGES,
+];
 
 export function packageTurnaroundLabel(pkg: MixPackage) {
   if (pkg.daysMax != null && pkg.daysMax !== pkg.days) {
     return `${pkg.days}–${pkg.daysMax} days`;
   }
   return `${pkg.days} ${pkg.days === 1 ? "day" : "days"}`;
+}
+
+/** Mix & Master card / booking labels. Video packages keep packageTurnaroundLabel. */
+export function mixMasterTurnaroundLabel(pkg: MixPackage) {
+  if (pkg.id === "album") return "3–4 weeks";
+  if (isMixMasterBundleId(pkg.id)) return "7–14 business days";
+  if (MIX_MASTER_CARD_IDS.includes(pkg.id as (typeof MIX_MASTER_CARD_IDS)[number])) {
+    if (pkg.daysMax != null && pkg.daysMax !== pkg.days) return `${pkg.days}–${pkg.daysMax} business days`;
+    return `${pkg.days} business days`;
+  }
+  return packageTurnaroundLabel(pkg);
 }
 
 export function packageQuotedPriceCents(

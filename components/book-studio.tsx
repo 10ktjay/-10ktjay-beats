@@ -8,10 +8,14 @@ import {
   BUNDLE_PACKAGES,
   CLIP_PACKAGES,
   EXTRA_REVISION_FEE,
+  MIX_BUNDLE_PACKAGES,
+  MIX_MASTER_CARD_IDS,
   PACKAGES,
   STUDIO_EMAIL,
   VIDEO_PACKAGES,
   clipPackSaveVsSingles,
+  isMixMasterBundleId,
+  mixMasterTurnaroundLabel,
   packageById,
   packageNeedsStems,
   packageTurnaroundLabel,
@@ -22,6 +26,7 @@ import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { MixPackage } from "@/lib/types";
 import { ABPlayer } from "@/components/ab-player";
 import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
+import { MixMasterCards } from "@/components/mix-master-cards";
 import { PackageComparison } from "@/components/package-comparison";
 import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
@@ -152,11 +157,19 @@ function BookStudioInner() {
   const dateWarning = dateInsideWindow(date, selected.days, rush, nowMs);
 
   const catalog = useMemo(() => {
-    if (tab === "mix") return mixPackages.length ? mixPackages : PACKAGES;
+    if (tab === "mix") {
+      const source = mixPackages.length ? mixPackages : [...PACKAGES, ...MIX_BUNDLE_PACKAGES];
+      const cards = MIX_MASTER_CARD_IDS.map((id) => source.find((pkg) => pkg.id === id)).filter(
+        (pkg): pkg is MixPackage => Boolean(pkg),
+      );
+      const selectedBundle = source.find((pkg) => pkg.id === packageId && isMixMasterBundleId(pkg.id));
+      const extras = source.filter((pkg) => pkg.id === "queue-skip" || pkg.id === "full-review");
+      return [...cards, ...(selectedBundle ? [selectedBundle] : []), ...extras];
+    }
     const video = videoPackages.length ? videoPackages : VIDEO_PACKAGES;
     const bundles = bundlePackages.length ? bundlePackages : BUNDLE_PACKAGES;
     return [...video, ...bundles];
-  }, [tab, mixPackages, videoPackages, bundlePackages]);
+  }, [tab, mixPackages, videoPackages, bundlePackages, packageId]);
 
   function setTab(next: TabId) {
     const params = new URLSearchParams(searchParams.toString());
@@ -384,7 +397,11 @@ function BookStudioInner() {
       <div className="mt-8 grid gap-6 lg:grid-cols-[minmax(0,1.15fr)_minmax(16rem,0.85fr)] lg:items-start">
         <Reveal delayMs={40}>
           <PackageComparison
-            mixItems={(mixPackages.length ? mixPackages : PACKAGES).slice(0, 3)}
+            mixItems={MIX_MASTER_CARD_IDS.map(
+              (id) =>
+                (mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === id) ??
+                PACKAGES.find((pkg) => pkg.id === id),
+            ).filter((pkg): pkg is MixPackage => Boolean(pkg))}
             clipItems={clipPackages.length ? clipPackages : CLIP_PACKAGES}
             selectedId={packageId}
             onSelect={(id) => {
@@ -414,9 +431,10 @@ function BookStudioInner() {
                 WeTransfer link.
               </li>
               <li>
-                Turnaround: Mastering 2 days, Vocal Mix 4 days, Full Mix+Master 7 days, Full Review 3 days, Full Album
-                Mix &amp; Master 21 days. Intermediate rush is +{money(50)}; Extra revision +{money(EXTRA_REVISION_FEE)}.
-                Packages include 2–3 revisions.
+                Turnaround: Mastering Only 2–3 business days, Vocal Mix 3–5 business days, Full Mix Only and Full Mix +
+                Master 5–7 business days, 3-Track / 5-Track bundles 7–14 business days, Full Album Mix &amp; Master 3–4
+                weeks. Intermediate rush is +{money(50)}; Extra revision +{money(EXTRA_REVISION_FEE)}. Packages include
+                2–3 revisions.
               </li>
             </ul>
             <details className="md:hidden">
@@ -426,20 +444,34 @@ function BookStudioInner() {
               <ul className="mt-3 space-y-2 text-sm leading-6 text-secondary">
                 <li>Export 24-bit WAV stems or a stereo bounce, then zip or share a download link.</li>
                 <li>
-                  Mastering 2 days · Vocal Mix 4 days · Mix+Master 7 days. Rush +{money(50)}.
+                  Mastering Only 2–3 business days · Vocal Mix 3–5 · Full Mix 5–7. Rush +{money(50)}.
                 </li>
               </ul>
             </details>
           </div>
 
           <div className="mt-6">
-            <PackageTable
-              items={mixPackages.length ? mixPackages : PACKAGES}
-              selectedId={packageId}
-              onSelect={setPackageId}
-              settings={siteSettings}
-              nowMs={nowMs}
-            />
+            <h2 className="font-display text-lg font-semibold text-white">Mix &amp; Master</h2>
+            <div className="mt-3">
+              <MixMasterCards
+                packages={mixPackages.length ? mixPackages : [...PACKAGES, ...MIX_BUNDLE_PACKAGES]}
+                selectedId={packageId}
+                onSelect={setPackageId}
+                settings={siteSettings}
+                nowMs={nowMs}
+              />
+            </div>
+            <div className="mt-4">
+              <PackageTable
+                items={(mixPackages.length ? mixPackages : PACKAGES).filter(
+                  (pkg) => pkg.id === "queue-skip" || pkg.id === "full-review",
+                )}
+                selectedId={packageId}
+                onSelect={setPackageId}
+                settings={siteSettings}
+                nowMs={nowMs}
+              />
+            </div>
           </div>
         </>
       ) : (
@@ -565,7 +597,12 @@ function BookStudioInner() {
                 const priced = resolvePackagePrice(item, siteSettings, nowMs);
                 return (
                   <option key={item.id} value={item.id}>
-                    {item.name} · {money(priced.amount)} · {packageTurnaroundLabel(item)}
+                    {item.name} · {money(priced.amount)} ·{" "}
+                    {item.category === "mix" &&
+                    (MIX_MASTER_CARD_IDS.includes(item.id as (typeof MIX_MASTER_CARD_IDS)[number]) ||
+                      isMixMasterBundleId(item.id))
+                      ? mixMasterTurnaroundLabel(item)
+                      : packageTurnaroundLabel(item)}
                   </option>
                 );
               })}
@@ -604,7 +641,13 @@ function BookStudioInner() {
           />
           <span>
             Rush this project. Adds <span className={moneyClassName}>{money(selected.rush)}</span> on top of{" "}
-            {selected.name}. Standard turnaround is {packageTurnaroundLabel(selected)}.
+            {selected.name}. Standard turnaround is{" "}
+            {selected.category === "mix" &&
+            (MIX_MASTER_CARD_IDS.includes(selected.id as (typeof MIX_MASTER_CARD_IDS)[number]) ||
+              isMixMasterBundleId(selected.id))
+              ? mixMasterTurnaroundLabel(selected)
+              : packageTurnaroundLabel(selected)}
+            .
           </span>
         </label>
         <label className="mt-3 flex items-start gap-3 text-sm text-secondary">

@@ -34,6 +34,8 @@ export async function ensureCmsSeeded(admin: SupabaseClient) {
       sort_order: pkg.sort_order,
     }));
     await admin.from("service_packages").upsert(rows, { onConflict: "id" });
+  } else {
+    await ensureMissingCatalogPackages(admin);
   }
 
   const { data: settingsRow } = await admin.from("site_settings").select("id,settings").eq("id", "main").maybeSingle();
@@ -102,6 +104,47 @@ export async function ensureCmsSeeded(admin: SupabaseClient) {
   }
 }
 
+const MIX_MASTER_ENSURE_IDS = new Set([
+  "full-mix",
+  "stereo-3",
+  "stereo-5",
+  "vocal-3",
+  "vocal-5",
+  "full-mix-3",
+  "full-mix-5",
+  "stem-3",
+  "stem-5",
+]);
+
+function catalogPackageRow(pkg: ReturnType<typeof packagesFromStatic>[number]) {
+  return {
+    id: pkg.id,
+    category: pkg.category,
+    name: pkg.name,
+    summary: pkg.summary,
+    includes: pkg.includes,
+    price: pkg.price,
+    days: pkg.days,
+    days_max: pkg.daysMax ?? null,
+    rush: pkg.rush,
+    is_popular: pkg.is_popular,
+    is_active: true,
+    sort_order: pkg.sort_order,
+  };
+}
+
+/** Insert Full Mix Only and mix bundle rows when they are missing. Never overwrite existing prices. */
+export async function ensureMissingCatalogPackages(admin: SupabaseClient) {
+  const { data, error } = await admin.from("service_packages").select("id");
+  if (error) return;
+  const have = new Set((data ?? []).map((row) => String((row as { id: string }).id)));
+  const missing = packagesFromStatic()
+    .filter((pkg) => MIX_MASTER_ENSURE_IDS.has(pkg.id) && !have.has(pkg.id))
+    .map(catalogPackageRow);
+  if (!missing.length) return;
+  await admin.from("service_packages").upsert(missing, { onConflict: "id", ignoreDuplicates: true });
+}
+
 export async function loadPackages(admin: SupabaseClient, activeOnly = false): Promise<ServicePackageRow[]> {
   let query = admin.from("service_packages").select("*").order("sort_order", { ascending: true });
   if (activeOnly) query = query.eq("is_active", true);
@@ -109,7 +152,12 @@ export async function loadPackages(admin: SupabaseClient, activeOnly = false): P
   if (error || !data?.length) {
     return packagesFromStatic().filter((pkg) => (activeOnly ? pkg.is_active : true));
   }
-  return data.map((row) => mapPackageRow(row as Record<string, unknown>));
+  const rows = data.map((row) => mapPackageRow(row as Record<string, unknown>));
+  const have = new Set(rows.map((row) => row.id));
+  const missing = packagesFromStatic().filter(
+    (pkg) => MIX_MASTER_ENSURE_IDS.has(pkg.id) && !have.has(pkg.id) && (!activeOnly || pkg.is_active),
+  );
+  return [...rows, ...missing];
 }
 
 export async function loadSettings(admin: SupabaseClient): Promise<SiteSettings> {

@@ -18,6 +18,40 @@ type Props = {
   variant?: "book" | "home";
 };
 
+/** Homepage compare stays on the previous three mix rows so Book Me card copy can change independently. */
+const HOME_MIX_COMPARE: MixPackage[] = [
+  {
+    id: "stereo",
+    category: "mix",
+    name: "Mastering",
+    price: 65,
+    days: 2,
+    rush: 50,
+    summary: "Loudness, tone, and a clean master on a finished stereo mix.",
+    includes: ["Stereo WAV in (24-bit preferred)", "Mastered WAV out", "2–3 revisions"],
+  },
+  {
+    id: "vocal",
+    category: "mix",
+    name: "Vocal Mix",
+    price: 125,
+    days: 4,
+    rush: 50,
+    summary: "Lead vocal production over your beat, then a finished master.",
+    includes: ["Vocal balance and effects", "Mastered stereo WAV", "2–3 revisions"],
+  },
+  {
+    id: "stem",
+    category: "mix",
+    name: "Full Mix+Master",
+    price: 225,
+    days: 7,
+    rush: 50,
+    summary: "A full mix from stems (Pro Tools–friendly WAVs), printed and mastered for release.",
+    includes: ["Stem session mix", "Mastered WAV print", "2–3 revisions"],
+  },
+];
+
 const HOME_VIDEO_EDITING: MixPackage = {
   ...(VIDEO_PACKAGES.find((item) => item.id === "edit-grade") ?? {
     id: "edit-grade",
@@ -34,13 +68,14 @@ const HOME_VIDEO_EDITING: MixPackage = {
 
 /** Side-by-side mix vs clip package hierarchy above the booking form. */
 export function PackageComparison({
-  mixItems = PACKAGES.slice(0, 3),
+  mixItems,
   clipItems,
   selectedId,
   onSelect,
   variant = "book",
 }: Props) {
   const home = variant === "home";
+  const leftItems = mixItems ?? (home ? HOME_MIX_COMPARE : PACKAGES.slice(0, 3));
   const rightItems = clipItems ?? (home ? [HOME_VIDEO_EDITING, ...CLIP_PACKAGES] : CLIP_PACKAGES);
 
   return (
@@ -62,7 +97,7 @@ export function PackageComparison({
       <div className="grid gap-4 lg:grid-cols-2">
         <CompareColumn
           eyebrow="Mixing & Mastering"
-          items={mixItems}
+          items={leftItems}
           selectedId={selectedId}
           onSelect={onSelect}
         />
