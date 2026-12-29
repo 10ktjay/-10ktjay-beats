@@ -460,8 +460,8 @@ function BookStudioInner() {
                 Studio, Ableton Live, Logic Pro, Studio One, or Cubase.
               </li>
               <li>
-                Name files clearly (Lead Vox, Adlibs, Kick, 808, etc.) and zip them, or share a Google Drive / Dropbox /
-                WeTransfer link.
+                Name files clearly (Lead Vox, Adlibs, Kick, 808, etc.) and zip them (recommended), or share a Google Drive /
+                Dropbox / WeTransfer link.
               </li>
               <li>
                 Turnaround: Mastering Only 2–3 business days, Vocal Mix 3–5 business days, Full Mix Only and Full Mix +
