@@ -274,7 +274,7 @@ export const LICENSES: Array<{
   },
 ];
 
-const MIX_BUNDLE_NOTE = "Same project — redeem within 90 days.";
+const MIX_BUNDLE_NOTE = "Same project — redeem within 30 days.";
 
 /** Individual mixed stems, priced per track on eligible mix packages. */
 export const MIXED_STEMS_FEE_PER_TRACK = 35;
@@ -380,9 +380,14 @@ export const PACKAGES: MixPackage[] = [
     name: "Queue Skip",
     price: 30,
     days: 1,
-    rush: INTERMEDIATE_RUSH_FEE,
-    summary: "Jump the Listen & React / studio intake queue for faster pickup.",
-    includes: ["Priority intake", "Same-day queue bump when available", "Reference link or notes"],
+    rush: 0,
+    summary:
+      "Priority intake. Moves files to the front of the intake queue when a slot opens. Does not shorten the turnaround clock on its own.",
+    includes: [
+      "Priority intake",
+      "Moves files to the front of the intake queue when a slot opens",
+      "Does not shorten the turnaround clock on its own",
+    ],
   },
   {
     id: "full-review",
@@ -723,8 +728,19 @@ export function visiblePackageIncludes(lines: string[] | undefined) {
 export function packageRushLines(standardLabel: string, rushFee: number) {
   return {
     standard: `Standard: ${standardLabel}`,
-    rush: `Rush: (+$${rushFee.toFixed(2)})`,
+    rush: rushFee > 0 ? `Rush: (+$${rushFee.toFixed(2)})` : "",
   };
+}
+
+export const QUEUE_SKIP_COPY =
+  "Priority intake. Moves files to the front of the intake queue when a slot opens. Does not shorten the turnaround clock on its own.";
+
+export const RUSH_TURNAROUND_COPY =
+  "Separate add-on. Expedited delivery clock on eligible packages (+$50.00 on qualifying tiers; Full Album Mix & Master +$350.00). Separate from Queue Skip. Select both for front-of-line intake and faster delivery.";
+
+/** Queue Skip is intake-only. Rush Turnaround is a separate add-on on eligible packages. */
+export function packageAllowsRushTurnaround(packageId: string) {
+  return packageId !== "queue-skip";
 }
 
 export function packageQuotedPriceCents(

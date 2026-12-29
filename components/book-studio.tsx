@@ -11,6 +11,8 @@ import {
   MIX_MASTER_CARD_IDS,
   MIXED_STEMS_FEE_PER_TRACK,
   PACKAGES,
+  QUEUE_SKIP_COPY,
+  RUSH_TURNAROUND_COPY,
   SERVICE_BOOKING_COPY,
   STUDIO_EMAIL,
   VIDEO_PACKAGES,
@@ -18,6 +20,7 @@ import {
   isMixMasterBundleId,
   mixMasterTurnaroundLabel,
   mixedStemsFeeDollars,
+  packageAllowsRushTurnaround,
   packageById,
   packageOffersMixedStems,
   packageRushLines,
@@ -39,9 +42,7 @@ import { useAuth } from "@/components/auth-provider";
 import { BookingFilesForm } from "@/components/booking-files-form";
 import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
 import { MixMasterCards } from "@/components/mix-master-cards";
-import { Reveal } from "@/components/reveal";
 import { SalePrice } from "@/components/sale-price";
-import { StudioShowcase } from "@/components/studio-showcase";
 import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } from "@/components/ui";
@@ -142,7 +143,16 @@ function BookStudioInner() {
         settings?: SiteSettings;
       }) => {
         if (!active || !data?.ok) return;
-        if (data.packages?.length) setLivePackages(data.packages);
+        if (data.packages?.length) {
+          setLivePackages(
+            data.packages.map((pkg) => ({
+              ...pkg,
+              rush: pkg.id === "queue-skip" ? 0 : pkg.rush,
+              summary: pkg.summary.replaceAll("90 days", "30 days"),
+              includes: pkg.includes.map((line) => line.replaceAll("90 days", "30 days")),
+            })),
+          );
+        }
         if (data.popularIds?.length) setPopularIds(data.popularIds);
         if (data.settings) {
           setSiteSettings({ ...DEFAULT_SITE_SETTINGS, ...data.settings });
@@ -173,7 +183,9 @@ function BookStudioInner() {
     livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
   const isMix = selected.category === "mix";
   const needsFiles = packageNeedsClientFiles(selected);
-  const rushFee = rush ? selected.rush : 0;
+  const rushAllowed = packageAllowsRushTurnaround(selected.id);
+  const rushOn = rushAllowed && rush;
+  const rushFee = rushOn ? selected.rush : 0;
   const extraRevisionFee = extraRevision ? EXTRA_REVISION_FEE : 0;
   const stemsOffered = packageOffersMixedStems(selected.id);
   const stemsSelected = stemsOffered && mixedStems;
@@ -181,7 +193,7 @@ function BookStudioInner() {
   const selectedPriced = resolvePackagePrice(selected, siteSettings, nowMs);
   const total = selectedPriced.amount + rushFee + extraRevisionFee + stemsFee;
   const due = payment === "full" ? total : total / 2;
-  const dateWarning = dateInsideWindow(date, selected.days, rush, nowMs);
+  const dateWarning = dateInsideWindow(date, selected.days, rushOn, nowMs);
 
   const catalog = useMemo(() => {
     if (tab === "mix") {
@@ -264,7 +276,7 @@ function BookStudioInner() {
           projectTitle: title.trim(),
           packageId: selected.id,
           date,
-          rush,
+          rush: rushOn,
           extraRevision,
           mixedStems: stemsSelected,
           albumTracks,
@@ -396,11 +408,26 @@ function BookStudioInner() {
         </div>
       )}
 
-      <div className="mt-8 max-w-2xl">
-        <Reveal delayMs={40}>
-          <StudioShowcase />
-        </Reveal>
-      </div>
+      <ServicesAddons
+        queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
+        selectedId={packageId}
+        onSelectQueueSkip={() => {
+          setTab("mix");
+          setPackageId("queue-skip");
+          setRush(false);
+          setMixedStems(false);
+        }}
+        rushSelected={rushOn}
+        onToggleRush={() => {
+          if (!packageAllowsRushTurnaround(packageId)) {
+            setTab("mix");
+            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
+          }
+          setRush((current) => !current);
+        }}
+        settings={siteSettings}
+        nowMs={nowMs}
+      />
 
       {tab === "mix" ? (
         <>
@@ -418,8 +445,9 @@ function BookStudioInner() {
               <li>
                 Turnaround: Mastering Only 2–3 business days, Vocal Mix 3–5 business days, Full Mix Only and Full Mix +
                 Master 5–7 business days, 3-Track / 5-Track bundles 7–14 business days, Full Album Mix &amp; Master 3–4
-                weeks. Intermediate rush is +{money(50)}. Full Album rush is +{money(350)}. Extra revision +
-                {money(EXTRA_REVISION_FEE)}. Packages include 2–3 revisions.
+                weeks. Same-project 3-Track / 5-Track EP packs redeem within 30 days. Queue Skip is {money(30)} and does
+                not shorten the clock. Rush Turnaround is separate: +{money(50)} on qualifying tiers. Full Album rush is +
+                {money(350)}. Extra revision +{money(EXTRA_REVISION_FEE)}. Packages include 2–3 revisions.
               </li>
             </ul>
             <details className="md:hidden">
@@ -430,7 +458,8 @@ function BookStudioInner() {
                 <li>Export 24-bit WAV stems or a stereo bounce, then zip or share a download link.</li>
                 <li>
                   Mastering Only 2–3 business days · Vocal Mix 3–5 · Full Mix 5–7 · Full Album Mix &amp; Master 3–4
-                  weeks. Intermediate rush is +{money(50)}. Full Album rush is +{money(350)}.
+                  weeks. 3-Track / 5-Track packs redeem within 30 days. Queue Skip {money(30)} is separate from Rush
+                  Turnaround +{money(50)}. Full Album rush is +{money(350)}.
                 </li>
               </ul>
             </details>
@@ -446,15 +475,6 @@ function BookStudioInner() {
                   setPackageId(id);
                   if (!packageOffersMixedStems(id)) setMixedStems(false);
                 }}
-                settings={siteSettings}
-                nowMs={nowMs}
-              />
-            </div>
-            <div className="mt-4">
-              <PackageTable
-                items={(mixPackages.length ? mixPackages : PACKAGES).filter((pkg) => pkg.id === "queue-skip")}
-                selectedId={packageId}
-                onSelect={setPackageId}
                 settings={siteSettings}
                 nowMs={nowMs}
               />
@@ -634,24 +654,28 @@ function BookStudioInner() {
           </Field>
         </div>
 
-        <label className="mt-4 flex items-start gap-3 text-sm text-secondary">
-          <input
-            type="checkbox"
-            checked={rush}
-            onChange={(event) => setRush(event.target.checked)}
-            className="mt-1 h-4 w-4 accent-gold"
-          />
-          <span>
-            Rush this project. Adds <span className={moneyClassName}>{money(selected.rush)}</span> on top of{" "}
-            {selected.name}. Standard turnaround is{" "}
-            {selected.category === "mix" &&
-            (MIX_MASTER_CARD_IDS.includes(selected.id as (typeof MIX_MASTER_CARD_IDS)[number]) ||
-              isMixMasterBundleId(selected.id))
-              ? mixMasterTurnaroundLabel(selected)
-              : packageTurnaroundLabel(selected)}
-            .
-          </span>
-        </label>
+        {rushAllowed ? (
+          <label className="mt-4 flex items-start gap-3 text-sm text-secondary">
+            <input
+              type="checkbox"
+              checked={rush}
+              onChange={(event) => setRush(event.target.checked)}
+              className="mt-1 h-4 w-4 accent-gold"
+            />
+            <span>
+              Rush Turnaround. Adds <span className={moneyClassName}>{money(selected.rush)}</span> on top of{" "}
+              {selected.name}. This is separate from Queue Skip. Standard turnaround is{" "}
+              {selected.category === "mix" &&
+              (MIX_MASTER_CARD_IDS.includes(selected.id as (typeof MIX_MASTER_CARD_IDS)[number]) ||
+                isMixMasterBundleId(selected.id))
+                ? mixMasterTurnaroundLabel(selected)
+                : packageTurnaroundLabel(selected)}
+              .
+            </span>
+          </label>
+        ) : (
+          <p className="mt-4 text-sm text-secondary">{QUEUE_SKIP_COPY} Rush Turnaround is a separate add-on on eligible packages.</p>
+        )}
         <label className="mt-3 flex items-start gap-3 text-sm text-secondary">
           <input
             type="checkbox"
@@ -838,68 +862,65 @@ function BookStudioInner() {
   );
 }
 
-function PackageTable({
-  items,
+function ServicesAddons({
+  queueSkip,
   selectedId,
-  onSelect,
+  onSelectQueueSkip,
+  rushSelected,
+  onToggleRush,
   settings,
   nowMs,
 }: {
-  items: MixPackage[];
+  queueSkip: MixPackage | null;
   selectedId: string;
-  onSelect: (id: string) => void;
+  onSelectQueueSkip: () => void;
+  rushSelected: boolean;
+  onToggleRush: () => void;
   settings: SiteSettings;
   nowMs: number;
 }) {
+  const priced = queueSkip ? resolvePackagePrice(queueSkip, settings, nowMs) : null;
   return (
-    <div className="border border-line bg-panel">
-      <div className="border-b border-line px-4 py-3">
-        <h2 className="text-sm font-semibold text-foreground">Packages</h2>
-      </div>
-      <table className="w-full border-collapse text-sm">
-        <thead>
-          <tr className="border-b border-line-soft text-left text-xs text-muted uppercase">
-            <th className="px-4 py-2 font-semibold">Service</th>
-            <th className="px-4 py-2 font-semibold">Turnaround</th>
-            <th className="px-4 py-2 font-semibold text-right">Price</th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => {
-            const active = item.id === selectedId;
-            const priced = resolvePackagePrice(item, settings, nowMs);
-            return (
-              <tr
-                key={item.id}
-                className={cx("border-b border-line-soft last:border-b-0", active ? "bg-row-hover" : "hover:bg-row-hover")}
-              >
-                <td className="px-4 py-3">
-                  <button type="button" onClick={() => onSelect(item.id)} className="text-left">
-                    <span className={cx("block font-semibold", active ? "text-gold" : "text-foreground")}>
-                      {item.name}
-                    </span>
-                    <span className="mt-0.5 hidden text-xs text-muted md:block">{item.includes.join(" · ")}</span>
-                  </button>
-                </td>
-                <td className="px-4 py-3 text-secondary">
-                  {(() => {
-                    const rush = packageRushLines(packageTurnaroundLabel(item), item.rush);
-                    return (
-                      <>
-                        <span className="block">{rush.standard}</span>
-                        <span className="block text-xs text-muted">{rush.rush}</span>
-                      </>
-                    );
-                  })()}
-                </td>
-                <td className="px-4 py-3 text-right font-semibold text-gold">
-                  <SalePrice priced={priced} amountClassName="font-semibold text-gold" />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
+    <div className="mt-8 grid gap-3 sm:grid-cols-2">
+      <button
+        type="button"
+        onClick={onSelectQueueSkip}
+        aria-pressed={selectedId === "queue-skip"}
+        className={cx(
+          "editorial-card rounded-2xl border bg-white/[0.03] p-4 text-left backdrop-blur-xl sm:p-5",
+          selectedId === "queue-skip" ? "is-selected" : "border-white/[0.1]",
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="font-display text-base font-bold tracking-[-0.02em] text-white">Queue Skip</p>
+            <p className="mt-1 text-sm leading-5 text-[#F8FAFC]">{QUEUE_SKIP_COPY}</p>
+          </div>
+          <p className="shrink-0 font-display text-lg font-bold text-[#E11D2E]">
+            {priced ? <SalePrice priced={priced} amountClassName="font-display text-lg font-bold text-[#E11D2E]" /> : money(30)}
+          </p>
+        </div>
+      </button>
+      <button
+        type="button"
+        onClick={onToggleRush}
+        aria-pressed={rushSelected}
+        className={cx(
+          "editorial-card rounded-2xl border bg-white/[0.03] p-4 text-left backdrop-blur-xl sm:p-5",
+          rushSelected ? "is-selected" : "border-white/[0.1]",
+        )}
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="font-display text-base font-bold tracking-[-0.02em] text-white">Rush Turnaround</p>
+            <p className="mt-1 text-sm leading-5 text-[#F8FAFC]">{RUSH_TURNAROUND_COPY}</p>
+          </div>
+          <p className="shrink-0 text-right font-display text-sm font-bold text-[#E11D2E]">
+            +{money(50)}
+            <span className="mt-1 block text-xs font-semibold text-[#F8FAFC]">Album +{money(350)}</span>
+          </p>
+        </div>
+      </button>
     </div>
   );
 }

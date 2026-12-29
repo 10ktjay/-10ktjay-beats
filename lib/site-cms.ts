@@ -206,89 +206,106 @@ export const DEFAULT_FAQS: Array<{
   category: FaqCategoryId;
   sort_order: number;
 }> = [
-  // Beats & Licensing (5)
   {
     category: "beats-licensing",
     question: "What license do I need?",
-    answer: `Basic Lease (MP3) for smaller releases; Premium Lease (untagged 24-bit WAV + stems) for wider releases and DAW edits; Exclusive Rights for an exclusive instrumental license that pulls the beat from the store. Required credit “${PRODUCER_CREDIT}”. Live prices live on /beats and in OCC Pricing.`,
+    answer: `Basic Lease is MP3. Premium Lease is untagged 24-bit WAV + stems. Exclusive Rights is an exclusive instrumental license that pulls the beat from the store. Credit “${PRODUCER_CREDIT}”. Full terms are on /licensing. Confused before you buy? Use Contact.`,
     sort_order: 0,
   },
   {
     category: "beats-licensing",
     question: "Why are previews tagged and only ~45 seconds?",
     answer:
-      "Storefront listening is a tagged preview window (about 45 seconds) so you can audition the beat without unlocking full delivery. After purchase you download the untagged lease files from Your studio — not the tagged preview stream.",
+      "Storefront listening is a tagged ~45-second preview. After purchase you download the untagged lease files from Your studio, not the tagged preview stream.",
     sort_order: 1,
   },
   {
     category: "beats-licensing",
     question: "Can I upgrade my lease later?",
-    answer: `Yes. If you already hold a Basic or Premium lease on a beat that is still available, email ${STUDIO_EMAIL} with your order number to upgrade toward Premium or Exclusive. You pay the difference against the current tier price (promo/sale rules may apply). Upgrades stop once Exclusive has sold.`,
+    answer: `Yes. Email ${STUDIO_EMAIL} with your order number to upgrade toward Premium or Exclusive while the beat is still available. You pay the difference. Upgrades stop once Exclusive has sold.`,
     sort_order: 2,
   },
   {
     category: "beats-licensing",
     question: "What happens when Exclusive sells?",
     answer:
-      "Once Exclusive Rights clear, that beat is marked sold and removed from lease sale. Non-exclusive leases bought earlier remain valid under their original terms; new Basic/Premium checkouts are blocked. If you need custom paper beyond the standard exclusive license, request it before checkout.",
+      "The beat is marked sold and removed from lease sale. Earlier non-exclusive leases stay valid. New Basic/Premium checkouts are blocked.",
     sort_order: 3,
   },
   {
     category: "beats-licensing",
     question: "Do Premium and Exclusive include stems?",
     answer:
-      "Yes. Premium Lease and Exclusive Rights include tracked-out stems plus untagged 24-bit WAV. Basic Lease is MP3 only. Stems import into Pro Tools, FL Studio, Ableton, Logic, Studio One, Cubase, and similar DAWs.",
+      "Yes. Premium and Exclusive include tracked-out stems plus untagged 24-bit WAV. Basic Lease is MP3 only.",
     sort_order: 4,
   },
-  // Mixing/Mastering & Bookings (3)
   {
     category: "mixing-bookings",
     question: "How long does mixing / mastering take?",
     answer:
-      "Typical turnarounds (editable per package in OCC): Mastering ~2 days, Vocal Mix ~4 days, Full Mix+Master ~7 days, Full Review ~3 days, Full Album Mix & Master ~21 days. Rush is +$50 on Intermediate packages (listed on /book). Full Album rush is +$350.00. Video clips: Single $14, 6-Clip Pack $60, 20-Clip Pack $200 (rush +$15 / +$15 / +$40) — usually 3–7 days depending on the tier.",
+      "Mastering Only 2–3 business days, Vocal Mix 3–5, Full Mix Only and Full Mix + Master 5–7, 3-Track / 5-Track bundles 7–14, Full Album Mix & Master 3–4 weeks. Same-project 3-Track / 5-Track EP packs must be redeemed within 30 days. Queue Skip is $30.00 and does not shorten the clock. Rush Turnaround is a separate add-on: +$50.00 on qualifying tiers, Full Album Mix & Master +$350.00. Select both for front-of-line intake and faster delivery.",
     sort_order: 5,
   },
   {
     category: "mixing-bookings",
     question: "How many revisions are included?",
     answer:
-      "Intermediate Studio packages include 2–3 revision rounds (listed on each /book card). Need another pass after that? Add Extra revision (+$25) at booking, or ask before work continues. Send consolidated notes in one pass when you can — it keeps turnaround tight.",
+      "Packages include 2–3 revisions. Extra revision is +$25.00 at booking. Send notes in one pass when you can.",
     sort_order: 6,
   },
   {
     category: "mixing-bookings",
     question: "Can I book a custom beat?",
-    answer: `Yes. Use Contact or email ${STUDIO_EMAIL} with references, BPM/key targets, deadline, and budget. Custom instrumentals are quoted separately from store leases; buyer-scoped custom prices can also be set in OCC when you already have a deal.`,
+    answer: `Yes. Use Contact with references, BPM/key, deadline, and budget. Custom instrumentals are quoted separately from store leases.`,
     sort_order: 7,
   },
-  // Reactions/Map & Community (2)
+  {
+    category: "mixing-bookings",
+    question: "How should I send mix files?",
+    answer:
+      "Export 24-bit WAV stems or a stereo bounce, name files clearly (Lead Vox, Adlibs, Kick, 808, etc.) and zip them (recommended), or share a Drive / Dropbox / WeTransfer link. Individual mixed stems are +$35.00 per track and are offered only inside the booking form.",
+    sort_order: 8,
+  },
+  {
+    category: "mixing-bookings",
+    question: "What is Instant AI Master?",
+    answer:
+      "Instant AI Master is $5.00, or 1 free newsletter perk per email. It is an automated loudness pass that complements human mixing and mastering. It does not replace Book Me studio work.",
+    sort_order: 9,
+  },
+  {
+    category: "mixing-bookings",
+    question: "How do video clips and editing work?",
+    answer:
+      "Single Video Clip $14 (about 3 days), 6-Clip Pack $60 (about 5 days), 20-Clip Pack $200 (about 7 days). Visualizer / Lyric Video $175 and Video Editing $225 are about 7 days. Delivery is a download ZIP. Rush fees are listed on each /book card. Confused before you book? Use Contact.",
+    sort_order: 10,
+  },
   {
     category: "reactions-community",
     question: "Is the Reactions map anonymous?",
     answer:
-      "You control what goes public. Reactions only appear on /react when you opt into a public pin. Q&A and Stories follow the same visibility rules — hidden or deleted items never show on the map. Anyone can submit. Tory still dips into free submissions sometimes. Patreon members get first dibs and help pick what hits the stream and the voting ballot. You don't need a paid membership to join or participate — Patreon has a free option too. Everyone gets access to submit and hang out; paid members just get first dibs and priority voting. Discord: #music-beats-and-samples, #reaction-and-movie-picks, #qa-and-story-times, #anon-stories, #ballot-picks.",
-    sort_order: 8,
+      "Reactions: public pins appear on /react only when you opt in. Community: join on /members; Patreon has a free option. Merch: shop /merch.",
+    sort_order: 11,
   },
   {
     category: "reactions-community",
     question: "What is the Vault?",
     answer:
-      "Vault is the drops area for tagged tapes, freebies, and archive listens — separate from paid beat leases on /beats. Some vault items are free; others unlock with a one-off purchase. Community tiers live on Patreon, including a free option. Beat leases, mixing/mastering, and video editing bookings stay on 10kundergroundmix.com.",
-    sort_order: 9,
+      "Vault is drops, freebies, and archive listens, separate from paid beat leases on /beats.",
+    sort_order: 12,
   },
-  // Payments/Promo/Support (2)
   {
     category: "payments-support",
-    question: "Where do my files go after checkout?",
+    question: "How do I get my files after checkout?",
     answer:
-      "Right after checkout, you'll get instant access to your files on the confirmation screen and inside your Account downloads anytime. We also email you a receipt with a direct Download Your Files link—no oversized email attachments to worry about.",
-    sort_order: 10,
+      "Beat files appear on the confirmation screen and in Account downloads. Studio bookings check out with a 50% deposit or pay-in-full, then you send files from Book Me.",
+    sort_order: 13,
   },
   {
     category: "payments-support",
     question: "What is the refund policy?",
-    answer: `Beat leases are final once files are delivered. Corrupt or wrong-file replacements: email ${STUDIO_EMAIL} within 24 hours. Exclusive can be refunded only before the beat is marked sold and files are sent. Studio booking deposits follow the cancel windows on /refund-policy.`,
-    sort_order: 11,
+    answer: `Beat leases are final once files are delivered. Studio booking deposits follow /refund-policy. If you are unsure, use Contact before booking or buying.`,
+    sort_order: 14,
   },
 ];
 

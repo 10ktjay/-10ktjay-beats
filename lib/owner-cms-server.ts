@@ -221,7 +221,7 @@ async function insertFaqRows(
 }
 
 /**
- * Upsert the 12 recommended FAQs by question text.
+ * Upsert the recommended FAQs by question text.
  * Matching rows get answer/category/sort_order refreshed; missing ones append.
  * Custom questions that are not in the recommended set are left untouched.
  */
@@ -290,7 +290,7 @@ export async function insertRecommendedFaqs(
   return { inserted, updated, skipped: false };
 }
 
-/** Delete every FAQ row and insert the 12 recommended FAQs (clean storefront set). */
+/** Delete every FAQ row and insert the recommended FAQs (clean storefront set). */
 export async function replaceRecommendedFaqs(admin: SupabaseClient): Promise<{
   deleted: number;
   inserted: FaqRow[];

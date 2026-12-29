@@ -75,8 +75,10 @@ export default function LicensingPage() {
       <LegalBlock title="Mixing &amp; mastering packages">
         <p>
           Intermediate Studio: Mastering ($65), Vocal Mix ($125), Full Mix+Master ($225), Queue Skip ($30), Full Review
-          ($150), and Full Album Mix &amp; Master ($2,000) book on /book. Packages include 2–3 revisions. Intermediate
-          rush is +$50. Full Album rush is +$350.00. Extra revision is +$25. Deposit 50% or pay-in-full.
+          ($150), and Full Album Mix &amp; Master ($2,000) book on /book. Same-project 3-Track / 5-Track EP packs redeem
+          within 30 days. Packages include 2–3 revisions. Queue Skip ($30.00) is priority intake and does not shorten the
+          turnaround clock. Rush Turnaround is a separate add-on: +$50.00 on qualifying tiers. Full Album rush is
+          +$350.00. Extra revision is +$25. Deposit 50% or pay-in-full.
         </p>
       </LegalBlock>
       <LegalBlock title="Questions">

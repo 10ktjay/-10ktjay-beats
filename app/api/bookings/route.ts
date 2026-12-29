@@ -12,6 +12,7 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   clampAlbumMixedStemsTracks,
   mixedStemsFeeDollars,
+  packageAllowsRushTurnaround,
   packageById,
   packageDueTodayCents,
   packageOffersMixedStems,
@@ -76,7 +77,7 @@ export async function POST(request: Request) {
   const projectTitle = String(body.projectTitle ?? "").trim();
   const packageId = String(body.packageId ?? "").trim();
   const date = String(body.date ?? "").trim();
-  const rush = body.rush === true || body.rush === "true";
+  const rushRequested = body.rush === true || body.rush === "true";
   const extraRevision = body.extraRevision === true || body.extraRevision === "true";
   const mixedStemsRequested = body.mixedStems === true || body.mixedStems === "true";
   const albumTracks = clampAlbumMixedStemsTracks(body.albumTracks);
@@ -124,6 +125,7 @@ export async function POST(request: Request) {
     return error("Reference song/video links need to start with http:// or https://.");
   }
 
+  const rush = rushRequested && packageAllowsRushTurnaround(pack.id);
   const isMix = pack.category === "mix";
   const needsFiles = packageNeedsClientFiles(pack);
   const mediaLink = isMix ? stemLink : footageLink || stemLink;
@@ -155,6 +157,9 @@ export async function POST(request: Request) {
     const { resolvePackagePrice } = await import("@/lib/pricing");
     const priced = resolvePackagePrice(pack, siteSettings);
     packForQuote = { ...pack, price: priced.amount };
+  }
+  if (packForQuote && !packageAllowsRushTurnaround(packForQuote.id)) {
+    packForQuote = { ...packForQuote, rush: 0 };
   }
   const mixedStems = mixedStemsRequested && packageOffersMixedStems(pack.id);
   const stemsFee = mixedStemsFeeDollars(pack.id, mixedStems, albumTracks);

@@ -727,7 +727,7 @@ export function OwnerCommandCenter() {
 
   async function replaceWithRecommendedFaqs() {
     const ok = window.confirm(
-      "Replace ALL FAQs with the 12 recommended ones? This deletes every current FAQ (including custom questions) and cannot be undone from OCC.",
+      "Replace ALL FAQs with the recommended ones? This deletes every current FAQ (including custom questions) and cannot be undone from OCC.",
     );
     if (!ok) return;
     const okAgain = window.confirm("Confirm replace: wipe current FAQs and load the recommended set?");
@@ -1543,7 +1543,7 @@ export function OwnerCommandCenter() {
                   Replace with Recommended
                 </button>
                 <span className="text-xs text-[#9CA3AF]">
-                  Load upserts by question; Replace deletes all then loads the 12 categorized FAQs.
+                  Load upserts by question; Replace deletes all then loads the recommended categorized FAQs.
                 </span>
               </div>
               <ul className="space-y-3">

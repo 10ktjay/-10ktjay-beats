@@ -52,7 +52,7 @@ export function MixMasterCards({
         const expanded = Boolean(openIds[tierId]);
         const included = visiblePackageIncludes(
           active && isMixMasterBundleId(selectedId) ? pricedPackage.includes : tier.includes,
-        );
+        ).map((line) => line.replaceAll("90 days", "30 days"));
         const rush = packageRushLines(mixMasterTurnaroundLabel(pricedPackage), pricedPackage.rush);
 
         return (
