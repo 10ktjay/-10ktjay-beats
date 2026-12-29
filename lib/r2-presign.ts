@@ -32,7 +32,7 @@ export const R2_PRESIGN_MAX_BYTES: Record<R2Folder, number> = {
   vault: 2 * 1024 * 1024 * 1024,
   covers: 8 * 1024 * 1024,
   avatars: 3 * 1024 * 1024,
-  bookings: 30 * 1024 * 1024,
+  bookings: 2 * 1024 * 1024 * 1024,
   reactions: 80 * 1024 * 1024,
   misc: 80 * 1024 * 1024,
   newsletter: 2 * 1024 * 1024 * 1024,
@@ -121,6 +121,13 @@ async function authorizeFolder(folder: R2Folder): Promise<{ ok: true } | { ok: f
     return authorizeAdminR2Folder(folder);
   }
 
+  // Book Me is a public desk: guests may presign stems/footage. Rate limit still applies.
+  if (folder === "bookings") {
+    const banned = await requireUserNotBanned();
+    if (!banned.ok) return { ok: false, status: banned.status, error: banned.error };
+    return { ok: true };
+  }
+
   if (folder === "avatars" || PUBLIC_FOLDERS.has(folder)) {
     const auth = await requireSignedInUser();
     if (!auth.ok) return auth;
@@ -143,7 +150,7 @@ function validatePublicFile(folder: R2Folder, filename: string, contentType: str
   }
 
   if (folder === "bookings") {
-    // Book Me stems: audio + common transfer archives only (no HTML/scripts/executables).
+    // Book Me files: ZIP/stems/WAV/video. Direct-to-R2 only — no HTML/scripts/executables.
     const ext = filename.includes(".") ? `.${filename.split(".").pop()!.toLowerCase()}` : "";
     const mime = contentType.toLowerCase();
     const archiveExt = new Set([".zip", ".rar", ".7z"]);
@@ -158,9 +165,13 @@ function validatePublicFile(folder: R2Folder, filename: string, contentType: str
     if (archiveExt.has(ext) && (!mime || archiveMime.has(mime))) {
       return null;
     }
+    const extraAudio = new Set([".wav", ".aiff", ".aif", ".flac"]);
+    if (extraAudio.has(ext) && (!mime || mime.startsWith("audio/") || mime === "application/octet-stream")) {
+      return null;
+    }
     const safe = classifySafeUpload({ name: filename, type: contentType });
-    if (!safe.ok) {
-      return "Book Me stems must be audio (.mp3 .wav .m4a .aac .ogg) or a zip/rar/7z archive.";
+    if (!safe.ok || (safe.kind !== "audio" && safe.kind !== "video")) {
+      return "Book Me files must be ZIP/RAR/7Z, stems or WAV, or video (.mp4 .mov .webm).";
     }
     return null;
   }
@@ -234,6 +245,7 @@ export async function handleR2PresignRequest(request: Request) {
     filename,
     contentType,
     contentLength: size,
+    expiresIn: folder === "bookings" ? 60 * 60 : undefined,
   });
   if (!signed.ok) {
     return Response.json({ ok: false, error: `[presign] ${signed.error}` }, { status: 502 });

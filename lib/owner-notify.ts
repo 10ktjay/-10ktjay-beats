@@ -36,15 +36,20 @@ export function getOwnerRecipients(): string[] {
 export async function sendOwnerCopy(input: {
   subject: string;
   text: string;
+  html?: string;
   replyTo?: string;
+  /** Book Me paid/deposit/files subjects already carry the inbox prefix. */
+  skipAdminPrefix?: boolean;
 }): Promise<SendEmailResult> {
-  const subject = input.subject.startsWith("[ADMIN COPY]")
-    ? input.subject
-    : `[ADMIN COPY] ${input.subject}`;
+  const subject =
+    input.skipAdminPrefix || input.subject.startsWith("[ADMIN COPY]")
+      ? input.subject
+      : `[ADMIN COPY] ${input.subject}`;
   return sendEmail({
     to: getOwnerRecipients(),
     subject,
     text: input.text,
+    html: input.html,
     replyTo: input.replyTo,
   });
 }

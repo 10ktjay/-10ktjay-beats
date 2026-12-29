@@ -27,6 +27,8 @@ export type UploadFileOptions = {
   signal?: AbortSignal;
   /** Force multipart even under the threshold (admin testing). */
   forceMultipart?: boolean;
+  /** Book Me files use a single presigned PUT so guests never hit admin multipart routes. */
+  skipMultipart?: boolean;
 };
 
 /** Format API/R2 failures with HTTP status for user-facing banners. */
@@ -358,7 +360,8 @@ export async function uploadFileDirectToR2(
 ): Promise<DirectUploadResult> {
   throwIfAborted(options?.signal);
   const useMultipart =
-    options?.forceMultipart === true || file.size >= CLIENT_MULTIPART_THRESHOLD_BYTES;
+    options?.skipMultipart !== true &&
+    (options?.forceMultipart === true || file.size >= CLIENT_MULTIPART_THRESHOLD_BYTES);
 
   if (useMultipart) {
     return uploadMultipart(file, folder, options);

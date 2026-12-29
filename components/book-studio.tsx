@@ -17,14 +17,22 @@ import {
   isMixMasterBundleId,
   mixMasterTurnaroundLabel,
   packageById,
-  packageNeedsStems,
   packageTurnaroundLabel,
 } from "@/lib/catalog";
+import {
+  BOOKING_FILE_ACCEPT,
+  BOOKING_FILE_MAX_BYTES,
+  formatBookingBytes,
+  isAllowedBookingFilename,
+  packageNeedsClientFiles,
+} from "@/lib/booking-files";
 import { cx, isEmail, isHttpUrl, money, moneyClassName } from "@/lib/format";
 import { resolvePackagePrice } from "@/lib/pricing";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { MixPackage } from "@/lib/types";
 import { ABPlayer } from "@/components/ab-player";
+import { useAuth } from "@/components/auth-provider";
+import { BookingFilesForm } from "@/components/booking-files-form";
 import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
 import { MixMasterCards } from "@/components/mix-master-cards";
 import { PackageComparison } from "@/components/package-comparison";
@@ -57,7 +65,10 @@ export function BookStudio() {
 function BookStudioInner() {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const { user } = useAuth();
   const tab = parseTab(searchParams.get("tab"), searchParams.get("masterJob"));
+  const checkoutState = searchParams.get("checkout");
+  const checkoutBookingId = searchParams.get("booking") ?? "";
 
   const [livePackages, setLivePackages] = useState<MixPackage[]>(ALL_BOOK_PACKAGES);
   const [popularIds, setPopularIds] = useState<string[]>(["clip-6", "clip-20", "remote-drop"]);
@@ -67,6 +78,7 @@ function BookStudioInner() {
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState("");
+  const [returnEmail, setReturnEmail] = useState("");
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [rush, setRush] = useState(false);
@@ -90,6 +102,10 @@ function BookStudioInner() {
       setNowMs(Date.now());
     });
   }, []);
+
+  const signedInEmail = user?.email ?? "";
+  const emailValue = email || signedInEmail;
+  const returnEmailValue = returnEmail || emailValue;
 
   const mixPackages = useMemo(
     () => livePackages.filter((pkg) => pkg.category === "mix"),
@@ -148,7 +164,7 @@ function BookStudioInner() {
   const selected =
     livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
   const isMix = selected.category === "mix";
-  const needsStems = packageNeedsStems(selected);
+  const needsFiles = packageNeedsClientFiles(selected);
   const rushFee = rush ? selected.rush : 0;
   const extraRevisionFee = extraRevision ? EXTRA_REVISION_FEE : 0;
   const selectedPriced = resolvePackagePrice(selected, siteSettings, nowMs);
@@ -185,25 +201,26 @@ function BookStudioInner() {
     setSuccess("");
     if (name.trim().length < 2) return setError("Add the client's full legal name.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return setError("Add the client's date of birth.");
-    if (!isEmail(email)) return setError("Add a valid email.");
-    if (title.trim().length < 2) return setError("Add a project title.");
+    if (!isEmail(emailValue)) return setError("Add a valid email.");
+    if (!isEmail(returnEmailValue)) return setError("Add a valid client return email.");
+    if (title.trim().length < 2) return setError("Add a project / track name.");
     if (!date) return setError("Pick the date you want delivery.");
     if (reference.trim() && !isHttpUrl(reference)) {
       return setError("Reference song/video links need to start with http:// or https://.");
     }
 
-    if (isMix && needsStems) {
-      const link = stemLink.trim();
-      if (!file && !link) return setError("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
-      if (link && !isHttpUrl(link)) return setError("The stem link needs to start with http:// or https://.");
-      if (file && file.size > 30 * 1024 * 1024) {
-        return setError("That file is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.");
+    if (needsFiles) {
+      const link = (isMix ? stemLink : footageLink || stemLink).trim();
+      if (!file && !link) {
+        return setError("Upload a ZIP, stems, WAV, or video file, or paste a Google Drive, Dropbox, or WeTransfer link.");
       }
-    } else if (!isMix) {
-      if (!footageLink.trim()) {
-        return setError("Add a footage link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
+      if (link && !isHttpUrl(link)) return setError("The file link needs to start with http:// or https://.");
+      if (file && !isAllowedBookingFilename(file.name)) {
+        return setError("Use ZIP/RAR/7Z, stems or WAV, or video (.mp4 .mov .webm).");
       }
-      if (!isHttpUrl(footageLink.trim())) return setError("Footage links need to start with http:// or https://.");
+      if (file && file.size > BOOKING_FILE_MAX_BYTES) {
+        return setError("That file is over 2 GB. Send a Drive, Dropbox, or WeTransfer link instead.");
+      }
     }
 
     if (!rightsCleared) {
@@ -217,8 +234,8 @@ function BookStudioInner() {
       let stemUrl: string | undefined;
       let stemName: string | undefined;
       let stemSize: number | undefined;
-      if (isMix && needsStems && file) {
-        const uploaded = await uploadFileDirectToR2(file, "bookings");
+      if (needsFiles && file) {
+        const uploaded = await uploadFileDirectToR2(file, "bookings", { skipMultipart: true });
         stemKey = uploaded.key;
         stemUrl = uploaded.url;
         stemName = file.name;
@@ -231,7 +248,8 @@ function BookStudioInner() {
         body: JSON.stringify({
           name: name.trim(),
           dob,
-          email: email.trim(),
+          email: emailValue.trim(),
+          returnEmail: returnEmailValue.trim(),
           projectTitle: title.trim(),
           packageId: selected.id,
           date,
@@ -240,7 +258,7 @@ function BookStudioInner() {
           referenceUrl: reference.trim(),
           mixNotes: isMix ? mixNotes.trim() : "",
           editingNotes: isMix ? "" : editingNotes.trim(),
-          stemLink: isMix && needsStems ? stemLink.trim() : "",
+          stemLink: isMix && needsFiles ? stemLink.trim() : "",
           footageLink: isMix ? "" : footageLink.trim(),
           payment,
           rightsCleared: true,
@@ -288,8 +306,8 @@ function BookStudioInner() {
           Book Me
         </h1>
         <p className="relative mt-3 hidden max-w-2xl text-sm leading-6 text-[#E5E7EB] sm:text-base md:block">
-          Flat-rate mix &amp; master, video clips, and video editing. Pick a package, send stems or footage,
-          pay 50% deposit or in full — no on-location shoots.
+          Mix &amp; master, video clips, and video editing at flat rates. Pick a package, send your files, and
+          lock it in with a 50% deposit or full payment.
         </p>
         <p className="relative mt-2 max-w-2xl truncate text-sm leading-6 text-[#E5E7EB] md:hidden">
           Flat rates · mix from {money(mixFrom)} · clips from {money(clipFrom)}
@@ -549,6 +567,24 @@ function BookStudioInner() {
         </>
       )}
 
+      {checkoutState === "success" ? (
+        <div className="mt-6">
+          <Banner tone="ok">Checkout confirmed. Send or update your project files below.</Banner>
+          {checkoutBookingId ? (
+            <BookingFilesForm
+              bookingId={checkoutBookingId}
+              defaultEmail={returnEmailValue}
+              defaultProject={title}
+            />
+          ) : null}
+        </div>
+      ) : null}
+      {checkoutState === "cancel" ? (
+        <div className="mt-6">
+          <Banner tone="error">Checkout was cancelled. You can submit the booking again when you are ready.</Banner>
+        </div>
+      ) : null}
+
       <form id="book-form" onSubmit={onSubmit} className="mt-8 border border-line bg-panel p-4 sm:p-5">
         <h2 className="font-display text-xl font-semibold text-foreground">Book a session</h2>
         <p className="mt-1 text-sm text-muted">
@@ -577,13 +613,26 @@ function BookStudioInner() {
             <input
               id="client-email"
               type="email"
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
+              value={emailValue}
+              onChange={(event) => {
+                setEmail(event.target.value);
+                if (!returnEmail || returnEmail === emailValue) setReturnEmail(event.target.value);
+              }}
               autoComplete="email"
               className={inputClass}
             />
           </Field>
-          <Field label="Project title" htmlFor="project-title">
+          <Field label="Client Return Email" htmlFor="client-return-email" hint="Owner replies go here. Pre-filled when you are signed in.">
+            <input
+              id="client-return-email"
+              type="email"
+              value={returnEmailValue}
+              onChange={(event) => setReturnEmail(event.target.value)}
+              autoComplete="email"
+              className={inputClass}
+            />
+          </Field>
+          <Field label="Project / Track Name" htmlFor="project-title">
             <input id="project-title" value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} />
           </Field>
           <Field label="Package" htmlFor="package-select">
@@ -688,25 +737,26 @@ function BookStudioInner() {
               />
             </Field>
           )}
-          {isMix && needsStems ? (
+          {needsFiles ? (
             <div className="space-y-4">
               <Field
-                label="Stem upload"
+                label="File upload"
                 htmlFor="stem-upload"
-                hint="Prefer 24-bit WAV / ZIP. MP3, AIFF, and FLAC also accepted up to 30 MB."
+                hint={`ZIP, stems, WAV, or video. Direct upload up to ${formatBookingBytes(BOOKING_FILE_MAX_BYTES)}. Large files never go through email.`}
               >
                 <input
                   id="stem-upload"
                   type="file"
+                  accept={BOOKING_FILE_ACCEPT}
                   onChange={(event) => setFile(event.target.files?.[0] ?? null)}
                   className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
                 />
               </Field>
-              <Field label="Or a Drive / Dropbox / WeTransfer link" htmlFor="stem-link">
+              <Field label="Or a Drive / Dropbox / WeTransfer link" htmlFor={isMix ? "stem-link" : "footage-link"}>
                 <input
-                  id="stem-link"
-                  value={stemLink}
-                  onChange={(event) => setStemLink(event.target.value)}
+                  id={isMix ? "stem-link" : "footage-link"}
+                  value={isMix ? stemLink : footageLink}
+                  onChange={(event) => (isMix ? setStemLink(event.target.value) : setFootageLink(event.target.value))}
                   placeholder="https://drive.google.com/..."
                   className={inputClass}
                 />
@@ -719,30 +769,7 @@ function BookStudioInner() {
                 {selected.name} uses your reference link and notes. Add a reference URL above when you have one.
               </p>
             </div>
-          ) : (
-            <div className="space-y-4">
-              <Field
-                label="Footage Link"
-                htmlFor="footage-link"
-                hint="Google Drive, Dropbox, YouTube, Instagram, TikTok, etc."
-              >
-                <input
-                  id="footage-link"
-                  value={footageLink}
-                  onChange={(event) => setFootageLink(event.target.value)}
-                  placeholder="https://drive.google.com/… or https://youtube.com/…"
-                  className={inputClass}
-                />
-              </Field>
-              <div className="rounded-xl border border-line bg-canvas p-4 text-sm leading-6 text-secondary">
-                <p className="font-semibold text-foreground">Client footage only</p>
-                <p className="mt-2">
-                  Share finished audio and client footage via the footage link. There is no shoot location — video
-                  services are video clips, visualizer, and video editing.
-                </p>
-              </div>
-            </div>
-          )}
+          ) : null}
         </div>
 
         <fieldset className="mt-5">

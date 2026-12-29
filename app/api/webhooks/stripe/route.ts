@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { BRAND_NAME } from "@/lib/brand";
-import { BEATS, licenseById } from "@/lib/catalog";
+import { BEATS, licenseById, packageById } from "@/lib/catalog";
 import {
   formatOwnerBlock,
   moneyFromCents,
@@ -15,6 +15,8 @@ import { markNewsletterPromoUsed } from "@/lib/newsletter-promo";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { incrementStudioPromoUses, releaseStudioPromoUse } from "@/lib/studio-promo";
 import { extractR2Key, getSignedR2Url, R2_SIGNED_DOWNLOAD_TTL_SECONDS } from "@/lib/r2";
+import { bookingNotifyFromPackage, sendBookingOwnerEmail } from "@/lib/booking-emails";
+import { resolveBookingDownloadUrl } from "@/lib/booking-download";
 import { fulfillPaidInstantMaster } from "@/lib/instant-master-jobs";
 import { recordPaidMerchOrder } from "@/lib/merch/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -442,8 +444,61 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     const expected = Number(session.metadata?.dueTodayCents || 0);
     const paidCents = session.amount_total ?? 0;
     if (admin && bookingId && expected >= 50 && paidCents === expected) {
-      const { error } = await admin.from("bookings").update({ status: "Awaiting Stems" }).eq("id", bookingId);
+      const { data: booking } = await admin
+        .from("bookings")
+        .select(
+          "id,client_name,client_email,project_title,package_id,package_name,payment_option,quoted_price_cents,due_today_cents,mix_notes,editing_notes,stems_url,reference_url,rush,status",
+        )
+        .eq("id", bookingId)
+        .maybeSingle();
+      const nextStatus = booking?.stems_url ? "Files received" : "Awaiting Stems";
+      const { error } = await admin.from("bookings").update({ status: nextStatus }).eq("id", bookingId);
       if (error) console.error("[stripe:webhook] booking", error.message);
+
+      const payment = (booking?.payment_option || session.metadata?.payment || "deposit") === "full" ? "full" : "deposit";
+      const pack =
+        packageById(String(booking?.package_id || "")) ??
+        ({
+          id: String(booking?.package_id || ""),
+          category: "mix",
+          name: String(booking?.package_name || session.metadata?.packageName || "Book Me package"),
+          price: 0,
+          days: 0,
+          rush: 0,
+          summary: "",
+          includes: [],
+        } as const);
+      const returnEmail = String(booking?.client_email || session.metadata?.returnEmail || buyerEmail || "").trim();
+      const projectName = String(booking?.project_title || session.metadata?.projectTitle || "Booking");
+      const download = await resolveBookingDownloadUrl({
+        stemsUrl: booking?.stems_url,
+        externalLink: booking?.stems_url,
+      });
+      if (returnEmail) {
+        await sendBookingOwnerEmail(
+          bookingNotifyFromPackage(pack, {
+            kind: payment === "full" ? "paid" : "deposit",
+            projectName,
+            returnEmail,
+            clientName: String(booking?.client_name || ""),
+            amountCents: paidCents,
+            dueTodayCents: expected,
+            quotedPriceCents:
+              typeof booking?.quoted_price_cents === "number"
+                ? booking.quoted_price_cents
+                : Number(session.metadata?.quotedPriceCents || 0) || null,
+            payment,
+            downloadUrl: download.url,
+            downloadLabel: download.label,
+            externalLink: booking?.stems_url && /^https?:\/\//i.test(String(booking.stems_url)) ? String(booking.stems_url) : null,
+            dueDate: session.metadata?.desiredDate || null,
+            notes: String(booking?.mix_notes || booking?.editing_notes || ""),
+            referenceUrl: String(booking?.reference_url || ""),
+            bookingId,
+            rush: Boolean(booking?.rush),
+          }),
+        ).catch((err) => console.error("[owner-email:booking]", err));
+      }
     } else {
       console.error("[stripe:webhook] booking not fulfilled", session.id, expected, paidCents);
     }

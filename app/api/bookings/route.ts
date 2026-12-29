@@ -1,30 +1,31 @@
 import { buildAttestation } from "@/lib/attestation";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
+import {
+  bookingNotifyFromPackage,
+  buildBookingFilesReceivedEmail,
+  sendBookingOwnerEmail,
+} from "@/lib/booking-emails";
+import { BOOKING_FILE_MAX_BYTES, isAllowedBookingFilename, packageNeedsClientFiles } from "@/lib/booking-files";
+import { resolveBookingDownloadUrl } from "@/lib/booking-download";
 import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   packageById,
   packageDueTodayCents,
-  packageNeedsStems,
   packageQuotedPriceCents,
-  packageTurnaroundLabel,
 } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
-import { publicUrlForKey } from "@/lib/r2";
-import { formatOwnerBlock, sendOwnerCopy } from "@/lib/owner-notify";
-import { getBookingInbox, sendEmail } from "@/lib/resend";
-import { notifyUploadCopy } from "@/lib/upload-copy-email";
+import { headR2Object, isR2Configured, publicUrlForKey } from "@/lib/r2";
+import { sendEmail } from "@/lib/resend";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { getStripe, isStripeConfigured, truncateStripeMeta } from "@/lib/stripe";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
 import { insertActivity, insertBooking } from "@/lib/supabase/studio";
 import { createClientOrNull } from "@/utils/supabase/server";
 
-const MAX_FILE = 30 * 1024 * 1024;
-
 /**
- * JSON after optional direct R2 stem upload:
- * { name, dob, email, projectTitle, packageId, date, rush, extraRevision,
+ * JSON after optional direct R2 file upload:
+ * { name, dob, email, returnEmail, projectTitle, packageId, date, rush, extraRevision,
  *   referenceUrl, mixNotes, editingNotes, stemLink, footageLink, payment,
  *   rightsCleared, stemKey?, stemUrl?, stemName?, stemSize? }
  */
@@ -41,6 +42,7 @@ export async function POST(request: Request) {
     name?: string;
     dob?: string;
     email?: string;
+    returnEmail?: string;
     projectTitle?: string;
     packageId?: string;
     date?: string;
@@ -65,6 +67,7 @@ export async function POST(request: Request) {
   const name = String(body.name ?? "").trim();
   const dob = String(body.dob ?? "").trim();
   const email = String(body.email ?? "").trim().toLowerCase();
+  const returnEmail = String(body.returnEmail ?? body.email ?? "").trim().toLowerCase();
   const projectTitle = String(body.projectTitle ?? "").trim();
   const packageId = String(body.packageId ?? "").trim();
   const date = String(body.date ?? "").trim();
@@ -98,11 +101,11 @@ export async function POST(request: Request) {
   } catch {
     /* keep static package */
   }
-  const inbox = getBookingInbox();
 
   if (name.length < 2) return error("Add the client's full legal name.");
   if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return error("DOB must be a valid date.");
   if (!isEmail(email)) return error("Add a valid email.");
+  if (!isEmail(returnEmail)) return error("Add a valid client return email.");
   if (projectTitle.length < 2) return error("Add a project title.");
   if (!pack) return error("Pick a package.");
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return error("Pick a valid date.");
@@ -115,22 +118,29 @@ export async function POST(request: Request) {
   }
 
   const isMix = pack.category === "mix";
-  const needsStems = packageNeedsStems(pack);
-  if (isMix && needsStems) {
-    if (!hasStemUpload && !stemLink) return error("Upload stems or paste a Google Drive, Dropbox, or WeTransfer link.");
-    if (stemLink && !isHttpUrl(stemLink)) return error("The stem link needs to start with http:// or https://.");
-    if (hasStemUpload && stemSize > MAX_FILE) {
-      return error("File is over 30 MB. Send a Drive, Dropbox, or WeTransfer link instead.", 413);
+  const needsFiles = packageNeedsClientFiles(pack);
+  const mediaLink = isMix ? stemLink : footageLink || stemLink;
+  if (needsFiles) {
+    if (!hasStemUpload && !mediaLink) {
+      return error("Upload a ZIP, stems, WAV, or video file, or paste a Google Drive, Dropbox, or WeTransfer link.");
+    }
+    if (mediaLink && !isHttpUrl(mediaLink)) return error("The file link needs to start with http:// or https://.");
+    if (hasStemUpload && stemSize > BOOKING_FILE_MAX_BYTES) {
+      return error("File is over 2 GB. Send a Drive, Dropbox, or WeTransfer link instead.", 413);
     }
     if (hasStemUpload && stemKey && !stemKey.startsWith("bookings/")) {
       return error("stemKey must be under bookings/.");
     }
-  } else if (!isMix) {
-    if (!footageLink) {
-      return error("Add a footage link (Google Drive, Dropbox, YouTube, IG, TikTok, etc.).");
+    if (hasStemUpload && stemName && !isAllowedBookingFilename(stemName)) {
+      return error("Book Me files must be ZIP/RAR/7Z, stems or WAV, or video (.mp4 .mov .webm).");
     }
-    if (!isHttpUrl(footageLink)) return error("Footage links need to start with http:// or https://.");
-    if (hasStemUpload) return error("Video bookings are remote-only — send a footage link instead of uploading a shoot file.");
+    if (hasStemUpload && isR2Configured()) {
+      const head = await headR2Object(stemKey);
+      if (!head) return error("The uploaded file was not found in storage. Upload it again.");
+      if (head.contentLength != null && head.contentLength > BOOKING_FILE_MAX_BYTES) {
+        return error("File is over 2 GB. Send a Drive, Dropbox, or WeTransfer link instead.", 413);
+      }
+    }
   }
 
   let packForQuote = pack;
@@ -145,18 +155,18 @@ export async function POST(request: Request) {
   const dueToday = dueTodayCents / 100;
   const paymentLabel = payment === "full" ? "Paid in Full" : "50% Deposit";
 
-  let r2Key: string | null = stemKey || null;
+  const r2Key: string | null = stemKey || null;
   let r2Url: string | null = null;
   if (stemKey) {
     r2Url = String(body.stemUrl ?? "").trim() || publicUrlForKey(stemKey) || `r2://${stemKey}`;
     if (!r2Url) {
-      return error("[save] Stem upload key/URL missing.", 503);
+      return error("[save] File upload key/URL missing.", 503);
     }
   }
 
-  const mediaLink = isMix ? stemLink : footageLink;
   const stemsStored = r2Url || (r2Key ? `r2://${r2Key}` : "") || mediaLink;
   const assetLabel = stemName || mediaLink || stemsStored || projectTitle;
+  const filesSubmitted = Boolean(stemKey || mediaLink);
 
   let persisted = false;
   const supabase = await createClientOrNull();
@@ -169,7 +179,7 @@ export async function POST(request: Request) {
   }
 
   const attestation = buildAttestation({
-    emailOrUserId: userId ?? email,
+    emailOrUserId: userId ?? returnEmail,
     filenameOrUrl: assetLabel,
     consentGranted: rightsCleared,
   });
@@ -182,7 +192,7 @@ export async function POST(request: Request) {
       const row = await insertBooking(writer, {
         userId,
         clientName: name,
-        email,
+        email: returnEmail,
         projectTitle,
         packageId: pack.id,
         packageName: pack.name,
@@ -195,7 +205,7 @@ export async function POST(request: Request) {
         stemLink: stemsStored,
         referenceUrl,
         attestation,
-        status: needsPayment ? "Pending payment" : "Awaiting Stems",
+        status: needsPayment ? "Pending payment" : filesSubmitted ? "Files received" : "Awaiting Stems",
       });
       bookingId = row?.id ? String(row.id) : null;
       persisted = true;
@@ -216,74 +226,76 @@ export async function POST(request: Request) {
     }
   }
 
-  const categoryLabel =
-    pack.category === "mix" ? "Mixing & Mastering" : pack.category === "video" ? "Video / Clips" : "Bundle";
-  const studioMail = await sendOwnerCopy({
-    replyTo: email,
-    subject: `New booking · ${projectTitle}`,
-    text: formatOwnerBlock([
-      `New ${categoryLabel} request`,
-      "",
-      `Client full legal name: ${name}`,
-      `Client DOB: ${dob || "— (not provided)"}`,
-      `Email: ${email}`,
-      `Project: ${projectTitle}`,
-      `Package: ${pack.name}`,
-      `Package ID: ${pack.id}`,
-      `Category: ${pack.category}`,
-      `Turnaround: ${packageTurnaroundLabel(pack)}`,
-      `Desired date: ${date}`,
-      `Rush: ${rush ? "Yes" : "No"}`,
-      `Extra revision: ${extraRevision ? "Yes" : "No"}`,
-      `Payment: ${paymentLabel}`,
-      `Quoted price cents: ${quotedPriceCents}`,
-      `Due today cents: ${dueTodayCents}`,
-      `Total: $${total.toFixed(2)}`,
-      `Due today: $${dueToday.toFixed(2)}`,
-      `Reference song/video: ${referenceUrl || "—"}`,
-      `Stems / footage link: ${mediaLink || "—"}`,
-      `Upload: ${stemName || (stemKey ? "uploaded" : "none")}`,
-      `R2 key: ${r2Key || "—"}`,
-      `R2 url: ${r2Url || "—"}`,
-      `Mixing notes: ${isMix ? mixNotes || "—" : "—"}`,
-      `Editing notes: ${isMix ? "—" : editingNotes || mixNotes || "—"}`,
-      `Rights / consent attestation: ${rightsCleared ? "granted" : "missing"}`,
-      `Attestation hash: ${attestation.attestation_hash}`,
-      `Attested at: ${attestation.attested_at}`,
-      `Saved to Supabase: ${persisted ? "yes" : "no"}`,
-      `Owner inbox mirror: ${inbox}`,
-    ]),
+  const notes = isMix ? mixNotes : editingNotes || mixNotes;
+  const download = await resolveBookingDownloadUrl({
+    stemKey: r2Key,
+    stemsUrl: stemsStored,
+    externalLink: mediaLink,
   });
 
-  if (stemKey) {
-    await notifyUploadCopy({
-      kind: "Book Me",
-      subject: `Booking stems · ${projectTitle}`,
-      replyTo: email,
-      files: [
-        {
-          key: stemKey,
-          name: stemName || null,
-          size: stemSize || null,
-        },
-      ],
-      lines: [
-        `Client: ${name}`,
-        `Email: ${email}`,
-        `Project: ${projectTitle}`,
-        `Package: ${pack.name}`,
-        `Date: ${date}`,
-        `Payment: ${paymentLabel}`,
-        `Stem link: ${stemLink || "—"}`,
-        `Reference: ${referenceUrl || "—"}`,
-        `Booking ID: ${bookingId || "—"}`,
-      ],
+  let filesOwnerMail: Awaited<ReturnType<typeof sendBookingOwnerEmail>> | null = null;
+  let filesClientMail: Awaited<ReturnType<typeof sendEmail>> | null = null;
+  if (filesSubmitted) {
+    filesOwnerMail = await sendBookingOwnerEmail(
+      bookingNotifyFromPackage(pack, {
+        kind: "files",
+        projectName: projectTitle,
+        returnEmail,
+        clientName: name,
+        amountCents: dueTodayCents,
+        dueTodayCents,
+        quotedPriceCents,
+        payment,
+        downloadUrl: download.url,
+        downloadLabel: download.label,
+        externalLink: mediaLink,
+        dueDate: date,
+        notes,
+        referenceUrl,
+        bookingId,
+        rush,
+      }),
+    );
+    const filesClient = buildBookingFilesReceivedEmail({
+      clientName: name,
+      projectName: projectTitle,
+      packageName: pack.name,
+    });
+    filesClientMail = await sendEmail({
+      to: returnEmail,
+      subject: filesClient.subject,
+      text: filesClient.text,
+      html: filesClient.html,
     });
   }
 
-  const clientMail = email
+  let paidOwnerMail: Awaited<ReturnType<typeof sendBookingOwnerEmail>> | null = null;
+  if (!needsPayment) {
+    paidOwnerMail = await sendBookingOwnerEmail(
+      bookingNotifyFromPackage(pack, {
+        kind: payment === "full" ? "paid" : "deposit",
+        projectName: projectTitle,
+        returnEmail,
+        clientName: name,
+        amountCents: dueTodayCents,
+        dueTodayCents,
+        quotedPriceCents,
+        payment,
+        downloadUrl: download.url,
+        downloadLabel: download.label,
+        externalLink: mediaLink,
+        dueDate: date,
+        notes,
+        referenceUrl,
+        bookingId,
+        rush,
+      }),
+    );
+  }
+
+  const clientMail = returnEmail
     ? await sendEmail({
-        to: email,
+        to: returnEmail,
         subject: `We got your booking · ${projectTitle}`,
         text: [
           `Thanks ${name},`,
@@ -294,20 +306,24 @@ export async function POST(request: Request) {
             : `Nothing is due today.`,
           `Desired return date: ${date}${rush ? " (rush)" : ""}.`,
           ``,
-          `The studio inbox (${inbox}) has a copy of your notes and media links.`,
-          `Reply if you need to update files. Video services are remote-only (no on-location shoots).`,
+          `The studio has a copy of your notes and media links.`,
+          `Reply if you need to update files.`,
         ].join("\n"),
+        replyTo: undefined,
       })
     : null;
 
+  const studioMail = filesOwnerMail ?? paidOwnerMail;
   const mailFailed =
-    (!studioMail.ok && !studioMail.stubbed) || (clientMail && !clientMail.ok && !clientMail.stubbed);
-  const stubbed = studioMail.ok && studioMail.stubbed;
-  const mailed = studioMail.ok && !studioMail.stubbed;
+    (studioMail && !studioMail.ok && !studioMail.stubbed) ||
+    (clientMail && !clientMail.ok && !clientMail.stubbed) ||
+    (filesClientMail && !filesClientMail.ok && !filesClientMail.stubbed);
+  const stubbed = Boolean(studioMail?.ok && studioMail.stubbed);
+  const mailed = Boolean(studioMail?.ok && !studioMail.stubbed);
 
   const r2Note = stemKey
     ? r2Key
-      ? ` Stem upload stored in R2 (${r2Key}).`
+      ? ` File upload stored in R2 (${r2Key}).`
       : ""
     : "";
 
@@ -337,16 +353,22 @@ export async function POST(request: Request) {
           },
         },
       ],
-      success_url: `${siteUrl}/book?checkout=success`,
-      cancel_url: `${siteUrl}/book?checkout=cancel`,
-      customer_email: email,
+      success_url: `${siteUrl}/book?checkout=success&booking=${encodeURIComponent(bookingId)}`,
+      cancel_url: `${siteUrl}/book?checkout=cancel&booking=${encodeURIComponent(bookingId)}`,
+      customer_email: returnEmail,
       client_reference_id: userId || bookingId,
       metadata: {
         kind: "booking",
         bookingId,
         dueTodayCents: String(dueTodayCents),
+        quotedPriceCents: String(quotedPriceCents),
+        payment,
+        packageName: truncateStripeMeta(pack.name, 120),
+        projectTitle: truncateStripeMeta(projectTitle, 200),
+        returnEmail: truncateStripeMeta(returnEmail, 120),
+        desiredDate: truncateStripeMeta(date, 40),
         userId: userId || "",
-        email: truncateStripeMeta(email, 120),
+        email: truncateStripeMeta(returnEmail, 120),
       },
     });
     checkoutUrl = session.url;
@@ -356,7 +378,7 @@ export async function POST(request: Request) {
   return Response.json({
     ok: true,
     url: checkoutUrl,
-    notify: inbox,
+    bookingId,
     total,
     dueToday,
     quotedPriceCents,
@@ -370,7 +392,7 @@ export async function POST(request: Request) {
     attestedAt: attestation.attested_at,
     notesReceived: mixNotes.length > 0 || editingNotes.length > 0,
     message: mailed
-      ? `Booking received for ${projectTitle}. Confirmation emailed to ${email}; studio notice sent to ${inbox}. Due today: $${dueToday.toFixed(2)}.${r2Note}`
+      ? `Booking received for ${projectTitle}. Confirmation emailed to ${returnEmail}. Due today: $${dueToday.toFixed(2)}.${r2Note}`
       : mailFailed
         ? `Booking received, but email failed. Due today: $${dueToday.toFixed(2)}.${r2Note}`
         : `Booking received for ${projectTitle}. Due today: $${dueToday.toFixed(2)}.${stubbed ? " (email stubbed — Resend key missing)" : ""}${r2Note}`,
