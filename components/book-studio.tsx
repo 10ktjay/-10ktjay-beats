@@ -12,6 +12,7 @@ import {
   MIXED_STEMS_FEE_PER_TRACK,
   PACKAGES,
   QUEUE_SKIP_COPY,
+  QUEUE_SKIP_FEE,
   RUSH_TURNAROUND_COPY,
   SERVICE_BOOKING_COPY,
   STUDIO_EMAIL,
@@ -20,6 +21,7 @@ import {
   isMixMasterBundleId,
   mixMasterTurnaroundLabel,
   mixedStemsFeeDollars,
+  packageAllowsQueueSkipAddon,
   packageAllowsRushTurnaround,
   packageById,
   packageOffersMixedStems,
@@ -54,7 +56,7 @@ function parseTab(value: string | null, masterJob?: string | null, packageId?: s
   if (value === "video" || value === "clips" || value === "bundles") return "video";
   // Instant AI Master preview lives on the mix tab; keep that query opening mix.
   if (masterJob) return "mix";
-  if (packageId === "full-review") return "mix";
+  if (packageId === "full-review" || packageId === "queue-skip") return "mix";
   return "video";
 }
 
@@ -80,7 +82,11 @@ function BookStudioInner() {
   const [consentCopy, setConsentCopy] = useState("");
   const [siteSettings, setSiteSettings] = useState<SiteSettings>(DEFAULT_SITE_SETTINGS);
   const [packageId, setPackageId] = useState<string>(
-    packageQuery && packageById(packageQuery) ? packageQuery : tab === "video" ? VIDEO_PACKAGES[0].id : PACKAGES[0].id,
+    packageQuery && packageQuery !== "queue-skip" && packageById(packageQuery)
+      ? packageQuery
+      : tab === "video"
+        ? VIDEO_PACKAGES[0].id
+        : PACKAGES[0].id,
   );
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
@@ -88,6 +94,7 @@ function BookStudioInner() {
   const [title, setTitle] = useState("");
   const [date, setDate] = useState("");
   const [rush, setRush] = useState(false);
+  const [queueSkip, setQueueSkip] = useState(packageQuery === "queue-skip");
   const [extraRevision, setExtraRevision] = useState(false);
   const [mixedStems, setMixedStems] = useState(false);
   const [albumTracks, setAlbumTracks] = useState(10);
@@ -185,12 +192,22 @@ function BookStudioInner() {
   const rushAllowed = packageAllowsRushTurnaround(selected.id);
   const rushOn = rushAllowed && rush;
   const rushFee = rushOn ? selected.rush : 0;
+  const queueSkipAllowed = packageAllowsQueueSkipAddon(selected.id);
+  const queueSkipOn = queueSkipAllowed && queueSkip;
+  const queueSkipPackage =
+    (mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? packageById("queue-skip");
+  const queueSkipListPrice = resolvePackagePrice(
+    queueSkipPackage ?? { id: "queue-skip", price: QUEUE_SKIP_FEE },
+    siteSettings,
+    nowMs,
+  ).amount;
+  const queueSkipFee = queueSkipOn ? queueSkipListPrice : 0;
   const extraRevisionFee = extraRevision ? EXTRA_REVISION_FEE : 0;
   const stemsOffered = packageOffersMixedStems(selected.id);
   const stemsSelected = stemsOffered && mixedStems;
   const stemsFee = mixedStemsFeeDollars(selected.id, stemsSelected, albumTracks);
   const selectedPriced = resolvePackagePrice(selected, siteSettings, nowMs);
-  const total = selectedPriced.amount + rushFee + extraRevisionFee + stemsFee;
+  const total = selectedPriced.amount + rushFee + extraRevisionFee + stemsFee + queueSkipFee;
   const due = payment === "full" ? total : total / 2;
   const dateWarning = dateInsideWindow(date, selected.days, rushOn, nowMs);
 
@@ -201,7 +218,7 @@ function BookStudioInner() {
         (pkg): pkg is MixPackage => Boolean(pkg),
       );
       const selectedBundle = source.find((pkg) => pkg.id === packageId && isMixMasterBundleId(pkg.id));
-      const extras = source.filter((pkg) => pkg.id === "queue-skip" || (pkg.id === "full-review" && packageId === "full-review"));
+      const extras = source.filter((pkg) => pkg.id === "full-review" && packageId === "full-review");
       return [...cards, ...(selectedBundle ? [selectedBundle] : []), ...extras];
     }
     const video = videoPackages.length ? videoPackages : VIDEO_PACKAGES;
@@ -276,6 +293,7 @@ function BookStudioInner() {
           packageId: selected.id,
           date,
           rush: rushOn,
+          queueSkip: queueSkipOn,
           extraRevision,
           mixedStems: stemsSelected,
           albumTracks,
@@ -396,12 +414,13 @@ function BookStudioInner() {
 
       <ServicesAddons
         queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
-        selectedId={packageId}
-        onSelectQueueSkip={() => {
-          setTab("mix");
-          setPackageId("queue-skip");
-          setRush(false);
-          setMixedStems(false);
+        queueSkipSelected={queueSkipOn}
+        onToggleQueueSkip={() => {
+          if (!packageAllowsQueueSkipAddon(packageId)) {
+            setTab("mix");
+            setPackageId((mixPackages[0] ?? PACKAGES[0]).id);
+          }
+          setQueueSkip((current) => !current);
         }}
         rushSelected={rushOn}
         onToggleRush={() => {
@@ -460,6 +479,8 @@ function BookStudioInner() {
                 onSelect={(id) => {
                   setPackageId(id);
                   if (!packageOffersMixedStems(id)) setMixedStems(false);
+                  if (!packageAllowsQueueSkipAddon(id)) setQueueSkip(false);
+                  if (!packageAllowsRushTurnaround(id)) setRush(false);
                 }}
                 settings={siteSettings}
                 nowMs={nowMs}
@@ -598,6 +619,8 @@ function BookStudioInner() {
                 const next = event.target.value;
                 setPackageId(next);
                 if (!packageOffersMixedStems(next)) setMixedStems(false);
+                if (!packageAllowsQueueSkipAddon(next)) setQueueSkip(false);
+                if (!packageAllowsRushTurnaround(next)) setRush(false);
               }}
               className={inputClass}
             >
@@ -640,6 +663,19 @@ function BookStudioInner() {
           </Field>
         </div>
 
+        {queueSkipAllowed ? (
+          <label className="mt-4 flex items-start gap-3 text-sm text-secondary">
+            <input
+              type="checkbox"
+              checked={queueSkip}
+              onChange={(event) => setQueueSkip(event.target.checked)}
+              className="mt-1 h-4 w-4 accent-gold"
+            />
+            <span>
+              Queue Skip. Adds <span className={moneyClassName}>{money(queueSkipListPrice)}</span>. {QUEUE_SKIP_COPY}
+            </span>
+          </label>
+        ) : null}
         {rushAllowed ? (
           <label className="mt-4 flex items-start gap-3 text-sm text-secondary">
             <input
@@ -821,6 +857,12 @@ function BookStudioInner() {
                 <span>+{money(stemsFee)}</span>
               </div>
             ) : null}
+            {queueSkipFee > 0 ? (
+              <div className="mt-1 flex justify-between gap-6 text-xs">
+                <span>Includes Queue Skip</span>
+                <span>+{money(queueSkipFee)}</span>
+              </div>
+            ) : null}
             <div className="mt-1 flex justify-between gap-6 font-semibold text-gold">
               <span>Due today</span>
               <span>{money(due)}</span>
@@ -850,16 +892,16 @@ function BookStudioInner() {
 
 function ServicesAddons({
   queueSkip,
-  selectedId,
-  onSelectQueueSkip,
+  queueSkipSelected,
+  onToggleQueueSkip,
   rushSelected,
   onToggleRush,
   settings,
   nowMs,
 }: {
   queueSkip: MixPackage | null;
-  selectedId: string;
-  onSelectQueueSkip: () => void;
+  queueSkipSelected: boolean;
+  onToggleQueueSkip: () => void;
   rushSelected: boolean;
   onToggleRush: () => void;
   settings: SiteSettings;
@@ -870,11 +912,11 @@ function ServicesAddons({
     <div className="mt-8 grid gap-3 sm:grid-cols-2">
       <button
         type="button"
-        onClick={onSelectQueueSkip}
-        aria-pressed={selectedId === "queue-skip"}
+        onClick={onToggleQueueSkip}
+        aria-pressed={queueSkipSelected}
         className={cx(
           "editorial-card rounded-2xl border bg-white/[0.03] p-4 text-left backdrop-blur-xl sm:p-5",
-          selectedId === "queue-skip" ? "is-selected" : "border-white/[0.1]",
+          queueSkipSelected ? "is-selected" : "border-white/[0.1]",
         )}
       >
         <div className="flex items-start justify-between gap-3">

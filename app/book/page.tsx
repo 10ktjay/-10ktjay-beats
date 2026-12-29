@@ -10,37 +10,30 @@ const FALLBACK_DESCRIPTION =
 
 export async function generateMetadata(): Promise<Metadata> {
   const client = (await createClientOrNull()) ?? createAdminClient();
-  if (!client) {
-    return {
-      title: "Book Me",
-      description: FALLBACK_DESCRIPTION,
-    };
+  let image = "/brand/logo-full.png";
+  if (client) {
+    const { data } = await client
+      .from("video_previews")
+      .select("og_image_url,thumbnail_url,is_featured")
+      .eq("is_featured", true)
+      .order("sort_order", { ascending: true })
+      .limit(1)
+      .maybeSingle();
+    image = data?.og_image_url || data?.thumbnail_url || image;
   }
 
-  const { data } = await client
-    .from("video_previews")
-    .select("title,og_title,og_description,og_image_url,thumbnail_url,is_featured")
-    .eq("is_featured", true)
-    .order("sort_order", { ascending: true })
-    .limit(1)
-    .maybeSingle();
-
-  const title = data?.og_title || data?.title || "Book Me";
-  const description = data?.og_description || FALLBACK_DESCRIPTION;
-  const image = data?.og_image_url || data?.thumbnail_url || "/brand/logo-full.png";
-
   return {
-    title: title === "Book Me" ? "Book Me" : `${title} · Book Me`,
-    description,
+    title: "Book Me",
+    description: FALLBACK_DESCRIPTION,
     openGraph: {
-      title: `${title} · ${BRAND_NAME}`,
-      description,
-      images: [{ url: image, alt: title }],
+      title: `Book Me · ${BRAND_NAME}`,
+      description: FALLBACK_DESCRIPTION,
+      images: [{ url: image, alt: "Book Me" }],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${title} · ${BRAND_NAME}`,
-      description,
+      title: `Book Me · ${BRAND_NAME}`,
+      description: FALLBACK_DESCRIPTION,
       images: [image],
     },
   };

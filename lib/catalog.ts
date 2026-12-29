@@ -198,6 +198,7 @@ export const DEFAULT_LICENSE_PRICES = {
 /** Intermediate Studio add-ons on /book. */
 export const INTERMEDIATE_RUSH_FEE = 50;
 export const EXTRA_REVISION_FEE = 25;
+export const QUEUE_SKIP_FEE = 30;
 
 /** Mix packages that book without stem uploads (reference / notes only). */
 export const STEMLESS_BOOK_PACKAGE_IDS = new Set(["queue-skip", "full-review"]);
@@ -675,6 +676,7 @@ export const ALL_BOOK_PACKAGES: MixPackage[] = [
 ];
 
 export function packageTurnaroundLabel(pkg: MixPackage) {
+  if (pkg.id === "queue-skip") return "priority intake";
   if (pkg.daysMax != null && pkg.daysMax !== pkg.days) {
     return `${pkg.days}–${pkg.daysMax} days`;
   }
@@ -743,14 +745,28 @@ export function packageAllowsRushTurnaround(packageId: string) {
   return packageId !== "queue-skip";
 }
 
+/** Queue Skip can be added on top of a service package. It is not itself a rush tier. */
+export function packageAllowsQueueSkipAddon(packageId: string) {
+  return packageId !== "queue-skip";
+}
+
 export function packageQuotedPriceCents(
   pkg: MixPackage,
   rush: boolean,
-  options?: { extraRevision?: boolean; mixedStems?: boolean; albumTracks?: unknown },
+  options?: {
+    extraRevision?: boolean;
+    mixedStems?: boolean;
+    albumTracks?: unknown;
+    queueSkipFee?: number;
+  },
 ) {
   const extra = options?.extraRevision ? EXTRA_REVISION_FEE : 0;
   const stems = mixedStemsFeeDollars(pkg.id, Boolean(options?.mixedStems), options?.albumTracks);
-  const total = pkg.price + (rush ? pkg.rush : 0) + extra + stems;
+  const queueSkip =
+    pkg.id !== "queue-skip" && typeof options?.queueSkipFee === "number" && options.queueSkipFee > 0
+      ? options.queueSkipFee
+      : 0;
+  const total = pkg.price + (rush ? pkg.rush : 0) + extra + stems + queueSkip;
   return Math.round(total * 100);
 }
 

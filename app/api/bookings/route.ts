@@ -12,11 +12,13 @@ import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   clampAlbumMixedStemsTracks,
   mixedStemsFeeDollars,
+  packageAllowsQueueSkipAddon,
   packageAllowsRushTurnaround,
   packageById,
   packageDueTodayCents,
   packageOffersMixedStems,
   packageQuotedPriceCents,
+  QUEUE_SKIP_FEE,
 } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
 import { headR2Object, isR2Configured, publicUrlForKey } from "@/lib/r2";
@@ -29,7 +31,7 @@ import { createClientOrNull } from "@/utils/supabase/server";
 
 /**
  * JSON after optional direct R2 file upload:
- * { name, dob, email, returnEmail, projectTitle, packageId, date, rush, extraRevision,
+ * { name, dob, email, returnEmail, projectTitle, packageId, date, rush, queueSkip, extraRevision,
  *   referenceUrl, mixNotes, editingNotes, stemLink, footageLink, payment,
  *   rightsCleared, mixedStems?, albumTracks?, stemKey?, stemUrl?, stemName?, stemSize? }
  */
@@ -51,6 +53,7 @@ export async function POST(request: Request) {
     packageId?: string;
     date?: string;
     rush?: boolean | string;
+    queueSkip?: boolean | string;
     extraRevision?: boolean | string;
     mixedStems?: boolean | string;
     albumTracks?: number | string;
@@ -78,6 +81,7 @@ export async function POST(request: Request) {
   const packageId = String(body.packageId ?? "").trim();
   const date = String(body.date ?? "").trim();
   const rushRequested = body.rush === true || body.rush === "true";
+  const queueSkipRequested = body.queueSkip === true || body.queueSkip === "true";
   const extraRevision = body.extraRevision === true || body.extraRevision === "true";
   const mixedStemsRequested = body.mixedStems === true || body.mixedStems === "true";
   const albumTracks = clampAlbumMixedStemsTracks(body.albumTracks);
@@ -94,6 +98,7 @@ export async function POST(request: Request) {
   const hasStemUpload = Boolean(stemKey);
 
   let pack = packageById(packageId);
+  let queueSkipPack = packageById("queue-skip");
   let siteSettings: import("@/lib/site-cms").SiteSettings | null = null;
   try {
     const { createAdminClient } = await import("@/lib/supabase/admin");
@@ -105,6 +110,8 @@ export async function POST(request: Request) {
       siteSettings = settings;
       const match = rows.find((row) => row.id === packageId);
       if (match) pack = toMixPackage(match);
+      const queueSkipRow = rows.find((row) => row.id === "queue-skip");
+      if (queueSkipRow) queueSkipPack = toMixPackage(queueSkipRow);
     }
   } catch {
     /* keep static package */
@@ -126,6 +133,7 @@ export async function POST(request: Request) {
   }
 
   const rush = rushRequested && packageAllowsRushTurnaround(pack.id);
+  const queueSkip = queueSkipRequested && packageAllowsQueueSkipAddon(pack.id);
   const isMix = pack.category === "mix";
   const needsFiles = packageNeedsClientFiles(pack);
   const mediaLink = isMix ? stemLink : footageLink || stemLink;
@@ -163,12 +171,23 @@ export async function POST(request: Request) {
   }
   const mixedStems = mixedStemsRequested && packageOffersMixedStems(pack.id);
   const stemsFee = mixedStemsFeeDollars(pack.id, mixedStems, albumTracks);
+  let queueSkipFee = 0;
+  if (queueSkip) {
+    queueSkipFee = queueSkipPack?.price ?? QUEUE_SKIP_FEE;
+    if (queueSkipPack && siteSettings) {
+      const { resolvePackagePrice } = await import("@/lib/pricing");
+      queueSkipFee = resolvePackagePrice(queueSkipPack, siteSettings).amount;
+    }
+  }
   const quotedPriceCents = packageQuotedPriceCents(packForQuote!, rush, {
     extraRevision,
     mixedStems,
     albumTracks,
+    queueSkipFee,
   });
-  const bookingPackageName = mixedStems ? `${pack.name} + Mixed stems` : pack.name;
+  const bookingPackageName = [pack.name, mixedStems ? "Mixed stems" : "", queueSkip ? "Queue Skip" : ""]
+    .filter(Boolean)
+    .join(" + ");
   const dueTodayCents = packageDueTodayCents(quotedPriceCents, payment as "deposit" | "full");
   const total = quotedPriceCents / 100;
   const dueToday = dueTodayCents / 100;
@@ -390,6 +409,9 @@ export async function POST(request: Request) {
         packageName: truncateStripeMeta(bookingPackageName, 120),
         mixedStems: mixedStems ? "true" : "false",
         mixedStemsFeeCents: String(Math.round(stemsFee * 100)),
+        rush: rush ? "true" : "false",
+        queueSkip: queueSkip ? "true" : "false",
+        queueSkipFeeCents: String(Math.round(queueSkipFee * 100)),
         projectTitle: truncateStripeMeta(projectTitle, 200),
         returnEmail: truncateStripeMeta(returnEmail, 120),
         desiredDate: truncateStripeMeta(date, 40),
