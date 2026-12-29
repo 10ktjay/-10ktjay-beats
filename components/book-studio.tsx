@@ -43,7 +43,6 @@ import { BookingFilesForm } from "@/components/booking-files-form";
 import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
 import { MixMasterCards } from "@/components/mix-master-cards";
 import { SalePrice } from "@/components/sale-price";
-import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } from "@/components/ui";
 
@@ -393,20 +392,7 @@ function BookStudioInner() {
           <ABPlayer />
           <InstantAiMasterGate />
         </div>
-      ) : (
-        <div className="mt-8">
-          <h2 className="font-display text-lg font-semibold text-foreground">Recent work samples</h2>
-          <p className="mt-1 text-sm text-secondary">
-            Client footage only — Video Clips, Visualizer / Lyric Video, and Video Editing.
-          </p>
-          <VideoPreviewShowcase
-            onBookStyle={(nextPackageId) => {
-              setPackageId(nextPackageId);
-              document.getElementById("book-form")?.scrollIntoView({ behavior: "smooth", block: "start" });
-            }}
-          />
-        </div>
-      )}
+      ) : null}
 
       <ServicesAddons
         queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
