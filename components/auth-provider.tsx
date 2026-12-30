@@ -337,8 +337,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
       const email = input.email.trim().toLowerCase();
       const password = input.password?.trim() ?? "";
-      if (password.length < 6) {
-        throw new Error("Password must be at least 6 characters.");
+      if (password.length < 8) {
+        throw new Error("Password must be at least 8 characters.");
       }
 
       const displayName =
@@ -457,8 +457,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       throw new Error("Password reset needs Supabase Auth configured.");
     }
     const next = password.trim();
-    if (next.length < 6) {
-      throw new Error("Password must be at least 6 characters.");
+    if (next.length < 8) {
+      throw new Error("Password must be at least 8 characters.");
     }
     const { error } = await client.auth.updateUser({ password: next });
     if (error) throw new Error(formatAuthError(error, "Could not update password."));

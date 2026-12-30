@@ -52,15 +52,16 @@ export function friendlyAuthMessage(message: string): string {
     return "Too many attempts. Wait a minute and try again.";
   }
 
-  // Remap only a true 6-character minimum. weak_password / "at least 12
+  // Remap only a true 8-character minimum. weak_password / "at least 12
   // characters" / complexity rules must keep the original Auth message.
   if (
     lower.includes("password") &&
-    /\b6\s*characters\b/.test(lower) &&
+    /\b8\s*characters\b/.test(lower) &&
     /(at least|minimum|too short|short)/.test(lower) &&
-    !/\b(?:[7-9]|\d{2,})\s*characters\b/.test(lower)
+    !/\b(?:[679]|\d{2,})\s*characters\b/.test(lower) &&
+    !/(contain at least one character|character of each)/.test(lower)
   ) {
-    return "Password must be at least 6 characters.";
+    return "Password must be at least 8 characters.";
   }
 
   if (lower.includes("signup is disabled") || lower.includes("signups not allowed")) {

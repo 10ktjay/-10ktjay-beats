@@ -21,8 +21,8 @@ export function ResetPasswordForm() {
     setError("");
     setSuccess("");
 
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
+    if (password.length < 8) {
+      setError("Password must be at least 8 characters.");
       return;
     }
     if (password !== confirm) {
@@ -76,7 +76,7 @@ export function ResetPasswordForm() {
               onChange={(event) => setPassword(event.target.value)}
               className={inputClass}
               required
-              minLength={6}
+              minLength={8}
             />
           </Field>
           <Field label="Confirm password" htmlFor="reset-password-confirm">
@@ -90,7 +90,7 @@ export function ResetPasswordForm() {
               onChange={(event) => setConfirm(event.target.value)}
               className={inputClass}
               required
-              minLength={6}
+              minLength={8}
             />
           </Field>
           {error ? <Banner tone="error">{error}</Banner> : null}
