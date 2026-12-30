@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { LICENSES } from "@/lib/catalog";
-import { homePodcast, type HomePodcast } from "@/lib/home-podcast";
+import { HOME_PODCAST_HREF, homePodcast, type HomePodcast } from "@/lib/home-podcast";
 import type { PublicPodcastCatalog } from "@/lib/podcast";
 import { cx, money } from "@/lib/format";
 import { resolveCatalogItemPrice } from "@/lib/pricing";
@@ -188,7 +188,7 @@ export function HomeStore() {
             <div className="mb-8 max-w-2xl">
               <p className="micro-label">Studio services</p>
               <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-                Mix, master, and video editing — flat rates
+                {podcast?.groups.length ? "Mix, master, video, and podcast editing — flat rates" : "Mix, master, and video editing — flat rates"}
               </h2>
               <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
                 Pick a package, send your files, and lock it in with a 50% deposit or full payment. Then preview,
@@ -204,7 +204,13 @@ export function HomeStore() {
             </div>
             <PackageComparison
               variant="home"
+              podcastItems={podcast?.groups}
+              podcastNote={podcast?.rates}
               onSelect={(id) => {
+                if (id.startsWith("podcast-")) {
+                  router.push(HOME_PODCAST_HREF);
+                  return;
+                }
                 const isVideo =
                   id.startsWith("clip-") ||
                   id === "edit-grade" ||
