@@ -45,6 +45,18 @@ import {
   packageNeedsClientFiles,
 } from "@/lib/booking-files";
 import { cx, isEmail, isHttpUrl, money, moneyClassName } from "@/lib/format";
+import {
+  isPodcastPackageId,
+  PODCAST_GROUPS,
+  podcastAllowsQueueSkip,
+  podcastAllowsRush,
+  podcastBookingName,
+  podcastRevisionsLabel,
+  podcastToMixPackage,
+  podcastTurnaroundLabel,
+  quotePodcastBooking,
+  type PublicPodcastCatalog,
+} from "@/lib/podcast";
 import { resolvePackagePrice } from "@/lib/pricing";
 import { DEFAULT_SITE_SETTINGS, type SiteSettings } from "@/lib/site-cms";
 import type { MixPackage } from "@/lib/types";
@@ -53,27 +65,41 @@ import { useAuth } from "@/components/auth-provider";
 import { BookingFilesForm } from "@/components/booking-files-form";
 import { InstantAiMasterGate } from "@/components/instant-ai-master-gate";
 import { MixMasterCards } from "@/components/mix-master-cards";
+import { PodcastAddons, PodcastCards, PodcastChecklist } from "@/components/podcast-editing";
 import { SalePrice } from "@/components/sale-price";
 import { VideoPreviewShowcase } from "@/components/video-preview-showcase";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton, PopularBadge, SavingsBadge } from "@/components/ui";
 
-type TabId = "mix" | "video" | "ai-master";
+type TabId = "mix" | "video" | "ai-master" | "podcast";
 type Payment = "deposit" | "full";
 
 const BOOK_TABS: { id: TabId; label: string }[] = [
   { id: "video", label: "Video & clips" },
   { id: "mix", label: "Mixing & mastering" },
   { id: "ai-master", label: "Instant AI Master" },
+  { id: "podcast", label: "Podcast Editing" },
 ];
+
+async function fetchPodcastCatalog(): Promise<PublicPodcastCatalog | null> {
+  try {
+    const response = await fetch("/api/podcast", { cache: "no-store" });
+    const data = (await response.json().catch(() => null)) as { ok?: boolean; podcast?: PublicPodcastCatalog } | null;
+    return response.ok && data?.ok && data.podcast ? data.podcast : null;
+  } catch {
+    return null;
+  }
+}
 
 function parseTab(value: string | null, masterJob?: string | null, packageId?: string | null): TabId {
   if (value === "ai-master" || value === "aimaster" || value === "instant-ai-master") return "ai-master";
   if (value === "mix" || value === "mixing" || value === "mastering") return "mix";
   if (value === "video" || value === "clips" || value === "bundles") return "video";
+  if (value === "podcast" || value === "podcasts" || value === "podcast-editing") return "podcast";
   // Instant AI Master checkout and email previews return with masterJob.
   if (masterJob) return "ai-master";
   if (packageId === "full-review" || packageId === "queue-skip") return "mix";
+  if (isPodcastPackageId(packageId)) return "podcast";
   return "video";
 }
 
@@ -105,6 +131,11 @@ function BookStudioInner() {
         ? VIDEO_PACKAGES[0].id
         : PACKAGES[0].id,
   );
+  const [podcast, setPodcast] = useState<PublicPodcastCatalog | null>(null);
+  const [podcastFailed, setPodcastFailed] = useState(false);
+  const [podcastId, setPodcastId] = useState(isPodcastPackageId(packageQuery) ? (packageQuery ?? "") : "");
+  const [podcastNotes, setPodcastNotes] = useState("");
+  const [podcastLink, setPodcastLink] = useState("");
   const [name, setName] = useState("");
   const [dob, setDob] = useState("");
   const [email, setEmail] = useState("");
@@ -191,7 +222,19 @@ function BookStudioInner() {
   }, []);
 
   useEffect(() => {
-    if (tab === "ai-master") return;
+    let active = true;
+    void fetchPodcastCatalog().then((next) => {
+      if (!active) return;
+      setPodcast(next);
+      setPodcastFailed(!next);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (tab === "ai-master" || tab === "podcast") return;
     const nextDefault =
       tab === "video"
         ? (videoPackages[0] ?? VIDEO_PACKAGES[0]).id
@@ -203,31 +246,61 @@ function BookStudioInner() {
     }
   }, [tab, packageId, livePackages, mixPackages, videoPackages, packageQuery]);
 
-  const selected =
-    livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0];
+  const isPodcastTab = tab === "podcast";
+  const podcastTier = isPodcastTab
+    ? (podcast?.tiers.find((item) => item.id === podcastId) ?? podcast?.tiers[0] ?? null)
+    : null;
+  const podcastQuote =
+    podcast && podcastTier
+      ? quotePodcastBooking({
+          tier: podcastTier,
+          settings: podcast.settings,
+          queueSkipFee: podcast.queueSkipFee,
+          rush,
+          queueSkip,
+          extraRevision,
+          payment,
+        })
+      : null;
+
+  const selected = podcastTier
+    ? podcastToMixPackage(podcastTier)
+    : (livePackages.find((pkg) => pkg.id === packageId) ?? packageById(packageId) ?? ALL_BOOK_PACKAGES[0]);
   const isMix = selected.category === "mix";
   const needsFiles = packageNeedsClientFiles(selected);
-  const rushAllowed = packageAllowsRushTurnaround(selected.id);
+  const rushAllowed =
+    podcast && podcastTier
+      ? podcastAllowsRush(podcastTier, podcast.settings)
+      : packageAllowsRushTurnaround(selected.id);
   const rushOn = rushAllowed && rush;
   const rushFee = rushOn ? selected.rush : 0;
-  const queueSkipAllowed = packageAllowsQueueSkipAddon(selected.id);
+  const queueSkipAllowed =
+    podcast && podcastTier
+      ? podcastAllowsQueueSkip(podcastTier, podcast.settings)
+      : packageAllowsQueueSkipAddon(selected.id);
   const queueSkipOn = queueSkipAllowed && queueSkip;
   const queueSkipPackage =
     (mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? packageById("queue-skip");
-  const queueSkipListPrice = resolvePackagePrice(
-    queueSkipPackage ?? { id: "queue-skip", price: QUEUE_SKIP_FEE },
-    siteSettings,
-    nowMs,
-  ).amount;
+  const queueSkipListPrice =
+    podcast && podcastTier
+      ? podcast.queueSkipFee
+      : resolvePackagePrice(queueSkipPackage ?? { id: "queue-skip", price: QUEUE_SKIP_FEE }, siteSettings, nowMs)
+          .amount;
   const queueSkipFee = queueSkipOn ? queueSkipListPrice : 0;
   const extraRevisionFee = extraRevision ? EXTRA_REVISION_FEE : 0;
   const stemsOffered = packageOffersMixedStems(selected.id);
   const stemsSelected = stemsOffered && mixedStems;
   const stemsFee = mixedStemsFeeDollars(selected.id, stemsSelected, albumTracks);
   const selectedPriced = resolvePackagePrice(selected, siteSettings, nowMs);
-  const total = selectedPriced.amount + rushFee + extraRevisionFee + stemsFee + queueSkipFee;
-  const due = payment === "full" ? total : total / 2;
-  const dateWarning = dateInsideWindow(date, selected.days, rushOn, nowMs);
+  const total = podcastQuote
+    ? podcastQuote.totalCents / 100
+    : selectedPriced.amount + rushFee + extraRevisionFee + stemsFee + queueSkipFee;
+  const due = podcastQuote ? podcastQuote.dueTodayCents / 100 : payment === "full" ? total : total / 2;
+  const windowWarning = dateInsideWindow(date, selected.days, rushOn, nowMs);
+  const dateWarning =
+    podcastTier && windowWarning && !rushAllowed
+      ? `That date is inside the ${selected.days}-day window.`
+      : windowWarning;
 
   const catalog = useMemo(() => {
     if (tab === "mix") {
@@ -244,11 +317,12 @@ function BookStudioInner() {
     return [...video, ...bundles];
   }, [tab, mixPackages, videoPackages, bundlePackages, packageId]);
 
-  function setTab(next: TabId) {
+  function setTab(next: TabId, nextPackage?: string) {
     const params = new URLSearchParams(searchParams.toString());
     if (next === "video") params.delete("tab");
     else params.set("tab", next);
     params.delete("package");
+    if (nextPackage) params.set("package", nextPackage);
     const query = params.toString();
     router.replace(query ? `/book?${query}` : "/book");
   }
@@ -257,19 +331,30 @@ function BookStudioInner() {
     event.preventDefault();
     setError("");
     setSuccess("");
+    if (isPodcastTab && !podcastQuote) return setError("Pick a podcast package.");
     if (name.trim().length < 2) return setError("Add the client's full legal name.");
     if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return setError("Add the client's date of birth.");
     if (!isEmail(emailValue)) return setError("Add a valid email.");
-    if (title.trim().length < 2) return setError("Add a project / track name.");
+    if (title.trim().length < 2) {
+      return setError(podcastTier ? "Add a podcast / episode name." : "Add a project / track name.");
+    }
     if (!date) return setError("Pick the date you want delivery.");
     if (reference.trim() && !isHttpUrl(reference)) {
-      return setError("Reference song/video links need to start with http:// or https://.");
+      return setError(
+        podcastTier
+          ? "Reference episode links need to start with http:// or https://."
+          : "Reference song/video links need to start with http:// or https://.",
+      );
     }
 
     if (needsFiles) {
-      const link = (isMix ? stemLink : footageLink || stemLink).trim();
+      const link = (podcastTier ? podcastLink : isMix ? stemLink : footageLink || stemLink).trim();
       if (!file && !link) {
-        return setError("Upload a ZIP, stems, WAV, or video file, or paste a Google Drive, Dropbox, or WeTransfer link.");
+        return setError(
+          podcastTier
+            ? "Upload a ZIP, audio, or video file, or paste a Google Drive, Dropbox, or WeTransfer link."
+            : "Upload a ZIP, stems, WAV, or video file, or paste a Google Drive, Dropbox, or WeTransfer link.",
+        );
       }
       if (link && !isHttpUrl(link)) return setError("The file link needs to start with http:// or https://.");
       if (file && !isAllowedBookingFilename(file.name)) {
@@ -316,10 +401,11 @@ function BookStudioInner() {
           mixedStems: stemsSelected,
           albumTracks,
           referenceUrl: reference.trim(),
-          mixNotes: isMix ? mixNotes.trim() : "",
-          editingNotes: isMix ? "" : editingNotes.trim(),
-          stemLink: isMix && needsFiles ? stemLink.trim() : "",
-          footageLink: isMix ? "" : footageLink.trim(),
+          mixNotes: isMix ? (podcastTier ? podcastNotes : mixNotes).trim() : "",
+          editingNotes: isMix ? "" : (podcastTier ? podcastNotes : editingNotes).trim(),
+          stemLink: isMix && needsFiles ? (podcastTier ? podcastLink : stemLink).trim() : "",
+          footageLink: isMix ? "" : (podcastTier ? podcastLink : footageLink).trim(),
+          expectedTotalCents: podcastQuote?.totalCents,
           payment,
           rightsCleared: true,
           stemKey,
@@ -335,6 +421,12 @@ function BookStudioInner() {
         url?: string | null;
       } | null;
       if (!response.ok || !data?.ok) {
+        if (podcastQuote && response.status === 409) {
+          const fresh = await fetchPodcastCatalog();
+          if (fresh) setPodcast(fresh);
+          setError(data?.error ?? "Podcast pricing changed. Review the total and submit again.");
+          return;
+        }
         setError(`[save] ${formatHttpError(response, data, "The booking desk did not accept that.")}`);
         return;
       }
@@ -353,6 +445,15 @@ function BookStudioInner() {
   const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 65;
   const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 14;
   const bundleFrom = (bundlePackages[0] ?? BUNDLE_PACKAGES[0])?.price ?? 700;
+  const podcastFrom = podcast?.tiers.length ? Math.min(...podcast.tiers.map((item) => item.price)) : null;
+  const podcastClipPacks = [
+    { id: "clip-6", label: "6-Clip" },
+    { id: "clip-20", label: "20-Clip" },
+  ].flatMap((pack) => {
+    const item = (clipPackages.length ? clipPackages : CLIP_PACKAGES).find((row) => row.id === pack.id);
+    return item ? [{ ...pack, price: resolvePackagePrice(item, siteSettings, nowMs).amount }] : [];
+  });
+  const showForm = tab !== "ai-master" && (!isPodcastTab || Boolean(podcastTier));
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-6 sm:py-8">
@@ -381,12 +482,17 @@ function BookStudioInner() {
           <span className="rounded-full border border-[#E11D2E]/40 bg-[#E11D2E]/10 px-3 py-1.5 text-[#FF5C7C]">
             Bundle from {money(bundleFrom)}
           </span>
+          {podcastFrom != null ? (
+            <span className="rounded-full border border-white/12 bg-black/30 px-3 py-1.5 text-[#F8FAFC]">
+              Podcast from {money(podcastFrom)}
+            </span>
+          ) : null}
         </div>
         <div className="relative mt-6">
-          <BookServiceTabs tab={tab} onChange={setTab} />
+          <BookServiceTabs tab={tab} onChange={(next) => setTab(next)} />
         </div>
         <div className="relative mt-4 flex flex-wrap gap-3">
-          {tab !== "ai-master" ? (
+          {showForm ? (
             <a
               href="#book-form"
               className="inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#CBD5E1] hover:text-[#E11D2E]"
@@ -542,7 +648,59 @@ function BookStudioInner() {
         </>
       ) : null}
 
-      {tab !== "ai-master" ? (
+      {isPodcastTab && podcast ? (
+        <>
+          <PodcastCards
+            catalog={podcast}
+            selectedId={podcastTier?.id ?? ""}
+            onSelect={setPodcastId}
+            clipPacks={podcastClipPacks}
+            onSelectClipPack={(id) => {
+              setPackageId(id);
+              setTab("video", id);
+            }}
+          />
+          {podcastTier ? (
+            <>
+              <PodcastChecklist items={podcast.settings.checklist} />
+              <PodcastAddons
+                catalog={podcast}
+                selected={podcastTier}
+                queueSkipSelected={queueSkipOn}
+                onToggleQueueSkip={() => setQueueSkip((current) => !current)}
+                rushSelected={rushOn}
+                onToggleRush={() => setRush((current) => !current)}
+              />
+            </>
+          ) : null}
+        </>
+      ) : null}
+      {isPodcastTab && !podcast ? (
+        <div className="mt-8 min-h-40 text-sm text-[#F8FAFC]">
+          {podcastFailed ? (
+            <>
+              <Banner tone="error">Podcast pricing could not load. Try again in a moment.</Banner>
+              <button
+                type="button"
+                className={cx(primaryButton, "mt-3")}
+                onClick={() => {
+                  setPodcastFailed(false);
+                  void fetchPodcastCatalog().then((next) => {
+                    setPodcast(next);
+                    setPodcastFailed(!next);
+                  });
+                }}
+              >
+                Try again
+              </button>
+            </>
+          ) : (
+            <p role="status">Loading podcast packages…</p>
+          )}
+        </div>
+      ) : null}
+
+      {tab !== "ai-master" && !isPodcastTab ? (
         <ServicesAddons
           queueSkip={(mixPackages.length ? mixPackages : PACKAGES).find((pkg) => pkg.id === "queue-skip") ?? null}
           queueSkipSelected={queueSkipOn}
@@ -574,6 +732,7 @@ function BookStudioInner() {
               bookingId={checkoutBookingId}
               defaultEmail={emailValue}
               defaultProject={title}
+              podcast={isPodcastTab}
             />
           ) : null}
         </div>
@@ -584,12 +743,18 @@ function BookStudioInner() {
         </div>
       ) : null}
 
-      {tab !== "ai-master" ? (
+      {showForm ? (
       <form id="book-form" onSubmit={onSubmit} className="mt-8 border border-line bg-panel p-4 sm:p-5">
         <h2 className="font-display text-xl font-semibold text-foreground">Book a session</h2>
         <p className="mt-1 text-sm text-muted">
           A confirmation notice goes to 10ktjaybooking@gmail.com.
         </p>
+        {podcastTier ? (
+          <p className="mt-3 text-sm text-[#F8FAFC]" aria-live="polite">
+            <span className="font-semibold text-white">{selected.name}</span> ·{" "}
+            {podcastTurnaroundLabel(podcastTier)} · {podcastRevisionsLabel(podcastTier.revisions)}
+          </p>
+        ) : null}
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <Field label="Full legal name" htmlFor="client-name" hint="Private booking record — not shown publicly.">
             <input
@@ -624,9 +789,33 @@ function BookStudioInner() {
               className={inputClass}
             />
           </Field>
-          <Field label="Project / Track Name" htmlFor="project-title">
+          <Field label={podcastTier ? "Podcast / Episode Name" : "Project / Track Name"} htmlFor="project-title">
             <input id="project-title" value={title} onChange={(event) => setTitle(event.target.value)} className={inputClass} />
           </Field>
+          {podcast && podcastTier ? (
+          <Field label="Podcast Package" htmlFor="package-select">
+            <select
+              id="package-select"
+              value={podcastTier.id}
+              onChange={(event) => setPodcastId(event.target.value)}
+              className={inputClass}
+            >
+              {PODCAST_GROUPS.map((group) => {
+                const items = podcast.tiers.filter((item) => item.group === group.id);
+                if (!items.length) return null;
+                return (
+                  <optgroup key={group.id} label={group.heading}>
+                    {items.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {podcastBookingName(item)} · {money(item.price)} · {podcastTurnaroundLabel(item)}
+                      </option>
+                    ))}
+                  </optgroup>
+                );
+              })}
+            </select>
+          </Field>
+          ) : (
           <Field label="Package" htmlFor="package-select">
             <select
               id="package-select"
@@ -655,6 +844,7 @@ function BookStudioInner() {
               })}
             </select>
           </Field>
+          )}
           <Field label="Desired delivery date" htmlFor="desired-date" hint="The date you want delivery.">
             <input
               id="desired-date"
@@ -665,7 +855,7 @@ function BookStudioInner() {
             />
           </Field>
           <Field
-            label="Reference Song / Video (Optional)"
+            label={podcastTier ? "Reference Episode (Optional)" : "Reference Song / Video (Optional)"}
             htmlFor="reference-url"
             hint="Optional sound or look reference."
           >
@@ -673,7 +863,11 @@ function BookStudioInner() {
               id="reference-url"
               value={reference}
               onChange={(event) => setReference(event.target.value)}
-              placeholder="Optional — paste a YouTube, Spotify, TikTok, IG, or Drive link showing the sound or look you want"
+              placeholder={
+                podcastTier
+                  ? "Optional — paste a YouTube, Spotify, Apple Podcasts, or Drive link showing the sound or look you want"
+                  : "Optional — paste a YouTube, Spotify, TikTok, IG, or Drive link showing the sound or look you want"
+              }
               className={inputClass}
             />
           </Field>
@@ -703,7 +897,9 @@ function BookStudioInner() {
             <span>
               Rush Turnaround. Adds <span className={moneyClassName}>{money(selected.rush)}</span> on top of{" "}
               {selected.name}. This is separate from Queue Skip. Standard turnaround is{" "}
-              {selected.category === "mix" &&
+              {podcastTier
+                ? podcastTurnaroundLabel(podcastTier)
+                : selected.category === "mix" &&
               (MIX_MASTER_CARD_IDS.includes(selected.id as (typeof MIX_MASTER_CARD_IDS)[number]) ||
                 isMixMasterBundleId(selected.id))
                 ? mixMasterTurnaroundLabel(selected)
@@ -711,7 +907,7 @@ function BookStudioInner() {
               .
             </span>
           </label>
-        ) : (
+        ) : podcastTier ? null : (
           <p className="mt-4 text-sm text-secondary">{QUEUE_SKIP_COPY} Rush Turnaround is a separate add-on on eligible packages.</p>
         )}
         <label className="mt-3 flex items-start gap-3 text-sm text-secondary">
@@ -722,7 +918,12 @@ function BookStudioInner() {
             className="mt-1 h-4 w-4 accent-gold"
           />
           <span>
-            Extra revision. Adds <span className={moneyClassName}>{money(EXTRA_REVISION_FEE)}</span> for one more pass beyond the 2–3 included revisions.
+            Extra revision. Adds <span className={moneyClassName}>{money(EXTRA_REVISION_FEE)}</span> for one more pass{" "}
+            {podcastTier
+              ? podcastTier.revisions > 0
+                ? `beyond the ${podcastRevisionsLabel(podcastTier.revisions)} included.`
+                : "on this package."
+              : "beyond the 2–3 included revisions."}
           </span>
         </label>
         {stemsOffered ? (
@@ -765,7 +966,25 @@ function BookStudioInner() {
         {dateWarning ? <p className="mt-3 text-sm text-gold">{dateWarning}</p> : null}
 
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
-          {isMix ? (
+          {podcastTier ? (
+            <Field
+              label={podcastTier.group === "audio" ? "Audio Notes" : podcastTier.group === "bundle" ? "Audio & Editing Notes" : "Editing Notes"}
+              htmlFor="podcast-notes"
+            >
+              <textarea
+                id="podcast-notes"
+                value={podcastNotes}
+                onChange={(event) => setPodcastNotes(event.target.value)}
+                rows={4}
+                className={inputClass}
+                placeholder={
+                  podcastTier.group === "audio"
+                    ? "Who is on each mic, noise to remove, loudness target, intro or outro music…"
+                    : "Timestamps to cut, camera angles, pacing, intro or outro, branding…"
+                }
+              />
+            </Field>
+          ) : isMix ? (
             <Field label="Mixing Notes" htmlFor="mix-notes">
               <textarea
                 id="mix-notes"
@@ -788,7 +1007,39 @@ function BookStudioInner() {
               />
             </Field>
           )}
-          {needsFiles ? (
+          {podcastTier ? (
+            <div className="space-y-4">
+              <Field
+                label={podcastTier.group === "audio" ? "Audio upload" : "Footage upload"}
+                htmlFor="stem-upload"
+                hint={
+                  podcastTier.group === "audio"
+                    ? `ZIP, WAV, or MP3. Direct upload up to ${formatBookingBytes(BOOKING_FILE_MAX_BYTES)}. Name files clearly (Host, Guest, Mic 1, etc.) and zip them (recommended), or share a Google Drive / Dropbox / WeTransfer link.`
+                    : `Client-supplied footage required. Direct upload up to ${formatBookingBytes(BOOKING_FILE_MAX_BYTES)}. For raw camera files and separate audio tracks, share a Google Drive / Dropbox / WeTransfer link.`
+                }
+              >
+                <input
+                  id="stem-upload"
+                  type="file"
+                  accept={BOOKING_FILE_ACCEPT}
+                  onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+                  className="block w-full text-sm text-secondary file:mr-3 file:rounded-md file:border-0 file:bg-gold file:px-3 file:py-2 file:text-sm file:font-semibold file:text-white"
+                />
+              </Field>
+              <Field
+                label={podcastTier.group === "audio" ? "Or a Drive / Dropbox / WeTransfer link" : "Footage link (Drive / Dropbox / WeTransfer)"}
+                htmlFor="podcast-link"
+              >
+                <input
+                  id="podcast-link"
+                  value={podcastLink}
+                  onChange={(event) => setPodcastLink(event.target.value)}
+                  placeholder="https://drive.google.com/..."
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          ) : needsFiles ? (
             <div className="space-y-4">
               <Field
                 label="File upload"
@@ -830,7 +1081,7 @@ function BookStudioInner() {
               active={payment === "deposit"}
               onClick={() => setPayment("deposit")}
               title="50% deposit"
-              detail={`${money(due)} today, the rest when delivered.`}
+              detail={`${money(podcastQuote ? Math.round(podcastQuote.totalCents / 2) / 100 : due)} today, the rest when delivered.`}
             />
             <PaymentCard
               active={payment === "full"}
@@ -861,6 +1112,18 @@ function BookStudioInner() {
               <span>Total</span>
               <span className="font-semibold text-foreground">{money(total)}</span>
             </div>
+            {podcastQuote ? (
+              <div className="mt-1 flex justify-between gap-6 text-xs">
+                <span>{selected.name}</span>
+                <span>{money(podcastQuote.baseCents / 100)}</span>
+              </div>
+            ) : null}
+            {podcastQuote?.rushCents ? (
+              <div className="mt-1 flex justify-between gap-6 text-xs">
+                <span>Includes Rush Turnaround</span>
+                <span>+{money(podcastQuote.rushCents / 100)}</span>
+              </div>
+            ) : null}
             {extraRevision ? (
               <div className="mt-1 flex justify-between gap-6 text-xs">
                 <span>Includes extra revision</span>

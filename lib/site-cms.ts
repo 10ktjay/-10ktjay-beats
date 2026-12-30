@@ -7,6 +7,7 @@ import { PRODUCER_CREDIT, PRODUCER_NAME, STUDIO_EMAIL } from "@/lib/brand";
 import { NEWSLETTER_LOCK_HEADLINE, NEWSLETTER_LOCK_SUBCOPY } from "@/lib/newsletter-lock";
 import { DEFAULT_TIP_JAR, mergeTipJar, type TipJarSettings } from "@/lib/tip-jar";
 import { presentBundlePackage } from "@/lib/merch";
+import { PODCAST_FAQ } from "@/lib/podcast";
 import type { MixPackage } from "@/lib/types";
 
 export type SaleCategoryId = "packages" | "beats" | "packs" | "vault" | "photos";
@@ -306,6 +307,12 @@ export const DEFAULT_FAQS: Array<{
     question: "What is the refund policy?",
     answer: `Beat leases are final once files are delivered. Studio booking deposits follow /refund-policy. If you are unsure, use Contact before booking or buying.`,
     sort_order: 14,
+  },
+  {
+    category: "mixing-bookings",
+    question: PODCAST_FAQ.question,
+    answer: PODCAST_FAQ.answer,
+    sort_order: 15,
   },
 ];
 

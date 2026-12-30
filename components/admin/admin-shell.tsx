@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import {
   canAccessAdminTab,
+  canAccessOccTab,
   hasAnyAdminAccess,
   hasAnyOccAccess,
   isOwnerAccount,
@@ -24,10 +25,13 @@ import { inputClass } from "@/components/ui";
 
 function readTabFromUrl(): AdminTabId {
   if (typeof window === "undefined") return "overview";
-  const value = new URLSearchParams(window.location.search).get("tab");
+  const params = new URLSearchParams(window.location.search);
+  const value = params.get("tab");
   if (ADMIN_TABS.some((item) => item.id === value)) return value as AdminTabId;
-  return "overview";
+  return params.get("occ") ? "owner" : "overview";
 }
+
+const PODCAST_ADMIN_HREF = "/admin?tab=owner&occ=sales&sub=pricing&pane=podcast";
 
 export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
   const { user, loading } = useAuth();
@@ -44,6 +48,12 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
     const next = `${window.location.pathname}${params.toString() ? `?${params}` : ""}`;
     window.history.replaceState(null, "", next);
   }, [tab]);
+
+  function openPodcastEditor() {
+    window.history.replaceState(null, "", PODCAST_ADMIN_HREF);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    setTab("owner");
+  }
 
   const access = useMemo(
     () => ({ email: user?.email, role: user?.role, permissions: user?.permissions }),
@@ -132,6 +142,15 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
                     </Link>
                   </>
                 ) : null}
+                {canAccessOccTab(access, "pricing") ? (
+                  <button
+                    type="button"
+                    onClick={openPodcastEditor}
+                    className="inline-flex rounded-full border border-white/15 px-4 py-2.5 text-sm font-semibold text-white hover:bg-white/[0.06]"
+                  >
+                    Podcast Editing
+                  </button>
+                ) : null}
                 {canAccessAdminTab(access, "live") ? (
                   <Link
                     href="/admin/live-react"
@@ -200,7 +219,9 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
             {tab === "catalog" && canAccessAdminTab(access, "uploads") ? (
               <div className="space-y-8">
                 <UploadsPanel />
-                <BookPricesPanel />
+                <BookPricesPanel
+                  onEditPodcast={canAccessOccTab(access, "pricing") ? openPodcastEditor : undefined}
+                />
               </div>
             ) : null}
             {tab === "owner" && occAccess ? (

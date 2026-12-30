@@ -158,6 +158,19 @@ export async function POST(request: Request) {
   }
 
   // Best-effort personal data cleanup (ignore missing tables / RLS).
+  try {
+    const { data: podcastBookings } = await admin
+      .from("bookings")
+      .select("id")
+      .eq("user_id", user.id)
+      .like("package_id", "podcast-%");
+    const ids = (podcastBookings ?? []).map((row) => String(row.id));
+    if (ids.length) {
+      await admin.from("podcast_booking_details").update({ extra_link: null }).in("booking_id", ids);
+    }
+  } catch {
+    /* table may not exist */
+  }
   await Promise.allSettled([
     admin.from("activity").delete().eq("user_id", user.id),
     admin

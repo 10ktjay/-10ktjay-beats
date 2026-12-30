@@ -1,15 +1,49 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ALL_BOOK_PACKAGES, packageTurnaroundLabel } from "@/lib/catalog";
 import { money } from "@/lib/format";
+import {
+  podcastAllowsRush,
+  podcastBookingName,
+  podcastTurnaroundLabel,
+  type PublicPodcastCatalog,
+} from "@/lib/podcast";
 
-export function BookPricesPanel() {
+export function BookPricesPanel({ onEditPodcast }: { onEditPodcast?: () => void }) {
+  const [podcast, setPodcast] = useState<PublicPodcastCatalog | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/podcast", { cache: "no-store" })
+      .then((response) => response.json() as Promise<{ ok?: boolean; podcast?: PublicPodcastCatalog }>)
+      .then((data) => {
+        if (active && data.ok && data.podcast) setPodcast(data.podcast);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, []);
+
   return (
     <div className="mt-8 rounded-2xl border border-line bg-panel p-4 sm:p-5">
       <h2 className="font-display text-lg font-semibold text-foreground">Book Me price sheet</h2>
       <p className="mt-1 text-sm text-muted">
         Canonical package prices from catalog (USD). Deposit math uses 50% of quoted total including rush.
       </p>
+      {onEditPodcast ? (
+        <button
+          type="button"
+          onClick={() => {
+            onEditPodcast();
+            window.scrollTo({ top: 0 });
+          }}
+          className="mt-3 rounded-full border border-white/15 px-4 py-2 text-sm font-semibold text-white hover:bg-white/[0.06]"
+        >
+          Edit Podcast Editing
+        </button>
+      ) : null}
       <div className="mt-4 overflow-x-auto">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -33,6 +67,19 @@ export function BookPricesPanel() {
                 <td className="px-2 py-2 text-right font-semibold text-gold">{money(item.price)}</td>
                 <td className="px-2 py-2 text-right text-muted">{Math.round(item.price * 100)}</td>
                 <td className="px-2 py-2 text-right text-secondary">{money(item.rush)}</td>
+              </tr>
+            ))}
+            {podcast?.tiers.map((item) => (
+              <tr key={item.id} className="border-b border-line-soft last:border-b-0">
+                <td className="px-2 py-2 font-mono text-xs text-muted">{item.id}</td>
+                <td className="px-2 py-2 text-foreground">{podcastBookingName(item)}</td>
+                <td className="px-2 py-2 text-secondary">Podcast</td>
+                <td className="px-2 py-2 text-secondary">{podcastTurnaroundLabel(item)}</td>
+                <td className="px-2 py-2 text-right font-semibold text-gold">{money(item.price)}</td>
+                <td className="px-2 py-2 text-right text-muted">{Math.round(item.price * 100)}</td>
+                <td className="px-2 py-2 text-right text-secondary">
+                  {podcastAllowsRush(item, podcast.settings) ? money(item.rush) : "—"}
+                </td>
               </tr>
             ))}
           </tbody>

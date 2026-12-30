@@ -1,6 +1,8 @@
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { money } from "@/lib/format";
+import { isPodcastPackageId } from "@/lib/podcast";
+import { loadPodcastBookingDetails, summarizePodcastBooking } from "@/lib/podcast-server";
 
 export async function GET() {
   const auth = await requireAdminSession("promos_orders");
@@ -19,7 +21,15 @@ export async function GET() {
 
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });
 
-  const bookings = (data ?? []).map((row) => ({
+  const details = await loadPodcastBookingDetails(
+    admin,
+    (data ?? []).filter((row) => isPodcastPackageId(row.package_id)).map((row) => String(row.id)),
+  );
+
+  const bookings = await Promise.all((data ?? []).map(async (row) => ({
+    podcast: isPodcastPackageId(row.package_id)
+      ? await summarizePodcastBooking(row, details.get(String(row.id)))
+      : null,
     id: row.id,
     clientName: row.client_name,
     clientEmail: row.client_email,
@@ -37,7 +47,7 @@ export async function GET() {
     quotedPrice:
       row.quoted_price_cents != null ? money(Number(row.quoted_price_cents) / 100) : null,
     dueToday: row.due_today_cents != null ? money(Number(row.due_today_cents) / 100) : null,
-  }));
+  })));
 
   return Response.json({ ok: true, bookings });
 }

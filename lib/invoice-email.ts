@@ -266,3 +266,19 @@ export function metaCents(value: string | undefined) {
   const n = Number(value);
   return Number.isFinite(n) ? Math.round(n) : null;
 }
+
+/** Podcast terms captured in Stripe metadata at checkout. */
+export function podcastInvoiceNotes(metadata: Record<string, string> | null | undefined) {
+  if (!metadata?.podcastTier) return [];
+  const notes = [`Service: Podcast Editing · ${metadata.podcastTier}`];
+  const savings = metaCents(metadata.podcastSavingsCents);
+  const compareAt = metaCents(metadata.podcastCompareAtCents);
+  if (savings && compareAt && savings > 0) {
+    notes.push(
+      `Bundle savings: ${moneyFromCents(savings)} compared with ${moneyFromCents(compareAt)} for video and audio booked separately.`,
+    );
+  }
+  if (metadata.podcastTurnaround) notes.push(`Standard turnaround: ${metadata.podcastTurnaround}`);
+  if (metadata.podcastRevisions) notes.push(`Revisions: ${metadata.podcastRevisions}`);
+  return notes;
+}

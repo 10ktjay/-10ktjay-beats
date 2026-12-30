@@ -10,6 +10,8 @@ import {
   loadSettings,
 } from "@/lib/owner-cms-server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isPodcastPackageId } from "@/lib/podcast";
+import { loadPodcastBookingDetails, summarizePodcastBooking } from "@/lib/podcast-server";
 
 export async function GET() {
   const auth = await requireAnyPermission(["pricing_view","pricing_edit","beats_view","beats_edit","promos_orders","media_previews","homepage","faq","newsletter","legal_email"]);
@@ -33,13 +35,36 @@ export async function GET() {
       loadPromos(admin),
     ]);
 
-    const { data: bookings } = await admin
+    const { data: bookingRows } = await admin
       .from("bookings")
       .select(
-        "id,client_name,email,project_title,package_name,status,rush,payment,quoted_price_cents,due_today_cents,created_at,attestation_hash,reference_url,mix_notes,editing_notes",
+        "id,client_name,client_email,project_title,package_id,package_name,status,rush,payment_option,stems_url,quoted_price_cents,due_today_cents,created_at,attestation_hash,reference_url,mix_notes,editing_notes",
       )
       .order("created_at", { ascending: false })
       .limit(40);
+
+    const canSeeBookings = hasPermission(
+      { role: auth.profile.role, permissions: auth.profile.permissions },
+      "promos_orders",
+    );
+    const visibleBookings = canSeeBookings ? (bookingRows ?? []) : [];
+    const podcastDetails = await loadPodcastBookingDetails(
+      admin,
+      visibleBookings.filter((row) => isPodcastPackageId(row.package_id)).map((row) => String(row.id)),
+    );
+    const bookings = await Promise.all(
+      visibleBookings.map(async ({ client_email, payment_option, stems_url, ...row }) => ({
+        ...row,
+        email: client_email,
+        payment: payment_option,
+        podcast: isPodcastPackageId(row.package_id)
+          ? await summarizePodcastBooking(
+              { ...row, payment_option, stems_url },
+              podcastDetails.get(String(row.id)),
+            )
+          : null,
+      })),
+    );
 
     const { data: orders } = await admin
       .from("orders")
@@ -194,7 +219,7 @@ export async function GET() {
       sections: homeAccess ? sections : [],
       faqs: faqAccess ? faqs : [],
       promos: promosAccess ? promos : [],
-      bookings: promosAccess ? (bookings ?? []) : [],
+      bookings: promosAccess ? bookings : [],
       orders: promosAccess ? (orders ?? []) : [],
       beats: beatsAccess || pricing ? (beats ?? []) : [],
       saleCatalog: pricing || beatsAccess ? saleCatalog : { packages: [], beats: [], packs: [], vault: [], photos: [] },

@@ -8,6 +8,7 @@ import { resolveBookingDownloadUrl } from "@/lib/booking-download";
 import { requireUserNotBanned } from "@/lib/auth/require-admin";
 import { packageById } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import { podcastPackageForBooking, updatePodcastBookingDetail } from "@/lib/podcast-server";
 import { headR2Object, isR2Configured, publicUrlForKey } from "@/lib/r2";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/resend";
@@ -91,7 +92,8 @@ export async function POST(request: Request) {
     return error("Return email must match the booking email.", 403);
   }
 
-  const pack = packageById(String(booking.package_id ?? "")) ?? {
+  const podcast = await podcastPackageForBooking(writer, booking);
+  const pack = podcast?.pack ?? packageById(String(booking.package_id ?? "")) ?? {
     id: String(booking.package_id ?? ""),
     category: "mix" as const,
     name: String(booking.package_name ?? "Book Me package"),
@@ -103,7 +105,9 @@ export async function POST(request: Request) {
   };
 
   const storedUrl = stemKey
-    ? publicUrlForKey(stemKey) || `r2://${stemKey}`
+    ? podcast
+      ? `r2://${stemKey}`
+      : publicUrlForKey(stemKey) || `r2://${stemKey}`
     : externalLink;
   const nextTitle = projectTitle || String(booking.project_title ?? "");
   const nextNotes = notes || String(booking.mix_notes || booking.editing_notes || "");
@@ -122,6 +126,9 @@ export async function POST(request: Request) {
     })
     .eq("id", bookingId);
   if (updateError) return error("Could not save the file submission.", 503);
+  if (podcast) {
+    await updatePodcastBookingDetail(writer, bookingId, { extra_link: stemKey && externalLink ? externalLink : null });
+  }
 
   const download = await resolveBookingDownloadUrl({
     stemKey,
@@ -141,7 +148,7 @@ export async function POST(request: Request) {
       downloadUrl: download.url,
       downloadLabel: download.label,
       externalLink,
-      turnaround: undefined,
+      turnaround: podcast?.turnaround,
       notes: nextNotes,
       referenceUrl: nextReference,
       bookingId,

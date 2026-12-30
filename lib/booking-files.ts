@@ -1,4 +1,5 @@
 import { isMixMasterBundleId } from "@/lib/catalog";
+import { podcastGroup, podcastGroupFromId } from "@/lib/podcast";
 import type { MixPackage } from "@/lib/types";
 
 /** Client Book Me files go straight to R2. Keep in sync with R2_PRESIGN_MAX_BYTES.bookings. */
@@ -29,6 +30,8 @@ export function packageNeedsClientFiles(pkg: MixPackage | null | undefined) {
 }
 
 export function bookingBundleTierLabel(pkg: MixPackage) {
+  const podcast = podcastGroupFromId(pkg.id);
+  if (podcast) return `Podcast Editing · ${podcastGroup(podcast).shortLabel}`;
   if (isMixMasterBundleId(pkg.id)) {
     if (pkg.id.endsWith("-3")) return "3-Track Pack";
     if (pkg.id.endsWith("-5")) return "5-Track EP";

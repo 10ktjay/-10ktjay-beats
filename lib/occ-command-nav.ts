@@ -23,7 +23,7 @@ export const DEFAULT_SUB: Record<OccPanelId, OccSubId> = {
 };
 
 export const SUB_BY_TAB: Record<OccPanelId, readonly OccSubId[]> = {
-  pricing: ["master", "licenses", "buyer", "add", "manage"],
+  pricing: ["master", "licenses", "buyer", "add", "manage", "podcast"],
   beats: ["uploads", "catalog"],
   merch: ["items"],
   media: ["ab", "video", "library"],

@@ -11,6 +11,7 @@ import {
   formatInvoiceDate,
   invoiceIdFromSession,
   metaCents,
+  podcastInvoiceNotes,
   sendBuyerInvoiceEmail,
   type InvoiceLineItem,
 } from "@/lib/invoice-email";
@@ -27,6 +28,8 @@ import { fulfillPaidInstantMaster } from "@/lib/instant-master-jobs";
 import { INSTANT_MASTER_PRICE_USD } from "@/lib/instant-master-public";
 import { recordPaidMerchOrder } from "@/lib/merch/orders";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isPodcastPackageId } from "@/lib/podcast";
+import { podcastPackageForBooking, updatePodcastBookingDetail } from "@/lib/podcast-server";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
 import type { LicenseId } from "@/lib/types";
 import type { OrderRecord } from "@/lib/account-data";
@@ -673,7 +676,17 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       if (error) console.error("[stripe:webhook] booking", error.message);
 
       const payment = (booking?.payment_option || session.metadata?.payment || "deposit") === "full" ? "full" : "deposit";
+      const isPodcast = isPodcastPackageId(String(booking?.package_id || "")) || Boolean(session.metadata?.podcastTier);
+      const podcast = isPodcast && booking ? await podcastPackageForBooking(admin, booking) : null;
+      if (isPodcast) {
+        await updatePodcastBookingDetail(admin, bookingId, {
+          amount_paid_cents: paidCents,
+          paid_at: new Date().toISOString(),
+          stripe_session_id: session.id,
+        });
+      }
       const pack =
+        podcast?.pack ??
         packageById(String(booking?.package_id || "")) ??
         ({
           id: String(booking?.package_id || ""),
@@ -707,7 +720,10 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
             payment,
             downloadUrl: download.url,
             downloadLabel: download.label,
-            externalLink: booking?.stems_url && /^https?:\/\//i.test(String(booking.stems_url)) ? String(booking.stems_url) : null,
+            externalLink:
+              podcast?.detail?.extra_link ||
+              (booking?.stems_url && /^https?:\/\//i.test(String(booking.stems_url)) ? String(booking.stems_url) : null),
+            turnaround: isPodcast ? session.metadata?.podcastTurnaround || podcast?.turnaround : undefined,
             dueDate: session.metadata?.desiredDate || null,
             notes: String(booking?.mix_notes || booking?.editing_notes || ""),
             referenceUrl: String(booking?.reference_url || ""),
@@ -728,7 +744,7 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
           rush: Boolean(booking?.rush) || session.metadata?.rush === "true",
         });
         const bookUrl = bookingId
-          ? `${getConfiguredSiteUrl()}/book?booking=${encodeURIComponent(bookingId)}`
+          ? `${getConfiguredSiteUrl()}/book?${isPodcast ? "tab=podcast&" : ""}booking=${encodeURIComponent(bookingId)}`
           : `${getConfiguredSiteUrl()}/book`;
         await sendBuyerInvoiceEmail({
           to: returnEmail,
@@ -746,9 +762,12 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
             links: [{ label: "Booking status", url: bookUrl }],
             notes: [
               `Project: ${projectName}`,
+              ...podcastInvoiceNotes(session.metadata),
               booking?.stems_url
                 ? "The studio has your files and will follow up at this email."
-                : "Send stems or a stereo bounce from Book Me if you have not already.",
+                : isPodcast
+                  ? "Send your podcast files from Book Me if you have not already."
+                  : "Send stems or a stereo bounce from Book Me if you have not already.",
             ],
             subject:
               payment === "full"

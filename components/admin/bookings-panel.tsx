@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from "react";
 import { ADMIN_ACCENT, ADMIN_GLASS } from "@/lib/admin-ui";
 import { cx } from "@/lib/format";
 import { Banner, primaryButton } from "@/components/ui";
+import { PodcastBookingDetails, PodcastBookingTag } from "@/components/admin/podcast-booking-details";
+import type { PodcastBookingSummary } from "@/lib/podcast";
 
 type AdminBooking = {
   id: string;
@@ -22,6 +24,7 @@ type AdminBooking = {
   payment: string | null;
   quotedPrice: string | null;
   dueToday: string | null;
+  podcast?: PodcastBookingSummary | null;
 };
 
 const STATUSES = ["Pending", "Awaiting Stems", "In Progress", "Revision", "Delivered", "Completed"] as const;
@@ -39,6 +42,7 @@ export function BookingsPanel() {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
+  const [podcastOnly, setPodcastOnly] = useState(false);
 
   const load = useCallback(async () => {
     setError("");
@@ -67,8 +71,14 @@ export function BookingsPanel() {
     void load();
   }, [load]);
 
-  const active = rows.find((row) => row.id === activeId) ?? null;
-  const notesLabel = active?.editingNotes ? "Editing Notes" : "Mixing Notes";
+  const podcastCount = rows.filter((row) => row.podcast).length;
+  const visible = podcastOnly ? rows.filter((row) => row.podcast) : rows;
+  const active = visible.find((row) => row.id === activeId) ?? (podcastOnly ? (visible[0] ?? null) : null);
+  const notesLabel = active?.podcast
+    ? "Podcast Notes"
+    : active?.editingNotes
+      ? "Editing Notes"
+      : "Mixing Notes";
   const notesBody = active?.editingNotes || active?.mixNotes || "";
 
   async function setStatus(status: string, id = active?.id) {
@@ -105,15 +115,38 @@ export function BookingsPanel() {
 
       {error ? <Banner tone="error">{error}</Banner> : null}
 
+      <div className="flex flex-wrap gap-2" role="group" aria-label="Filter bookings">
+        {[
+          { only: false, label: `All bookings (${rows.length})` },
+          { only: true, label: `Podcast Editing (${podcastCount})` },
+        ].map((filter) => (
+          <button
+            key={filter.label}
+            type="button"
+            aria-pressed={podcastOnly === filter.only}
+            onClick={() => setPodcastOnly(filter.only)}
+            className={cx(
+              "min-h-9 rounded-full border px-3 py-1.5 text-xs font-semibold",
+              podcastOnly === filter.only
+                ? "border-[#E11D2E]/60 bg-[#E11D2E]/15 text-white"
+                : "border-white/[0.12] text-[#A1A1AA] hover:text-white",
+            )}
+          >
+            {filter.label}
+          </button>
+        ))}
+      </div>
+
       {/* Mobile card queue */}
       <ul className="space-y-3 lg:hidden">
-        {rows.length === 0 ? (
-          <li className={`${ADMIN_GLASS} px-4 py-8 text-center text-sm text-[#A1A1AA]`}>No bookings yet.</li>
+        {visible.length === 0 ? (
+          <li className={`${ADMIN_GLASS} px-4 py-8 text-center text-sm text-[#A1A1AA]`}>{podcastOnly ? "No podcast bookings yet." : "No bookings yet."}</li>
         ) : (
-          rows.map((row) => (
+          visible.map((row) => (
             <li key={row.id} className={`${ADMIN_GLASS} p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
+                  {row.podcast ? <PodcastBookingTag /> : null}
                   <p className="truncate font-semibold text-white">{row.projectTitle || "Untitled"}</p>
                   <p className="mt-1 text-xs text-[#A1A1AA]">
                     {row.packageName || "Package"} · {(row.createdAt ?? "").slice(0, 10)}
@@ -139,6 +172,14 @@ export function BookingsPanel() {
               ) : (
                 <p className="mt-2 text-xs text-[#71717A]">{row.clientName || "No email"}</p>
               )}
+              {row.podcast ? (
+                <>
+                  <PodcastBookingDetails summary={row.podcast} clientName={row.clientName} clientEmail={row.clientEmail} />
+                  {row.editingNotes || row.mixNotes ? (
+                    <p className="mt-2 text-sm whitespace-pre-wrap text-[#D4D4D8]">{row.editingNotes || row.mixNotes}</p>
+                  ) : null}
+                </>
+              ) : null}
               <div className="mt-3 flex flex-wrap gap-2">
                 {STATUSES.map((status) => (
                   <button
@@ -170,21 +211,22 @@ export function BookingsPanel() {
       {/* Desktop split view */}
       <div className="hidden gap-4 lg:grid lg:grid-cols-[320px_minmax(0,1fr)]">
         <ul className={`${ADMIN_GLASS} max-h-[70dvh] space-y-2 overflow-y-auto p-2`}>
-          {rows.length === 0 ? (
-            <li className="px-3 py-8 text-center text-sm text-[#A1A1AA]">No bookings yet.</li>
+          {visible.length === 0 ? (
+            <li className="px-3 py-8 text-center text-sm text-[#A1A1AA]">{podcastOnly ? "No podcast bookings yet." : "No bookings yet."}</li>
           ) : (
-            rows.map((row) => (
+            visible.map((row) => (
               <li key={row.id}>
                 <button
                   type="button"
                   onClick={() => setActiveId(row.id)}
                   className={cx(
                     "w-full rounded-xl border px-3 py-3 text-left transition",
-                    activeId === row.id
+                    active?.id === row.id
                       ? "border-[#E11D2E]/50 bg-white/[0.05]"
                       : "border-transparent hover:border-white/[0.08] hover:bg-white/[0.03]",
                   )}
                 >
+                  {row.podcast ? <PodcastBookingTag /> : null}
                   <p className="truncate text-sm font-semibold text-white">{row.projectTitle || "Untitled"}</p>
                   <p className="truncate text-xs text-[#A1A1AA]">
                     {row.packageName || "Package"} · {row.status || "—"}
@@ -222,6 +264,13 @@ export function BookingsPanel() {
               {active.dueToday ? ` (due ${active.dueToday})` : ""}
             </p>
             <p className="mt-1 text-xs text-[#71717A]">{active.createdAt?.slice(0, 16) || ""}</p>
+            {active.podcast ? (
+              <PodcastBookingDetails
+                summary={active.podcast}
+                clientName={active.clientName}
+                clientEmail={active.clientEmail}
+              />
+            ) : null}
 
             <div className="mt-5 space-y-4">
               <div>

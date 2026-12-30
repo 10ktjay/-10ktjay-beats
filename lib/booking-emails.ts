@@ -8,6 +8,7 @@ import {
 import { buildBrandedEmail, escapeEmailHtml } from "@/lib/email-template";
 import { formatOwnerBlock, getOwnerRecipients, moneyFromCents } from "@/lib/owner-notify";
 import { sendEmail, type SendEmailResult } from "@/lib/resend";
+import { isPodcastPackageId, podcastTurnaroundLabel } from "@/lib/podcast";
 import type { MixPackage } from "@/lib/types";
 
 export type BookingOwnerKind = "paid" | "deposit" | "files";
@@ -35,6 +36,7 @@ export type BookingNotifyInput = {
 };
 
 export function bookingTurnaroundLabel(pkg: MixPackage) {
+  if (isPodcastPackageId(pkg.id)) return podcastTurnaroundLabel(pkg);
   if (
     pkg.category === "mix" &&
     (MIX_MASTER_CARD_IDS.includes(pkg.id as (typeof MIX_MASTER_CARD_IDS)[number]) || isMixMasterBundleId(pkg.id))

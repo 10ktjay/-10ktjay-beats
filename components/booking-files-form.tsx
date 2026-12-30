@@ -9,9 +9,10 @@ type BookingFilesFormProps = {
   bookingId: string;
   defaultEmail?: string;
   defaultProject?: string;
+  podcast?: boolean;
 };
 
-export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject = "" }: BookingFilesFormProps) {
+export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject = "", podcast = false }: BookingFilesFormProps) {
   const [returnEmail, setReturnEmail] = useState(defaultEmail);
   const [projectTitle, setProjectTitle] = useState(defaultProject);
   const [file, setFile] = useState<File | null>(null);
@@ -102,7 +103,9 @@ export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject 
     >
       <h2 className="font-display text-lg font-semibold text-white">Send project files</h2>
       <p className="mt-1 text-sm text-secondary">
-        Checkout is confirmed. Upload ZIP / stems / WAV / video, or paste a Drive, Dropbox, or WeTransfer link.
+        {podcast
+          ? "Checkout is confirmed. Upload a ZIP, audio, or footage, or paste a Drive, Dropbox, or WeTransfer link."
+          : "Checkout is confirmed. Upload ZIP / stems / WAV / video, or paste a Drive, Dropbox, or WeTransfer link."}
       </p>
       <div className="mt-4 grid gap-4 sm:grid-cols-2">
         <Field label="Client Return Email" htmlFor="files-return-email">
@@ -116,7 +119,7 @@ export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject 
             className={inputClass}
           />
         </Field>
-        <Field label="Project / Track Name" htmlFor="files-project-name">
+        <Field label={podcast ? "Podcast / Episode Name" : "Project / Track Name"} htmlFor="files-project-name">
           <input
             id="files-project-name"
             value={projectTitle}
@@ -146,14 +149,14 @@ export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject 
             className={inputClass}
           />
         </Field>
-        <Field label="Notes / Reference Track" htmlFor="files-notes">
+        <Field label={podcast ? "Episode Notes" : "Notes / Reference Track"} htmlFor="files-notes">
           <textarea
             id="files-notes"
             value={notes}
             onChange={(event) => setNotes(event.target.value)}
             rows={3}
             className={inputClass}
-            placeholder="Mix notes, edit notes, or anything the studio should know."
+            placeholder={podcast ? "Audio notes, edit notes, or anything the studio should know." : "Mix notes, edit notes, or anything the studio should know."}
           />
         </Field>
         <Field label="Reference link" htmlFor="files-reference" hint="Optional YouTube, Spotify, Drive, or similar.">

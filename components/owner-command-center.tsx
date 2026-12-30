@@ -27,6 +27,9 @@ import {
   type OccSubId as SubId,
 } from "@/lib/occ-command-nav";
 import { OwnerMediaPreviews } from "@/components/owner-media-previews";
+import { OwnerPodcastManager } from "@/components/owner-podcast-manager";
+import { PodcastBookingDetails, PodcastBookingTag } from "@/components/admin/podcast-booking-details";
+import type { PodcastBookingSummary } from "@/lib/podcast";
 import { OwnerMerchManager } from "@/components/owner-merch-manager";
 import { OwnerNewsletterBroadcast } from "@/components/owner-newsletter-broadcast";
 import { TeamPermissionsPanel } from "@/components/team-permissions-panel";
@@ -183,6 +186,7 @@ type BookingRow = {
   due_today_cents?: number | null;
   created_at?: string;
   attestation_hash?: string | null;
+  podcast?: PodcastBookingSummary | null;
 };
 
 type OrderRow = {
@@ -1020,6 +1024,7 @@ export function OwnerCommandCenter() {
                   shortLabel: "Manage",
                   badge: String(sortedPackages.length),
                 },
+                { id: "podcast", label: "Podcast Editing", shortLabel: "Podcast" },
               ]}
               value={sub}
               onChange={selectSub}
@@ -1200,7 +1205,26 @@ export function OwnerCommandCenter() {
               </form>
             </OccSubPanel>
 
+            <OccSubPanel when="podcast" active={sub}>
+              <OwnerPodcastManager
+                canEdit={canEdit("pricing")}
+                onFaqSaved={(faq) =>
+                  setFaqs((rows) =>
+                    rows.some((row) => row.id === faq.id)
+                      ? rows.map((row) => (row.id === faq.id ? faq : row))
+                      : [...rows, faq],
+                  )
+                }
+              />
+            </OccSubPanel>
+
             <OccSubPanel when="manage" active={sub}>
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-black/25 p-3 text-sm text-[#D1D5DB]">
+                <span>Podcast Editing tiers, rush fees, and copy have their own editor.</span>
+                <button type="button" className={ghostButton} onClick={() => selectSub("podcast")}>
+                  Manage Podcast Editing
+                </button>
+              </div>
               <ul className="space-y-3">
                 {sortedPackages.map((pkg, index) => (
                   <ManagePackageRow
@@ -1829,6 +1853,7 @@ export function OwnerCommandCenter() {
                   >
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <div>
+                        {booking.podcast ? <PodcastBookingTag /> : null}
                         <p className="font-medium text-[#F3F4F6]">
                           {booking.client_name ?? "Client"} · {booking.package_name ?? "Package"}
                         </p>
@@ -1847,13 +1872,36 @@ export function OwnerCommandCenter() {
                         value={booking.status ?? "pending"}
                         onChange={(e) => void patchBooking(booking.id, e.target.value)}
                       >
-                        {["pending", "confirmed", "in_progress", "delivered", "cancelled"].map((status) => (
+                        {[
+                          ...(booking.status &&
+                          !["pending", "confirmed", "in_progress", "delivered", "cancelled"].includes(booking.status)
+                            ? [booking.status]
+                            : []),
+                          "pending",
+                          "confirmed",
+                          "in_progress",
+                          "delivered",
+                          "cancelled",
+                        ].map((status) => (
                           <option key={status} value={status}>
                             {status}
                           </option>
                         ))}
                       </select>
                     </div>
+                    {booking.podcast ? (
+                      <>
+                        <p className="mt-1 text-xs">
+                          {booking.project_title}
+                          {booking.quoted_price_cents != null ? ` · Total ${money(booking.quoted_price_cents / 100)}` : ""}
+                        </p>
+                        <PodcastBookingDetails
+                          summary={booking.podcast}
+                          clientName={booking.client_name}
+                          clientEmail={booking.email}
+                        />
+                      </>
+                    ) : null}
                   </li>
                 ))}
                 {!bookings.length ? <p className="text-sm text-[#D1D5DB]">No bookings yet.</p> : null}

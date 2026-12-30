@@ -22,6 +22,22 @@ import {
   QUEUE_SKIP_FEE,
 } from "@/lib/catalog";
 import { isEmail, isHttpUrl } from "@/lib/format";
+import {
+  DEFAULT_PODCAST_CATALOG,
+  isPodcastPackageId,
+  podcastAllowsQueueSkip,
+  podcastAllowsRush,
+  podcastCompareAtCents,
+  podcastGroup,
+  podcastRevisionsLabel,
+  podcastSavingsCents,
+  podcastToMixPackage,
+  podcastTurnaroundLabel,
+  quotePodcastBooking,
+  type PodcastCatalog,
+  type PodcastTier,
+} from "@/lib/podcast";
+import { insertPodcastBookingDetail, loadPodcastCatalog, loadQueueSkipFee } from "@/lib/podcast-server";
 import { headR2Object, isR2Configured, publicUrlForKey } from "@/lib/r2";
 import { sendEmail } from "@/lib/resend";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
@@ -70,6 +86,7 @@ export async function POST(request: Request) {
     stemUrl?: string;
     stemName?: string;
     stemSize?: number;
+    expectedTotalCents?: number;
   } | null;
 
   if (!body) return error("Invalid JSON body.");
@@ -118,6 +135,24 @@ export async function POST(request: Request) {
     /* keep static package */
   }
 
+  let podcast: { catalog: PodcastCatalog; tier: PodcastTier; queueSkipFee: number } | null = null;
+  if (isPodcastPackageId(packageId)) {
+    const admin = createServiceRoleClient();
+    let catalog: PodcastCatalog = DEFAULT_PODCAST_CATALOG;
+    let fee = QUEUE_SKIP_FEE;
+    if (admin) {
+      try {
+        [catalog, fee] = await Promise.all([loadPodcastCatalog(admin), loadQueueSkipFee(admin)]);
+      } catch (err) {
+        console.error("[bookings:podcast]", err instanceof Error ? err.message : err);
+        return error("Podcast pricing is unavailable right now. Try again in a moment.", 503);
+      }
+    }
+    const tier = catalog.tiers.find((item) => item.id === packageId && item.active);
+    pack = tier ? podcastToMixPackage(tier) : null;
+    if (tier) podcast = { catalog, tier, queueSkipFee: fee };
+  }
+
   if (name.length < 2) return error("Add the client's full legal name.");
   if (dob && !/^\d{4}-\d{2}-\d{2}$/.test(dob)) return error("DOB must be a valid date.");
   if (!isEmail(email)) return error("Add a valid email.");
@@ -133,8 +168,33 @@ export async function POST(request: Request) {
     return error("Reference song/video links need to start with http:// or https://.");
   }
 
-  const rush = rushRequested && packageAllowsRushTurnaround(pack.id);
-  const queueSkip = queueSkipRequested && packageAllowsQueueSkipAddon(pack.id);
+  let podcastQuote: ReturnType<typeof quotePodcastBooking> | null = null;
+  if (podcast) {
+    if (mixedStemsRequested) return error("Mixed stems are not offered on podcast packages.");
+    if (rushRequested && !podcastAllowsRush(podcast.tier, podcast.catalog.settings)) {
+      return error("Rush Turnaround is not available on this package.", 409);
+    }
+    if (queueSkipRequested && !podcastAllowsQueueSkip(podcast.tier, podcast.catalog.settings)) {
+      return error("Queue Skip is not available on this package.", 409);
+    }
+    podcastQuote = quotePodcastBooking({
+      tier: podcast.tier,
+      settings: podcast.catalog.settings,
+      queueSkipFee: podcast.queueSkipFee,
+      rush: rushRequested,
+      queueSkip: queueSkipRequested,
+      extraRevision,
+      payment,
+    });
+    if (body.expectedTotalCents != null && body.expectedTotalCents !== podcastQuote.totalCents) {
+      return error("Pricing for this package just changed. Review the updated total and submit again.", 409);
+    }
+  }
+
+  const rush = podcastQuote ? podcastQuote.rush : rushRequested && packageAllowsRushTurnaround(pack.id);
+  const queueSkip = podcastQuote
+    ? podcastQuote.queueSkip
+    : queueSkipRequested && packageAllowsQueueSkipAddon(pack.id);
   const isMix = pack.category === "mix";
   const needsFiles = packageNeedsClientFiles(pack);
   const mediaLink = isMix ? stemLink : footageLink || stemLink;
@@ -162,7 +222,7 @@ export async function POST(request: Request) {
   }
 
   let packForQuote = pack;
-  if (pack && siteSettings) {
+  if (pack && siteSettings && !podcast) {
     const { resolvePackagePrice } = await import("@/lib/pricing");
     const priced = resolvePackagePrice(pack, siteSettings);
     packForQuote = { ...pack, price: priced.amount };
@@ -173,14 +233,16 @@ export async function POST(request: Request) {
   const mixedStems = mixedStemsRequested && packageOffersMixedStems(pack.id);
   const stemsFee = mixedStemsFeeDollars(pack.id, mixedStems, albumTracks);
   let queueSkipFee = 0;
-  if (queueSkip) {
+  if (podcastQuote) {
+    queueSkipFee = podcastQuote.queueSkipCents / 100;
+  } else if (queueSkip) {
     queueSkipFee = queueSkipPack?.price ?? QUEUE_SKIP_FEE;
     if (queueSkipPack && siteSettings) {
       const { resolvePackagePrice } = await import("@/lib/pricing");
       queueSkipFee = resolvePackagePrice(queueSkipPack, siteSettings).amount;
     }
   }
-  const quotedPriceCents = packageQuotedPriceCents(packForQuote!, rush, {
+  const quotedPriceCents = podcastQuote?.totalCents ?? packageQuotedPriceCents(packForQuote!, rush, {
     extraRevision,
     mixedStems,
     albumTracks,
@@ -189,7 +251,13 @@ export async function POST(request: Request) {
   const bookingPackageName = [pack.name, mixedStems ? "Mixed stems" : "", queueSkip ? "Queue Skip" : ""]
     .filter(Boolean)
     .join(" + ");
-  const dueTodayCents = packageDueTodayCents(quotedPriceCents, payment as "deposit" | "full");
+  const dueTodayCents =
+    podcastQuote?.dueTodayCents ?? packageDueTodayCents(quotedPriceCents, payment as "deposit" | "full");
+  const podcastSavings = podcast ? podcastSavingsCents(podcast.tier, podcast.catalog.tiers) : 0;
+  const podcastCompareAt =
+    podcast && podcast.tier.savingsMode === "auto" && podcastSavings > 0
+      ? podcastCompareAtCents(podcast.tier, podcast.catalog.tiers)
+      : null;
   const total = quotedPriceCents / 100;
   const dueToday = dueTodayCents / 100;
   const paymentLabel = payment === "full" ? "Paid in Full" : "50% Deposit";
@@ -197,7 +265,9 @@ export async function POST(request: Request) {
   const r2Key: string | null = stemKey || null;
   let r2Url: string | null = null;
   if (stemKey) {
-    r2Url = String(body.stemUrl ?? "").trim() || publicUrlForKey(stemKey) || `r2://${stemKey}`;
+    r2Url = podcast
+      ? `r2://${stemKey}`
+      : String(body.stemUrl ?? "").trim() || publicUrlForKey(stemKey) || `r2://${stemKey}`;
     if (!r2Url) {
       return error("[save] File upload key/URL missing.", 503);
     }
@@ -248,6 +318,22 @@ export async function POST(request: Request) {
       });
       bookingId = row?.id ? String(row.id) : null;
       persisted = true;
+      if (podcast && podcastQuote && bookingId) {
+        await insertPodcastBookingDetail(writer, {
+          booking_id: bookingId,
+          tier_id: podcast.tier.id,
+          tier_group: podcast.tier.group,
+          turnaround_label: podcastTurnaroundLabel(podcast.tier),
+          revisions: podcast.tier.revisions,
+          desired_date: date,
+          base_cents: podcastQuote.baseCents,
+          rush_cents: podcastQuote.rushCents,
+          queue_skip_cents: podcastQuote.queueSkipCents,
+          extra_revision_cents: podcastQuote.extraRevisionCents,
+          savings_cents: podcastSavings,
+          extra_link: stemKey && mediaLink ? mediaLink : null,
+        });
+      }
       await sendOwnerAlert({
         kind: "booking",
         subject: `New booking · ${projectTitle}`,
@@ -377,6 +463,18 @@ export async function POST(request: Request) {
     const stripe = getStripe();
     if (!stripe) return error("Stripe is not available.", 503);
     const siteUrl = getConfiguredSiteUrl();
+    const returnQuery = podcast ? "tab=podcast&" : "";
+    const podcastDescription = podcastQuote
+      ? [
+          projectTitle.slice(0, 80),
+          podcastQuote.rushCents ? `Rush Turnaround +$${(podcastQuote.rushCents / 100).toFixed(2)}` : "",
+          podcastQuote.queueSkipCents ? `Queue Skip +$${(podcastQuote.queueSkipCents / 100).toFixed(2)}` : "",
+          podcastQuote.extraRevisionCents ? `Extra revision +$${(podcastQuote.extraRevisionCents / 100).toFixed(2)}` : "",
+          podcastCompareAt ? `Bundle saves $${(podcastSavings / 100).toFixed(2)}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ")
+      : "";
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: [
@@ -388,17 +486,18 @@ export async function POST(request: Request) {
             product_data: {
               name: truncateStripeMeta(`${bookingPackageName} · ${paymentLabel}`, 120),
               description: truncateStripeMeta(
-                mixedStems
+                podcastDescription ||
+                (mixedStems
                   ? `${projectTitle} · mixed stems +$${stemsFee.toFixed(2)}`
-                  : projectTitle,
+                  : projectTitle),
                 200,
               ),
             },
           },
         },
       ],
-      success_url: `${siteUrl}/book?checkout=success&booking=${encodeURIComponent(bookingId)}`,
-      cancel_url: `${siteUrl}/book?checkout=cancel&booking=${encodeURIComponent(bookingId)}`,
+      success_url: `${siteUrl}/book?${returnQuery}checkout=success&booking=${encodeURIComponent(bookingId)}`,
+      cancel_url: `${siteUrl}/book?${returnQuery}checkout=cancel&booking=${encodeURIComponent(bookingId)}`,
       customer_email: returnEmail,
       client_reference_id: userId || bookingId,
       metadata: {
@@ -422,6 +521,16 @@ export async function POST(request: Request) {
         desiredDate: truncateStripeMeta(date, 40),
         userId: userId || "",
         email: truncateStripeMeta(returnEmail, 120),
+        ...(podcast
+          ? {
+              podcastTier: podcastGroup(podcast.tier.group).shortLabel,
+              podcastTurnaround: podcastTurnaroundLabel(podcast.tier),
+              podcastRevisions: podcastRevisionsLabel(podcast.tier.revisions),
+              ...(podcastCompareAt
+                ? { podcastSavingsCents: String(podcastSavings), podcastCompareAtCents: String(podcastCompareAt) }
+                : {}),
+            }
+          : {}),
       },
     });
     checkoutUrl = session.url;
