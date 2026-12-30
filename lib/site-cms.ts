@@ -251,7 +251,7 @@ export const DEFAULT_FAQS: Array<{
     category: "mixing-bookings",
     question: "How many revisions are included?",
     answer:
-      "Packages include 2–3 revisions. Extra revision is +$25.00 at booking. Send notes in one pass when you can.",
+      "Mixing and mastering include 2–3 revisions. Podcast Editing, video clips, and video editing include 1–2. Each package shows its count when you book. Extra revision is +$25.00 at booking. Send all notes for a round together from your booking page.",
     sort_order: 6,
   },
   {
@@ -299,7 +299,7 @@ export const DEFAULT_FAQS: Array<{
     category: "payments-support",
     question: "How do I get my files after checkout?",
     answer:
-      "Beat files appear on the confirmation screen and in Account downloads. Studio bookings check out with a 50% deposit or pay-in-full, then you send files from Book Me. Remaining 50% balance is due upon completion before final files are unlocked; final files are retained in R2 for 30 days after full payment.",
+      "Beat files appear on the confirmation screen and in Account downloads. For studio bookings, add your files when you book and check out with a 50% deposit or pay-in-full. Preview your work, request revisions, and download final files from My bookings or the link in your confirmation email. Remaining 50% balance is due upon completion before final files are unlocked; final files are retained in R2 for 30 days after full payment.",
     sort_order: 13,
   },
   {

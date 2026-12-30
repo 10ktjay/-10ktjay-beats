@@ -1,12 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "framer-motion";
 import { HeroScroll } from "@/components/hero-scroll";
 import { StudioAbstract } from "@/components/studio-abstract";
 import { PATREON_URL } from "@/lib/community";
-import { cx } from "@/lib/format";
+import { cx, money } from "@/lib/format";
+import { HOME_PODCAST_HREF, type HomePodcast } from "@/lib/home-podcast";
+import { STUDIO_IMAGES } from "@/lib/studio-images";
 import { addonPrice } from "@/lib/studio/config";
 import { HeroPromoCallout } from "@/components/studio/promo-callouts";
 import { useStudioConfig } from "@/components/studio/use-studio-config";
@@ -28,10 +30,10 @@ type HeroSlide = {
   copyMobile: string;
   image: string;
   primary: HeroCta;
-  secondary: HeroCta;
+  secondary?: HeroCta;
 };
 
-const SLIDES: HeroSlide[] = [
+const BASE_SLIDES: HeroSlide[] = [
   {
     id: "video-editing",
     kicker: "VIDEO EDITING",
@@ -73,6 +75,21 @@ const SLIDES: HeroSlide[] = [
     secondary: { label: "Join Patreon Free", href: PATREON_URL, external: true },
   },
 ];
+
+/** Podcast Editing joins the rotation after mix & master once live pricing loads. */
+function heroSlides(podcast: HomePodcast | null): HeroSlide[] {
+  if (!podcast) return BASE_SLIDES;
+  const slide: HeroSlide = {
+    id: "podcast-editing",
+    kicker: "PODCAST EDITING",
+    heading: `Podcast Editing — From ${money(podcast.from)}`,
+    copy: podcast.summary,
+    copyMobile: podcast.short,
+    image: STUDIO_IMAGES.podcast,
+    primary: { label: "Book Podcast Editing", href: HOME_PODCAST_HREF },
+  };
+  return [...BASE_SLIDES.slice(0, 2), slide, ...BASE_SLIDES.slice(2)];
+}
 
 function CtaLink({ cta: base, primary }: { cta: HeroCta; primary?: boolean }) {
   const ai = useStudioConfig().addons["ai-master"];
@@ -132,24 +149,28 @@ function HeroSlideMedia({
   );
 }
 
-/** Auto-rotating homepage hero: 4 service slides, 6s cross-fade, dots, arrows, swipe. */
-export function HeroCarousel() {
+/** Auto-rotating homepage hero: service slides, 6s cross-fade, dots, arrows, swipe. */
+export function HeroCarousel({ podcast = null }: { podcast?: HomePodcast | null }) {
   const reduce = useReducedMotion();
+  const slides = useMemo(() => heroSlides(podcast), [podcast]);
+  const count = slides.length;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
-  const slide = SLIDES[index] ?? SLIDES[0];
+  const slide = slides[index] ?? slides[0];
 
-  const goTo = useCallback((next: number) => {
-    const count = SLIDES.length;
-    setIndex(((next % count) + count) % count);
-  }, []);
+  const goTo = useCallback(
+    (next: number) => {
+      setIndex(((next % count) + count) % count);
+    },
+    [count],
+  );
 
   const go = useCallback(
     (direction: -1 | 1) => {
-      setIndex((current) => (current + direction + SLIDES.length) % SLIDES.length);
+      setIndex((current) => (current + direction + count) % count);
     },
-    [],
+    [count],
   );
 
   useEffect(() => {
@@ -187,7 +208,7 @@ export function HeroCarousel() {
           pointerStart.current = null;
         }}
       >
-        {SLIDES.map((item, slideIndex) => (
+        {slides.map((item, slideIndex) => (
           <HeroSlideMedia
             key={item.id}
             src={item.image}
@@ -224,11 +245,11 @@ export function HeroCarousel() {
           </p>
           <div className="mt-2 flex flex-wrap items-center gap-2.5 md:mt-7 md:gap-3">
             <CtaLink cta={slide.primary} primary />
-            <CtaLink cta={slide.secondary} />
+            {slide.secondary ? <CtaLink cta={slide.secondary} /> : null}
           </div>
           <HeroPromoCallout className="mt-2 self-start md:mt-4" />
           <div className="hero-carousel-dots mt-2 flex items-center gap-2 md:mt-6" role="tablist" aria-label="Hero slides">
-            {SLIDES.map((item, slideIndex) => (
+            {slides.map((item, slideIndex) => (
               <button
                 key={item.id}
                 type="button"

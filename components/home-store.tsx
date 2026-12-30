@@ -4,7 +4,9 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { LICENSES, SERVICE_BOOKING_COPY } from "@/lib/catalog";
+import { LICENSES } from "@/lib/catalog";
+import { homePodcast, type HomePodcast } from "@/lib/home-podcast";
+import type { PublicPodcastCatalog } from "@/lib/podcast";
 import { cx, money } from "@/lib/format";
 import { resolveCatalogItemPrice } from "@/lib/pricing";
 import { formatTrackLabel } from "@/lib/track-label";
@@ -69,6 +71,7 @@ export function HomeStore() {
     carousel: [],
     testimonials: [],
   });
+  const [podcast, setPodcast] = useState<HomePodcast | null>(null);
   const basic = { ...LICENSES[0], price: settings.license_basic };
   const premium = { ...LICENSES[1], price: settings.license_premium };
   const exclusive = { ...LICENSES[2], price: settings.license_exclusive };
@@ -125,6 +128,21 @@ export function HomeStore() {
 
   useEffect(() => {
     let active = true;
+    fetch("/api/podcast", { cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data: { ok?: boolean; podcast?: PublicPodcastCatalog } | null) => {
+        if (active && data?.ok) setPodcast(homePodcast(data.podcast));
+      })
+      .catch(() => {
+        /* hide podcast entries without live pricing */
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
     fetch("/api/site/content", { cache: "no-store" })
       .then((response) => response.json())
       .then((data: {
@@ -162,7 +180,7 @@ export function HomeStore() {
     <div className="home-page">
       <div className="home-continuum">
         <div className="home-continuum-glow" aria-hidden="true" />
-        {sectionVisible("hero") ? <HeroCarousel /> : null}
+        {sectionVisible("hero") ? <HeroCarousel podcast={podcast} /> : null}
         <HomeMobilePills />
 
         <section className="editorial-section relative z-[1] mx-auto max-w-7xl px-4 pt-0">
@@ -172,10 +190,14 @@ export function HomeStore() {
               <h2 className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
                 Mix, master, and video editing — flat rates
               </h2>
-              <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
-                {SERVICE_BOOKING_COPY}
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8]">
+                Pick a package, send your files, and lock it in with a 50% deposit or full payment. Then preview,
+                request revisions, and download your final files from{" "}
+                <Link href="/bookings" className="whitespace-nowrap text-[#F8FAFC] underline underline-offset-2 hover:text-[#E11D2E]">
+                  My bookings
+                </Link>
+                .
               </p>
-              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">{SERVICE_BOOKING_COPY}</p>
               <Link href="/book" className="mt-3 inline-flex text-sm font-semibold text-[#E11D2E] md:hidden">
                 See all →
               </Link>
@@ -208,7 +230,7 @@ export function HomeStore() {
           </Reveal>
         </section>
 
-        <HomeFeatureGrid settings={settings} />
+        <HomeFeatureGrid settings={settings} podcast={podcast} />
         <HomeCarousel items={highlights.carousel} />
       </div>
 
@@ -423,7 +445,7 @@ export function HomeStore() {
         }}
       />
 
-      <HomeCta />
+      <HomeCta hasPodcast={Boolean(podcast)} />
 
       {sectionVisible("faq") ? (
         <section className="editorial-section relative" aria-labelledby="home-faq-heading">

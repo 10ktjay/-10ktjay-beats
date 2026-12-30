@@ -5,5 +5,6 @@ export const STUDIO_IMAGES = {
   qaCommunity: "/images/hero/qa-community.jpg",
   studioOverview: "/images/hero/studio-overview.jpg",
   qaLive: "/images/sections/qa-live.jpg",
+  podcast: "/images/sections/qa-live.jpg",
   storyTimes: "/images/sections/story-times.jpg",
 } as const;

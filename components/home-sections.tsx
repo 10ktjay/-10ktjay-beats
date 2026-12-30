@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { useRef, useState } from "react";
-import { CLIP_PACKAGES, PACKAGES, SERVICE_BOOKING_COPY, VIDEO_PACKAGES } from "@/lib/catalog";
+import { CLIP_PACKAGES, PACKAGES, VIDEO_PACKAGES } from "@/lib/catalog";
 import {
   DISCORD_INVITE_URL,
   PATREON_URL,
 } from "@/lib/community";
-import { money } from "@/lib/format";
+import { cx, money } from "@/lib/format";
 import type { HomeCarouselItem, HomeHighlights, HomeTestimonial } from "@/lib/home-highlights";
+import { HOME_PODCAST_HREF, type HomePodcast } from "@/lib/home-podcast";
 import type { SiteSettings } from "@/lib/site-cms";
 import { Reveal } from "@/components/reveal";
 import { STUDIO_IMAGES, StudioPhotoBackdrop } from "@/components/studio-photo-backdrop";
@@ -51,7 +52,7 @@ export function HomeMobilePills() {
   );
 }
 
-export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
+export function HomeFeatureGrid({ settings, podcast = null }: { settings: SiteSettings; podcast?: HomePodcast | null }) {
   const video = VIDEO_PACKAGES.find((item) => item.id === "edit-grade");
   const mixFrom = PACKAGES[0]?.price ?? 65;
   return (
@@ -59,10 +60,15 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
       <Reveal delayMs={30}>
         <p className="micro-label">What you can book</p>
         <h2 id="home-features-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white sm:text-3xl">
-          Beats, mixing, and video editing
+          {podcast ? "Beats, mixing, video, and podcast editing" : "Beats, mixing, and video editing"}
         </h2>
       </Reveal>
-      <div className="mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible md:pb-0">
+      <div
+        className={cx(
+          "mt-6 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-1 md:grid md:overflow-visible md:pb-0",
+          podcast ? "md:grid-cols-2 lg:grid-cols-4" : "md:grid-cols-3",
+        )}
+      >
         <Reveal delayMs={50} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
           <Link href="/vault?tab=beats" className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
             <StudioPhotoBackdrop src={STUDIO_IMAGES.beats} hoverZoom />
@@ -113,6 +119,17 @@ export function HomeFeatureGrid({ settings }: { settings: SiteSettings }) {
             </p>
           </Link>
         </Reveal>
+        {podcast ? (
+          <Reveal delayMs={140} className="w-[82%] shrink-0 snap-start md:w-auto md:shrink">
+            <Link href={HOME_PODCAST_HREF} className="studio-offer-card glass-hairline block h-full rounded-2xl p-5 transition hover:brightness-110">
+              <StudioPhotoBackdrop src={STUDIO_IMAGES.podcast} hoverZoom />
+              <p className="micro-label">Podcast Editing</p>
+              <h3 className="mt-2 font-display text-xl font-semibold text-white">From {money(podcast.from)}</h3>
+              <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">{podcast.summary}</p>
+              <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">{podcast.short}</p>
+            </Link>
+          </Reveal>
+        ) : null}
       </div>
     </section>
   );
@@ -293,7 +310,8 @@ export function HomeStatsAndQuotes({
   );
 }
 
-export function HomeCta() {
+export function HomeCta({ hasPodcast = false }: { hasPodcast?: boolean }) {
+  const copy = `${hasPodcast ? "Mix & master, video editing, and podcast editing" : "Mix & master, video clips, and video editing"} at flat rates. Book with a 50% deposit or full payment.`;
   return (
     <section className="editorial-section mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-cta-heading">
       <div className="glass-hairline rounded-2xl p-6 sm:p-8">
@@ -302,12 +320,12 @@ export function HomeCta() {
           Book the session, or hang in the community
         </h2>
         <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
-          {SERVICE_BOOKING_COPY}
+          {copy}
         </p>
         <p className="mt-2 hidden max-w-2xl text-sm leading-6 text-[#94A3B8] md:block">
           You don&apos;t need a paid membership to join or participate — Patreon has a free option too.
         </p>
-        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">{SERVICE_BOOKING_COPY}</p>
+        <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">{copy}</p>
         <HomeSeeAll href="/book" />
         <div className="mt-6 flex flex-wrap gap-2.5">
           <Link
