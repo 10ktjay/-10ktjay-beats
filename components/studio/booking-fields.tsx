@@ -285,19 +285,26 @@ export function AgreementSigner({
   onAccepted: (v: boolean) => void;
   onSignature: (v: string) => void;
 }) {
+  const [open, setOpen] = useState(false);
   return (
     <section className={panel} aria-label={AGREEMENT_TITLE} data-agreement>
-      <details open>
-        <summary className="cursor-pointer font-display text-base font-semibold text-white">
-          {agreement.title || AGREEMENT_TITLE} <span className="ml-1 text-xs font-normal text-[#A1A1AA]">Version {agreement.version}</span>
-        </summary>
-        <div tabIndex={0} role="region" aria-label="Agreement text" className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-black/40 p-4">
-          <AgreementBody body={agreement.body} />
-        </div>
-        <a href={`/agreement?v=${encodeURIComponent(agreement.version)}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block text-xs text-[#CBD5E1] underline underline-offset-2">
+      <h3 className="font-display text-base font-semibold text-white">
+        {agreement.title || AGREEMENT_TITLE} <span className="ml-1 text-xs font-normal whitespace-nowrap text-[#A1A1AA]">Version {agreement.version}</span>
+      </h3>
+      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+        <button type="button" aria-expanded={open} aria-controls="agreement-text" onClick={() => setOpen(!open)} className={cx(smallButton, "gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E]")}>
+          <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className={cx("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")}>
+            <path d="M3.5 6l4.5 4.5L12.5 6" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          {open ? "Hide agreement" : "Read agreement"}
+        </button>
+        <a href={`/agreement?v=${encodeURIComponent(agreement.version)}`} target="_blank" rel="noopener noreferrer" className="text-xs text-[#CBD5E1] underline underline-offset-2">
           Open full agreement
         </a>
-      </details>
+      </div>
+      <div id="agreement-text" hidden={!open} tabIndex={0} role="region" aria-label="Agreement text" className="mt-3 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-black/40 p-4">
+        <AgreementBody body={agreement.body} />
+      </div>
       <label className="mt-4 flex items-start gap-3 text-sm leading-6 text-white">
         <input id="agreement-accept" type="checkbox" required checked={accepted} onChange={(e) => onAccepted(e.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#E11D2E]" />
         <span>{AGREEMENT_CHECKBOX}</span>
