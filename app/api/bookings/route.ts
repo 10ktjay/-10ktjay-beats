@@ -9,6 +9,8 @@ import { resolveBookingDownloadUrl } from "@/lib/booking-download";
 import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 import {
+  albumExtraTrackCount,
+  albumExtraTracksFeeDollars,
   clampAlbumMixedStemsTracks,
   mixedStemsFeeDollars,
   packageAllowsQueueSkipAddon,
@@ -43,7 +45,7 @@ import { toMixPackage, type SiteSettings } from "@/lib/site-cms";
 import { releaseStudioPromoUse, reserveStudioPromoUse } from "@/lib/studio-promo";
 import type { ServiceAgreement } from "@/lib/studio/agreement";
 import { formatSession, STUDIO_TZ, zonedDate } from "@/lib/studio/calendar";
-import { bookingTotals, isMeetingPlatform, revisionsCount, serviceRevisions, serviceTurnaround, validSignature } from "@/lib/studio/config";
+import { albumExtraTrackPrice, bookingTotals, isMeetingPlatform, revisionsCount, serviceRevisions, serviceTurnaround, validSignature } from "@/lib/studio/config";
 import { confirmationPath, confirmStudioOrder } from "@/lib/studio/fulfillment";
 import { updateOrder } from "@/lib/studio/orders";
 import { lookupBookingPromo } from "@/lib/studio/promo";
@@ -262,6 +264,9 @@ export async function POST(request: Request) {
   }
   const mixedStems = mixedStemsRequested && packageOffersMixedStems(pack.id);
   const stemsFee = mixedStemsFeeDollars(pack.id, mixedStems, albumTracks);
+  const extraAlbumTrackFee = albumExtraTrackPrice(config);
+  const extraAlbumTrackCount = albumExtraTrackCount(pack.id, albumTracks);
+  const extraAlbumTracksFee = albumExtraTracksFeeDollars(pack.id, albumTracks, extraAlbumTrackFee);
   let queueSkipFee = 0;
   if (podcastQuote) {
     queueSkipFee = podcastQuote.queueSkipCents / 100;
@@ -276,14 +281,21 @@ export async function POST(request: Request) {
     extraRevisionFee: extraFee ?? 0,
     mixedStems,
     albumTracks,
+    extraAlbumTrackFee,
     queueSkipFee,
   });
-  const bookingPackageName = [pack.name, mixedStems ? "Mixed stems" : "", queueSkip ? "Queue Skip" : ""]
+  const bookingPackageName = [
+    pack.name,
+    extraAlbumTrackCount > 0 ? `+${extraAlbumTrackCount} extra ${extraAlbumTrackCount === 1 ? "track" : "tracks"}` : "",
+    mixedStems ? "Mixed stems" : "",
+    queueSkip ? "Queue Skip" : "",
+  ]
     .filter(Boolean)
     .join(" + ");
 
   const cents = (dollars: number) => Math.round(dollars * 100);
   const baseCents = podcastQuote?.baseCents ?? cents(packForQuote.price);
+  const extraAlbumTracksCents = cents(extraAlbumTracksFee);
   const rushCents = podcastQuote?.rushCents ?? (rush ? cents(packForQuote.rush) : 0);
   const extraCents = podcastQuote?.extraRevisionCents ?? (extraRevision ? cents(extraFee ?? 0) : 0);
   const skipCents = podcastQuote?.queueSkipCents ?? cents(queueSkipFee);
@@ -416,6 +428,10 @@ export async function POST(request: Request) {
 
       const lineItems: LineItem[] = [
         { label: pack.name, amountCents: baseCents },
+        {
+          label: `${config.addons["album-extra-track"].title} (${extraAlbumTrackCount} × $${extraAlbumTrackFee.toFixed(2)})`,
+          amountCents: extraAlbumTracksCents,
+        },
         { label: config.addons.rush.title, amountCents: rushCents },
         { label: config.addons["extra-revision"].title, amountCents: extraCents },
         { label: "Mixed stems", amountCents: stemsCents },
@@ -680,6 +696,8 @@ export async function POST(request: Request) {
           extraRevision: extraRevision ? "true" : "false",
           extraRevisionFeeCents: String(extraCents),
           packageBaseCents: String(Math.round((packForQuote?.price ?? 0) * 100)),
+          extraAlbumTracks: String(extraAlbumTrackCount),
+          extraAlbumTracksFeeCents: String(extraAlbumTracksCents),
           queueSkip: queueSkip ? "true" : "false",
           queueSkipFeeCents: String(Math.round(queueSkipFee * 100)),
           projectTitle: truncateStripeMeta(projectTitle, 200),

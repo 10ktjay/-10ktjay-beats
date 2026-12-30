@@ -3,7 +3,12 @@ import { buildBrandedEmail, escapeEmailHtml } from "@/lib/email-template";
 import { moneyFromCents } from "@/lib/owner-notify";
 import { sendEmail } from "@/lib/resend";
 
-export type InvoicePaymentStatus = "Paid in Full" | "50% Deposit Paid";
+export type InvoicePaymentStatus =
+  | "Paid in Full"
+  | "50% Deposit Paid"
+  | "50% Deposit Requested"
+  | "Payment Requested (Full)"
+  | "50% Balance Due";
 
 export type InvoiceLineItem = {
   label: string;

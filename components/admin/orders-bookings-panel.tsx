@@ -32,7 +32,7 @@ function statusTone(status: string) {
   return "border-amber-500/40 text-amber-200";
 }
 
-export function OrdersBookingsPanel() {
+export function OrdersBookingsPanel({ onNavigate }: { onNavigate?: (href: string) => void } = {}) {
   // /admin?tab=orders&booking=<id> puts the bookings section first.
   const [linkedBooking] = useState(() =>
     typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("booking") || null,
@@ -88,7 +88,7 @@ export function OrdersBookingsPanel() {
 
   const bookings = (
     <section id="admin-bookings" key="bookings">
-      <BookingsPanel linkedId={linkedBooking} />
+      <BookingsPanel linkedId={linkedBooking} onNavigate={onNavigate} />
     </section>
   );
 

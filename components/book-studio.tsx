@@ -13,6 +13,7 @@ import {
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
+  ALBUM_INCLUDED_TRACKS,
   ALL_BOOK_PACKAGES,
   BUNDLE_PACKAGES,
   CLIP_PACKAGES,
@@ -22,6 +23,8 @@ import {
   PACKAGES,
   QUEUE_SKIP_FEE,
   RUSH_TURNAROUND_COPY,
+  albumExtraTrackCount,
+  albumExtraTracksFeeDollars,
   packageQuotedPriceCents,
   SERVICE_BOOKING_COPY,
   VIDEO_PACKAGES,
@@ -80,6 +83,7 @@ import { DEFAULT_AGREEMENT, type ServiceAgreement } from "@/lib/studio/agreement
 import { zonedDate } from "@/lib/studio/calendar";
 import {
   addonPrice,
+  albumExtraTrackPrice,
   bookingTotals,
   DEFAULT_MIX_CHECKLIST,
   extraRevisionPrice,
@@ -379,6 +383,9 @@ function BookStudioInner() {
   const queueSkipFee = queueSkipOn ? queueSkipListPrice : 0;
   const extraListPrice = podcast && podcastTier && podcast.extraRevisionFee !== undefined ? podcast.extraRevisionFee : extraRevisionPrice(studio);
   const extraOn = extraRevision && extraListPrice != null;
+  const extraAlbumTrackFee = albumExtraTrackPrice(studio);
+  const extraAlbumTrackCount = albumExtraTrackCount(selected.id, albumTracks);
+  const extraAlbumTracksFee = albumExtraTracksFeeDollars(selected.id, albumTracks, extraAlbumTrackFee);
   const stemsOffered = packageOffersMixedStems(selected.id);
   const stemsSelected = stemsOffered && mixedStems;
   const stemsFee = mixedStemsFeeDollars(selected.id, stemsSelected, albumTracks);
@@ -390,6 +397,7 @@ function BookStudioInner() {
       extraRevisionFee: extraListPrice ?? 0,
       mixedStems: stemsSelected,
       albumTracks,
+      extraAlbumTrackFee,
       queueSkipFee,
     });
   const baseCents = podcastQuote?.baseCents ?? toCents(selectedPriced.amount);
@@ -584,9 +592,9 @@ function BookStudioInner() {
     }
   }
 
-  const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 65;
-  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 14;
-  const bundleFrom = (bundlePackages[0] ?? BUNDLE_PACKAGES[0])?.price ?? 700;
+  const mixFrom = (mixPackages[0] ?? PACKAGES[0])?.price ?? 75;
+  const clipFrom = (clipPackages[0] ?? CLIP_PACKAGES[0])?.price ?? 25;
+  const bundleFrom = (bundlePackages[0] ?? BUNDLE_PACKAGES[0])?.price ?? 650;
   const podcastFrom = podcast?.tiers.length ? Math.min(...podcast.tiers.map((item) => item.price)) : null;
   const podcastClipPacks = [
     { id: "clip-6", label: "6-Clip" },
@@ -1127,6 +1135,39 @@ function BookStudioInner() {
           </span>
         </label>
         ) : null}
+        {selected.id === "album" ? (
+          <div className="mt-3 rounded-xl border border-white/10 bg-black/30 p-3.5 text-sm text-secondary">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label htmlFor="album-track-count" className="font-semibold text-white">
+                Album track count ({ALBUM_INCLUDED_TRACKS} tracks included)
+              </label>
+              <input
+                id="album-track-count"
+                type="number"
+                min={ALBUM_INCLUDED_TRACKS}
+                max={40}
+                value={albumTracks}
+                onChange={(event) =>
+                  setAlbumTracks(
+                    Math.min(40, Math.max(ALBUM_INCLUDED_TRACKS, Math.round(Number(event.target.value) || ALBUM_INCLUDED_TRACKS))),
+                  )
+                }
+                className="w-24 rounded-md border border-line bg-canvas px-2.5 py-1.5 text-sm text-foreground"
+              />
+            </div>
+            <p className="mt-1.5 text-xs text-muted">
+              Each additional track beyond {ALBUM_INCLUDED_TRACKS} is{" "}
+              <span className={moneyClassName}>+{money(extraAlbumTrackFee)}</span>.
+              {extraAlbumTrackCount > 0 ? (
+                <>
+                  {" "}
+                  Adding {extraAlbumTrackCount} additional {extraAlbumTrackCount === 1 ? "track" : "tracks"}:{" "}
+                  <span className={moneyClassName}>+{money(extraAlbumTracksFee)}</span>.
+                </>
+              ) : null}
+            </p>
+          </div>
+        ) : null}
         {stemsOffered ? (
           <label className="mt-3 flex items-start gap-3 text-sm text-secondary">
             <input
@@ -1148,19 +1189,6 @@ function BookStudioInner() {
                     ? ` × ${albumTracks} tracks`
                     : ""}
               ).
-              {selected.id === "album" ? (
-                <span className="mt-2 block">
-                  Album tracks
-                  <input
-                    type="number"
-                    min={10}
-                    max={40}
-                    value={albumTracks}
-                    onChange={(event) => setAlbumTracks(Math.min(40, Math.max(10, Math.round(Number(event.target.value) || 10))))}
-                    className="ml-2 w-20 rounded-md border border-line bg-canvas px-2 py-1 text-sm text-foreground"
-                  />
-                </span>
-              ) : null}
             </span>
           </label>
         ) : null}
@@ -1328,6 +1356,14 @@ function BookStudioInner() {
               <div className="mt-1 flex justify-between gap-6 text-xs">
                 <span>Includes Rush Turnaround</span>
                 <span>+{money(podcastQuote.rushCents / 100)}</span>
+              </div>
+            ) : null}
+            {extraAlbumTracksFee > 0 ? (
+              <div className="mt-1 flex justify-between gap-6 text-xs">
+                <span>
+                  Additional album {extraAlbumTrackCount === 1 ? "track" : "tracks"} ({extraAlbumTrackCount} × {money(extraAlbumTrackFee)})
+                </span>
+                <span>+{money(extraAlbumTracksFee)}</span>
               </div>
             ) : null}
             {extraOn ? (

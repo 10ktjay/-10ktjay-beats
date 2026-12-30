@@ -149,15 +149,15 @@ function tier(
 
 /** Seed values. Keep in sync with supabase/migrations/20270115_podcast_editing.sql. */
 export const DEFAULT_PODCAST_TIERS: PodcastTier[] = [
-  tier("video", 30, "Up to 30 min", 100, 30, "Cuts\nDead-air cleanup\nAudio sync", 0),
-  tier("video", 60, "Up to 60 min", 175, 50, "Single or multi-cam sync\nCuts\nAudio sync", 1),
-  tier("video", 90, "Up to 90 min / Multicam", 250, 70, "Multicam sync\nCuts\nAudio sync", 2),
-  tier("audio", 30, "Up to 30 min", 45, 15, AUDIO_FEATURES, 3),
-  tier("audio", 60, "Up to 60 min", 90, 30, AUDIO_FEATURES, 4),
-  tier("audio", 90, "Up to 90 min / Multitrack", 135, 40, AUDIO_FEATURES, 5),
-  tier("bundle", 30, "Up to 30 min", 130, 40, bundleFeatures("Video cuts, dead-air cleanup, and audio sync"), 6),
-  tier("bundle", 60, "Up to 60 min", 240, 70, bundleFeatures("Single or multi-cam sync, cuts, and audio sync"), 7),
-  tier("bundle", 90, "Up to 90 min", 345, 100, bundleFeatures("Multicam sync, cuts, and audio sync"), 8),
+  tier("video", 30, "Up to 30 min", 125, 30, "Cuts\nDead-air cleanup\nAudio sync", 0),
+  tier("video", 60, "Up to 60 min", 200, 50, "Single or multi-cam sync\nCuts\nAudio sync", 1),
+  tier("video", 90, "Up to 90 min / Multicam", 300, 70, "Multicam sync\nCuts\nAudio sync", 2),
+  tier("audio", 30, "Up to 30 min", 60, 15, AUDIO_FEATURES, 3),
+  tier("audio", 60, "Up to 60 min", 100, 30, AUDIO_FEATURES, 4),
+  tier("audio", 90, "Up to 90 min / Multitrack", 150, 40, AUDIO_FEATURES, 5),
+  tier("bundle", 30, "Up to 30 min", 165, 40, bundleFeatures("Video cuts, dead-air cleanup, and audio sync"), 6),
+  tier("bundle", 60, "Up to 60 min", 270, 70, bundleFeatures("Single or multi-cam sync, cuts, and audio sync"), 7),
+  tier("bundle", 90, "Up to 90 min", 405, 100, bundleFeatures("Multicam sync, cuts, and audio sync"), 8),
 ];
 
 export const DEFAULT_PODCAST_SETTINGS: PodcastSettings = {
@@ -193,7 +193,7 @@ export const DEFAULT_PODCAST_CATALOG: PodcastCatalog = {
 export const PODCAST_FAQ = {
   question: "How does Podcast Editing work?",
   answer:
-    "Flat rates for up to 30 / 60 / 90 min: video only $100 / $175 / $250, audio cleanup & mastering only $45 / $90 / $135, or both bundled for $130 / $240 / $345. Video needs your own footage (no shoot included). Send WAV audio, zipped, or a Drive / Dropbox / WeTransfer link. Turnaround is up to 5–10 business days on every tier. Book with a 50% deposit or pay in full. All 50% deposits are strictly non-refundable under any circumstances (no refunds on cancellations, reschedules, or no-shows). Remaining 50% balance is due upon completion before final files are unlocked; final files are retained in R2 for 30 days after full payment. Queue Skip ($30) only moves you up the intake queue; Rush Turnaround is a separate add-on for faster delivery. Confused before you book? Use Contact.",
+    "Flat rates for up to 30 / 60 / 90 min: video only $125 / $200 / $300, audio cleanup & mastering only $60 / $100 / $150, or both bundled for $165 / $270 / $405. Video needs your own footage (no shoot included). Send WAV audio, zipped, or a Drive / Dropbox / WeTransfer link. Turnaround is up to 5–10 business days on every tier. Book with a 50% deposit or pay in full. All 50% deposits are strictly non-refundable under any circumstances (no refunds on cancellations, reschedules, or no-shows). Remaining 50% balance is due upon completion before final files are unlocked; final files are retained in R2 for 30 days after full payment. Queue Skip ($30) only moves you up the intake queue; Rush Turnaround is a separate add-on for faster delivery. Confused before you book? Use Contact.",
 };
 
 export function toCents(dollars: number) {

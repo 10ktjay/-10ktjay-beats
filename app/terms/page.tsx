@@ -27,8 +27,8 @@ export default function TermsPage() {
       </LegalBlock>
       <LegalBlock title="Bookings and community">
         <p>
-          Mixing &amp; mastering (including Full Album Mix &amp; Master), Video Clip tiers, Visualizer / Lyric Video,
-          Video Editing, and the Complete Bundle are flat rate, with an optional
+          Mixing &amp; mastering (including 10-Track Album Mix &amp; Master), Video Clip tiers, Visualizer / Lyric Video,
+          Video Editing, and the Complete Release Bundle are flat rate, with an optional
           rush fee. A 50% deposit holds the date. Pay in full is available at booking. Video services use client footage:
           you supply footage and links — 10K UNDERGROUNDMIX does not provide on-location filming or music video shoots.
           Community tiers and Discord roles run on Patreon at https://www.patreon.com/cw/10KUnderground, including a

@@ -95,7 +95,7 @@ export function PackageComparison({
           footer={
             home ? (
               <p className="mt-3 text-xs leading-5 text-[#F8FAFC]">
-                3-Track Pack 15% off · 5-Track EP 20% off
+                3-Track Packs &amp; 5-Track EPs available · +$200/additional album track
               </p>
             ) : null
           }

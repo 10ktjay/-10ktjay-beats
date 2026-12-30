@@ -30,8 +30,8 @@ export default function RefundPolicyPage() {
       </LegalBlock>
       <LegalBlock title="Studio bookings">
         <p>
-          A 50% deposit is required for every Mixing &amp; Mastering (including Full Album Mix &amp; Master), Video Clip,
-          Visualizer / Lyric Video, Video Editing, Complete Bundle, and Podcast Editing booking. Pay in full is optional.
+          A 50% deposit is required for every Mixing &amp; Mastering (including 10-Track Album Mix &amp; Master), Video Clip,
+          Visualizer / Lyric Video, Video Editing, Complete Release Bundle, and Podcast Editing booking. Pay in full is optional.
         </p>
         <p><PolicyText kind="deposit" /></p>
         <p><PolicyText kind="balance" /></p>

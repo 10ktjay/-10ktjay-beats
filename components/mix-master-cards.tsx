@@ -110,7 +110,6 @@ export function MixMasterCards({
                     const full = singlePrice * choice.tracks;
                     const computed = choice.tracks === 1 || !full ? null : Math.round(full - choicePrice.amount);
                     const liveSave = choice.tracks === 1 ? null : saveBadgeAmount(choicePackage?.saveBadge, computed);
-                    const percent = liveSave && full > 0 && choicePackage?.saveBadge == null ? Math.round((liveSave / full) * 100) : 0;
                     return (
                       <button
                         key={choice.packageId}
@@ -129,9 +128,8 @@ export function MixMasterCards({
                             {choice.label} <PromoBadge label={choice.tracks > 1 ? choicePackage?.promoBadge : undefined} />
                           </span>
                           {liveSave != null && liveSave > 0 ? (
-                            <span className="mt-0.5 block text-xs text-[#F8FAFC]">
-                              save {money(liveSave)}
-                              {percent ? `, ${percent}% off` : ""}
+                            <span className="mt-0.5 block text-xs font-semibold text-[#F8FAFC]">
+                              SAVE ${Math.round(liveSave)}
                             </span>
                           ) : null}
                         </span>

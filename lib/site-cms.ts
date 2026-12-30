@@ -278,7 +278,7 @@ export const DEFAULT_FAQS: Array<{
     category: "mixing-bookings",
     question: "How do video clips and editing work?",
     answer:
-      "Single Video Clip $14 (about 3 days), 6-Clip Pack $60 (about 5 days), 20-Clip Pack $200 (about 7 days). Visualizer / Lyric Video $175 and Video Editing $225 are about 7 days. Delivery is a download ZIP. Rush fees are listed on each /book card. Confused before you book? Use Contact.",
+      "Single Video Clip $25 (about 3 days), 6-Clip Pack $120 (about 5 days, save $30), 20-Clip Pack $350 (about 7 days, save $150). Visualizer / Lyric Video $175 and Video Editing $225 are about 7 days, and the Complete Release Bundle is $650 (7–14 days). Delivery is a download ZIP. Rush fees are listed on each /book card. Confused before you book? Use Contact.",
     sort_order: 10,
   },
   {

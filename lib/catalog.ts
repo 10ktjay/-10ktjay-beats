@@ -280,7 +280,9 @@ const MIX_BUNDLE_NOTE = "Same project — redeem within 30 days.";
 /** Individual mixed stems, priced per track on eligible mix packages. */
 export const MIXED_STEMS_FEE_PER_TRACK = 35;
 export const MIXED_STEMS_ADDON_NOTE = "Individual mixed stems available as a paid add-on.";
-export const ALBUM_MIXED_STEMS_MIN_TRACKS = 10;
+export const ALBUM_INCLUDED_TRACKS = 10;
+export const ALBUM_EXTRA_TRACK_FEE = 200;
+export const ALBUM_MIXED_STEMS_MIN_TRACKS = ALBUM_INCLUDED_TRACKS;
 export const ALBUM_MIXED_STEMS_MAX_TRACKS = 40;
 
 const MIXED_STEMS_PARENT_IDS = new Set(["vocal", "full-mix", "stem", "album"]);
@@ -319,7 +321,7 @@ export const PACKAGES: MixPackage[] = [
     id: "stereo",
     category: "mix",
     name: "Mastering Only",
-    price: 65,
+    price: 75,
     days: 2,
     daysMax: 3,
     rush: INTERMEDIATE_RUSH_FEE,
@@ -334,7 +336,7 @@ export const PACKAGES: MixPackage[] = [
     id: "vocal",
     category: "mix",
     name: "Vocal Mix",
-    price: 125,
+    price: 150,
     days: 3,
     daysMax: 5,
     rush: INTERMEDIATE_RUSH_FEE,
@@ -349,7 +351,7 @@ export const PACKAGES: MixPackage[] = [
     id: "full-mix",
     category: "mix",
     name: "Full Mix Only",
-    price: 175,
+    price: 200,
     days: 5,
     daysMax: 7,
     rush: INTERMEDIATE_RUSH_FEE,
@@ -364,7 +366,7 @@ export const PACKAGES: MixPackage[] = [
     id: "stem",
     category: "mix",
     name: "Full Mix + Master",
-    price: 225,
+    price: 275,
     days: 5,
     daysMax: 7,
     rush: INTERMEDIATE_RUSH_FEE,
@@ -403,14 +405,14 @@ export const PACKAGES: MixPackage[] = [
   {
     id: "album",
     category: "mix",
-    name: "Full Album Mix & Master",
+    name: "10-Track Album Mix & Master",
     price: 2000,
     days: 21,
     daysMax: 28,
     rush: 350,
-    summary: "Full project (10+ tracks) mixed & mastered.",
+    summary: "10-track album mixed & mastered. +$200.00 per additional track.",
     includes: mixIncluded({
-      send: "full tracked-out stems (vocals + beat stems) for the full project (10+ tracks).",
+      send: "full tracked-out stems (vocals + beat stems) for a 10-track album (+$200.00 per additional track).",
       delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
       revisions: "2–3 revisions per track.",
       turnaround: "3–4 weeks, schedule confirmed after files arrive.",
@@ -424,7 +426,6 @@ function mixBundlePackage(input: {
   tracks: 3 | 5;
   price: number;
   save: number;
-  percent: number;
   send: string;
   delivery: string;
 }): MixPackage {
@@ -437,7 +438,7 @@ function mixBundlePackage(input: {
     days: 7,
     daysMax: 14,
     rush: INTERMEDIATE_RUSH_FEE,
-    summary: `${packLabel} for ${input.parentName}. Save $${input.save} (${input.percent}% off). ${MIX_BUNDLE_NOTE}`,
+    summary: `${packLabel} for ${input.parentName}. Save $${input.save}. ${MIX_BUNDLE_NOTE}`,
     includes: mixIncluded({
       send: input.send,
       delivery: input.delivery,
@@ -446,15 +447,14 @@ function mixBundlePackage(input: {
   };
 }
 
-/** 3-track / 5-track mix bundles. Editable as their own Pricing & Packages rows. */
+/** 3-track / 5-track mix bundles (exact fixed totals). Editable as their own Pricing & Packages rows. */
 export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
   mixBundlePackage({
     id: "stereo-3",
     parentName: "Mastering Only",
     tracks: 3,
-    price: 165,
-    save: 30,
-    percent: 15,
+    price: 190,
+    save: 35,
     send: "finished stereo WAV (no clipping, ~-6dB headroom recommended).",
     delivery: "final mastered WAV + 320kbps MP3.",
   }),
@@ -462,9 +462,8 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     id: "stereo-5",
     parentName: "Mastering Only",
     tracks: 5,
-    price: 260,
-    save: 65,
-    percent: 20,
+    price: 300,
+    save: 75,
     send: "finished stereo WAV (no clipping, ~-6dB headroom recommended).",
     delivery: "final mastered WAV + 320kbps MP3.",
   }),
@@ -472,9 +471,8 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     id: "vocal-3",
     parentName: "Vocal Mix",
     tracks: 3,
-    price: 319,
-    save: 56,
-    percent: 15,
+    price: 380,
+    save: 70,
     send: "2-track beat + lead/ad-lib vocal tracks.",
     delivery: "final WAV + 320kbps MP3, instrumental, and show mix.",
   }),
@@ -482,9 +480,8 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     id: "vocal-5",
     parentName: "Vocal Mix",
     tracks: 5,
-    price: 500,
-    save: 125,
-    percent: 20,
+    price: 600,
+    save: 150,
     send: "2-track beat + lead/ad-lib vocal tracks.",
     delivery: "final WAV + 320kbps MP3, instrumental, and show mix.",
   }),
@@ -492,9 +489,8 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     id: "full-mix-3",
     parentName: "Full Mix Only",
     tracks: 3,
-    price: 446,
-    save: 79,
-    percent: 15,
+    price: 510,
+    save: 90,
     send: "full tracked-out stems (vocals + beat stems).",
     delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
@@ -502,9 +498,8 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     id: "full-mix-5",
     parentName: "Full Mix Only",
     tracks: 5,
-    price: 700,
-    save: 175,
-    percent: 20,
+    price: 800,
+    save: 200,
     send: "full tracked-out stems (vocals + beat stems).",
     delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
@@ -512,9 +507,8 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     id: "stem-3",
     parentName: "Full Mix + Master",
     tracks: 3,
-    price: 574,
-    save: 101,
-    percent: 15,
+    price: 700,
+    save: 125,
     send: "full tracked-out stems (vocals + beat stems).",
     delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
@@ -522,9 +516,8 @@ export const MIX_BUNDLE_PACKAGES: MixPackage[] = [
     id: "stem-5",
     parentName: "Full Mix + Master",
     tracks: 5,
-    price: 900,
-    save: 225,
-    percent: 20,
+    price: 1100,
+    save: 275,
     send: "full tracked-out stems (vocals + beat stems).",
     delivery: "final WAV + 320kbps MP3, instrumental, and show mix, plus unmastered stereo WAV.",
   }),
@@ -563,20 +556,20 @@ export function mixMasterBundleChoices(parentId: string): MixBundleChoice[] {
       label: "3-Track Pack",
       packageId: three.id,
       save: Math.round(single.price * 3 - three.price),
-      percent: 15,
+      percent: null,
     },
     {
       tracks: 5,
       label: "5-Track EP",
       packageId: five.id,
       save: Math.round(single.price * 5 - five.price),
-      percent: 20,
+      percent: null,
     },
   ];
 }
 
 /** Single video clip list price — packs quote savings vs this rate. */
-export const VIDEO_CLIP_SINGLE_PRICE = 14;
+export const VIDEO_CLIP_SINGLE_PRICE = 25;
 
 /** Video clip tiers (9:16 client-footage edits). Keep stable ids for bookings / Stripe. */
 export const CLIP_PACKAGES: MixPackage[] = [
@@ -594,20 +587,20 @@ export const CLIP_PACKAGES: MixPackage[] = [
     id: "clip-6",
     category: "video",
     name: "6-Clip Pack",
-    price: 60,
+    price: 120,
     days: 5,
     rush: 15,
-    summary: "Six 9:16 video clips — save $24 vs buying singles at $14 each.",
+    summary: "Six 9:16 video clips — save $30 vs buying singles at $25 each.",
     includes: ["6 video clip cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
   },
   {
     id: "clip-20",
     category: "video",
     name: "20-Clip Pack",
-    price: 200,
+    price: 350,
     days: 7,
     rush: 40,
-    summary: "Twenty vertical clips for Reels, TikTok, and Shorts — save $80 vs $14 singles.",
+    summary: "Twenty vertical clips for Reels, TikTok, and Shorts — save $150 vs $25 singles.",
     includes: ["20 video clip cuts", "Captions / text overlays", "Platform-ready exports", "1 revision"],
   },
 ];
@@ -653,16 +646,16 @@ export const BUNDLE_PACKAGES: MixPackage[] = [
   {
     id: "remote-drop",
     category: "bundle",
-    name: "Complete Bundle",
-    price: 700,
+    name: "Complete Release Bundle",
+    price: 650,
     days: 7,
     daysMax: 14,
     rush: 150,
     summary:
-      "Release pack: mix & master, edit of your footage, plus five video clips. No on-location filming.",
+      "Release pack: full mix + master, 1 client-footage video edit, and 5 clips. No on-location filming.",
     includes: [
-      "Mix & Master",
-      "Video Editing (client footage)",
+      "Full Mix + Master",
+      "1 Video Edit (client footage)",
       "5 Video Clips",
     ],
   },
@@ -714,6 +707,22 @@ export function mixedStemsTrackCount(packageId: string, albumTracks?: unknown) {
   return 1;
 }
 
+/** Extra tracks beyond the 10 included in the 10-Track Album Mix & Master package. */
+export function albumExtraTrackCount(packageId: string, albumTracks?: unknown) {
+  if (mixMasterParentId(packageId) !== "album") return 0;
+  return Math.max(0, clampAlbumMixedStemsTracks(albumTracks) - ALBUM_INCLUDED_TRACKS);
+}
+
+export function albumExtraTracksFeeDollars(
+  packageId: string,
+  albumTracks?: unknown,
+  feePerTrack = ALBUM_EXTRA_TRACK_FEE,
+) {
+  const extra = albumExtraTrackCount(packageId, albumTracks);
+  if (extra <= 0 || !Number.isFinite(feePerTrack) || feePerTrack <= 0) return 0;
+  return extra * feePerTrack;
+}
+
 export function mixedStemsFeeDollars(packageId: string, selected: boolean, albumTracks?: unknown) {
   if (!selected) return 0;
   return mixedStemsTrackCount(packageId, albumTracks) * MIXED_STEMS_FEE_PER_TRACK;
@@ -760,15 +769,21 @@ export function packageQuotedPriceCents(
     albumTracks?: unknown;
     queueSkipFee?: number;
     extraRevisionFee?: number;
+    extraAlbumTrackFee?: number;
   },
 ) {
   const extra = options?.extraRevision ? (options.extraRevisionFee ?? EXTRA_REVISION_FEE) : 0;
   const stems = mixedStemsFeeDollars(pkg.id, Boolean(options?.mixedStems), options?.albumTracks);
+  const extraAlbumTracks = albumExtraTracksFeeDollars(
+    pkg.id,
+    options?.albumTracks,
+    options?.extraAlbumTrackFee ?? ALBUM_EXTRA_TRACK_FEE,
+  );
   const queueSkip =
     pkg.id !== "queue-skip" && typeof options?.queueSkipFee === "number" && options.queueSkipFee > 0
       ? options.queueSkipFee
       : 0;
-  const total = pkg.price + (rush ? pkg.rush : 0) + extra + stems + queueSkip;
+  const total = pkg.price + extraAlbumTracks + (rush ? pkg.rush : 0) + extra + stems + queueSkip;
   return Math.round(total * 100);
 }
 

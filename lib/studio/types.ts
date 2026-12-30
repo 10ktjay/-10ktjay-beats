@@ -1,7 +1,98 @@
 import type { CalendarEvent } from "@/lib/studio/calendar";
 
 export type PaymentStatus = "pending" | "deposit_paid" | "paid_in_full" | "cancelled";
+export type CustomInvoiceStatus = "sent" | "deposit_paid" | "paid_in_full" | "cancelled";
 export type LineItem = { label: string; amountCents: number };
+
+export type CustomInvoiceRow = {
+  id: string;
+  invoice_number: string;
+  order_id: string;
+  linked_booking_id: string | null;
+  user_id: string | null;
+  client_name: string;
+  client_email: string;
+  service_id: string | null;
+  title: string;
+  description: string;
+  total_cents: number;
+  payment_mode: "deposit" | "full";
+  initial_due_cents: number;
+  amount_paid_cents: number;
+  status: CustomInvoiceStatus;
+  notes: string;
+  due_date: string | null;
+  turnaround_note: string;
+  checkout_session_id: string | null;
+  checkout_url: string | null;
+  checkout_expires_at: string | null;
+  balance_session_id: string | null;
+  balance_checkout_url: string | null;
+  balance_expires_at: string | null;
+  receipt_url: string | null;
+  balance_receipt_url: string | null;
+  sent_at: string;
+  last_sent_at: string;
+  resend_count: number;
+  deposit_paid_at: string | null;
+  paid_in_full_at: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type OrderCustomInvoiceSummary = {
+  id: string;
+  invoiceNumber: string;
+  status: CustomInvoiceStatus;
+  description: string;
+  notes: string;
+  dueDate: string | null;
+  turnaroundNote: string;
+  linkedBookingId: string | null;
+  initialDueCents: number;
+  checkoutExpiresAt: string | null;
+};
+
+export type CustomInvoiceView = {
+  id: string;
+  invoiceNumber: string;
+  orderId: string;
+  linkedBookingId: string | null;
+  userId: string | null;
+  clientName: string;
+  clientEmail: string;
+  serviceId: string | null;
+  title: string;
+  description: string;
+  totalCents: number;
+  paymentMode: "deposit" | "full";
+  initialDueCents: number;
+  amountPaidCents: number;
+  balanceCents: number;
+  status: CustomInvoiceStatus;
+  notes: string;
+  dueDate: string | null;
+  turnaroundNote: string;
+  checkoutUrl: string | null;
+  checkoutExpiresAt: string | null;
+  balanceCheckoutUrl: string | null;
+  balanceExpiresAt: string | null;
+  receiptUrl: string | null;
+  balanceReceiptUrl: string | null;
+  sentAt: string;
+  lastSentAt: string;
+  resendCount: number;
+  depositPaidAt: string | null;
+  paidInFullAt: string | null;
+  cancelledAt: string | null;
+  cancelReason: string;
+  clientUrl: string;
+  adminOrderUrl: string;
+  createdAt: string;
+};
 
 export type StudioOrderRow = {
   order_id: string;
@@ -117,6 +208,7 @@ export type OrderView = {
   retentionUntil: string | null;
   notes: RevisionNote[];
   agreement: AgreementReceipt | null;
+  customInvoice?: OrderCustomInvoiceSummary | null;
   cancelReason: string | null;
   createdAt: string;
 };

@@ -50,6 +50,36 @@ export function SessionInfo({ order }: { order: OrderView }) {
   );
 }
 
+export function PayInvoiceButton({ order, token }: { order: OrderView; token?: string | null }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const inv = order.customInvoice;
+  if (!inv || inv.status !== "sent" || order.paymentStatus !== "pending") return null;
+  const label =
+    order.paymentOption === "deposit"
+      ? `Pay 50% Deposit · ${usd(inv.initialDueCents)}`
+      : `Pay Invoice · ${usd(inv.initialDueCents)}`;
+  async function pay() {
+    setBusy(true);
+    setError("");
+    try {
+      const { url } = await studioFetch<{ url: string }>(`/api/studio/orders/${order.id}/pay`, { method: "POST", token });
+      window.location.href = url;
+    } catch (err) {
+      setError(errorText(err));
+      setBusy(false);
+    }
+  }
+  return (
+    <div>
+      <button type="button" className={primaryButton} disabled={busy} onClick={() => void pay()}>
+        {busy ? "Opening checkout…" : label}
+      </button>
+      {error ? <p role="alert" className="mt-2 text-sm text-[#FF8FA3]">{error}</p> : null}
+    </div>
+  );
+}
+
 export function PayBalanceButton({ order, token }: { order: OrderView; token?: string | null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");

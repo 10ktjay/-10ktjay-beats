@@ -64,19 +64,25 @@ export default function LicensingPage() {
       </LegalBlock>
       <LegalBlock title="Studio video add-ons">
         <p>
-          Video clips on the Book Me page: Single Video Clip ($14, rush +$15), 6-Clip Pack ($60, rush +$15 — save $24 vs
-          $14 singles), 20-Clip Pack ($200, rush +$40 — save $80), Visualizer / Lyric Video ($175), and Video Editing
-          ($225). The Complete Bundle is $700 (7–14 days). They use client-supplied footage and links
-          only. Beat licenses do not include on-location filming or music video shoots.
+          Video clips on the Book Me page: Single Video Clip ($25, rush +$15), 6-Clip Pack ($120, rush +$15 — save $30 vs
+          $25 singles), 20-Clip Pack ($350, rush +$40 — save $150), Visualizer / Lyric Video ($175), and Video Editing
+          ($225). The Complete Release Bundle is $650 (7–14 days — full mix + master, 1 client-footage video edit, and 5
+          clips). They use client-supplied footage and links only. Beat licenses do not include on-location filming or
+          music video shoots.
         </p>
       </LegalBlock>
-      <LegalBlock title="Mixing &amp; mastering packages">
+      <LegalBlock title="Mixing, mastering &amp; podcast packages">
         <p>
-          Intermediate Studio: Mastering ($65), Vocal Mix ($125), Full Mix+Master ($225), Queue Skip ($30), Full Review
-          ($150), and Full Album Mix &amp; Master ($2,000) book on /book. Same-project 3-Track / 5-Track EP packs redeem
-          within 30 days. Packages include 2–3 revisions. Queue Skip ($30.00) is priority intake and does not shorten the
-          turnaround clock. Rush Turnaround is a separate add-on: +$50.00 on qualifying tiers. Full Album rush is
-          +$350.00. Extra revision is +$25. A 50% deposit is required, or pay in full. <PolicyText kind="deposit" /> <PolicyText kind="balance" />
+          Intermediate Studio: Mastering Only ($75), Vocal Mix ($150), Full Mix Only ($200), Full Mix + Master ($275),
+          Queue Skip ($30), Full Review ($150), and 10-Track Album Mix &amp; Master ($2,000, +$200 per additional track)
+          book on /book. Same-project 3-Track Packs (Mastering $190, Vocal Mix $380, Full Mix $510, Full Mix + Master
+          $700) and 5-Track EPs (Mastering $300, Vocal Mix $600, Full Mix $800, Full Mix + Master $1,100) redeem within
+          30 days. Podcast Editing (up to 5–10 business days): Audio cleanup + mastering ($60 / $100 / $150), Video edit
+          ($125 / $200 / $300), and Audio + Video bundles ($165 save $20 / $270 save $30 / $405 save $45). Packages
+          include 2–3 revisions. Queue Skip ($30.00) is priority intake and does not shorten the turnaround clock. Rush
+          Turnaround is a separate add-on: +$50.00 on qualifying tiers. Full Album rush is +$350.00. Extra revision is
+          +$25. A mandatory 50% non-refundable deposit is required, or pay in full. <PolicyText kind="deposit" />{" "}
+          <PolicyText kind="balance" />
         </p>
       </LegalBlock>
       <LegalBlock title="Questions">

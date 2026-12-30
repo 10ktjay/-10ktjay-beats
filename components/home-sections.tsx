@@ -54,7 +54,10 @@ export function HomeMobilePills() {
 
 export function HomeFeatureGrid({ settings, podcast = null }: { settings: SiteSettings; podcast?: HomePodcast | null }) {
   const video = VIDEO_PACKAGES.find((item) => item.id === "edit-grade");
-  const mixFrom = PACKAGES[0]?.price ?? 65;
+  const mixFrom = PACKAGES[0]?.price ?? 75;
+  const clipSingle = CLIP_PACKAGES[0]?.price ?? 25;
+  const clipSix = CLIP_PACKAGES[1]?.price ?? 120;
+  const clipTwenty = CLIP_PACKAGES[2]?.price ?? 350;
   return (
     <section className="editorial-section relative z-[1] mx-auto max-w-7xl px-4 pt-0" aria-labelledby="home-features-heading">
       <Reveal delayMs={30}>
@@ -90,15 +93,15 @@ export function HomeFeatureGrid({ settings, podcast = null }: { settings: SiteSe
             <p className="micro-label">Mixing / Mastering</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">From {money(mixFrom)}</h3>
             <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
-              Mastering Only {money(PACKAGES.find((item) => item.id === "stereo")?.price ?? 65)}, Vocal Mix{" "}
-              {money(PACKAGES.find((item) => item.id === "vocal")?.price ?? 125)}, Full Mix Only{" "}
-              {money(PACKAGES.find((item) => item.id === "full-mix")?.price ?? 175)}, Full Mix + Master{" "}
-              {money(PACKAGES.find((item) => item.id === "stem")?.price ?? 225)}, Full Album{" "}
-              {money(PACKAGES.find((item) => item.id === "album")?.price ?? 2000)}. 3-Track Pack 15% off · 5-Track EP 20% off.
+              Mastering Only {money(PACKAGES.find((item) => item.id === "stereo")?.price ?? 75)}, Vocal Mix{" "}
+              {money(PACKAGES.find((item) => item.id === "vocal")?.price ?? 150)}, Full Mix Only{" "}
+              {money(PACKAGES.find((item) => item.id === "full-mix")?.price ?? 200)}, Full Mix + Master{" "}
+              {money(PACKAGES.find((item) => item.id === "stem")?.price ?? 275)}, 10-Track Album{" "}
+              {money(PACKAGES.find((item) => item.id === "album")?.price ?? 2000)} (+$200/extra track). 3-Track &amp; 5-Track packs available.
             </p>
             <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">
-              Mastering Only {money(PACKAGES.find((item) => item.id === "stereo")?.price ?? 65)} · Full Album{" "}
-              {money(PACKAGES.find((item) => item.id === "album")?.price ?? 2000)} · 3-Track 15% off · 5-Track EP 20% off
+              Mastering Only {money(PACKAGES.find((item) => item.id === "stereo")?.price ?? 75)} · 10-Track Album{" "}
+              {money(PACKAGES.find((item) => item.id === "album")?.price ?? 2000)} · 3-Track &amp; 5-Track packs
             </p>
           </Link>
         </Reveal>
@@ -107,11 +110,10 @@ export function HomeFeatureGrid({ settings, podcast = null }: { settings: SiteSe
             <StudioPhotoBackdrop src={STUDIO_IMAGES.videoEditing} hoverZoom />
             <p className="micro-label">Video Editing</p>
             <h3 className="mt-2 font-display text-xl font-semibold text-white">
-              {money(CLIP_PACKAGES[0]?.price ?? 14)} · 6 for {money(CLIP_PACKAGES[1]?.price ?? 60)} · 20 for{" "}
-              {money(CLIP_PACKAGES[2]?.price ?? 200)}
+              {money(clipSingle)} · 6 for {money(clipSix)} · 20 for {money(clipTwenty)}
             </h3>
             <p className="mt-2 hidden text-sm leading-6 text-[#94A3B8] md:block">
-              Single clips at {money(14)}, six for {money(60)}, twenty for {money(200)}. Video Editing is{" "}
+              Single clips at {money(clipSingle)}, six for {money(clipSix)}, twenty for {money(clipTwenty)}. Video Editing is{" "}
               {money(video?.price ?? 225)}.
             </p>
             <p className="mt-2 text-sm leading-6 text-[#94A3B8] md:hidden">

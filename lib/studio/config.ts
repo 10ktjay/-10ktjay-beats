@@ -1,5 +1,6 @@
 import { STUDIO_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
 import {
+  ALBUM_EXTRA_TRACK_FEE,
   EXTRA_REVISION_FEE,
   INTERMEDIATE_RUSH_FEE,
   QUEUE_SKIP_COPY,
@@ -37,8 +38,8 @@ export function isMeetingPlatform(value: unknown): value is MeetingPlatform {
 export type ChecklistItem = { label: string; text: string };
 export type StudioPolicy = { deposit: string; balance: string; retention: string };
 
-export type AddonId = "ai-master" | "queue-skip" | "rush" | "extra-revision";
-export const ADDON_IDS: AddonId[] = ["ai-master", "queue-skip", "rush", "extra-revision"];
+export type AddonId = "ai-master" | "queue-skip" | "rush" | "extra-revision" | "album-extra-track";
+export const ADDON_IDS: AddonId[] = ["ai-master", "queue-skip", "rush", "extra-revision", "album-extra-track"];
 
 export type AddonConfig = {
   title: string;
@@ -122,6 +123,11 @@ export const DEFAULT_STUDIO_CONFIG: StudioConfig = {
     "queue-skip": addon("Queue Skip", QUEUE_SKIP_COPY, null),
     rush: addon("Rush Turnaround", RUSH_TURNAROUND_COPY, null),
     "extra-revision": addon("Extra revision", "", EXTRA_REVISION_FEE),
+    "album-extra-track": addon(
+      "Additional album track",
+      "Per additional track beyond the 10 tracks included in the 10-Track Album Mix & Master package.",
+      ALBUM_EXTRA_TRACK_FEE,
+    ),
   },
   intros: { video: "", mix: "", aiMaster: "" },
   checklists: { video: DEFAULT_VIDEO_CHECKLIST, mix: DEFAULT_MIX_CHECKLIST },
@@ -169,7 +175,7 @@ function normalizeAddon(id: AddonId, raw: unknown): AddonConfig {
   const r = obj(raw);
   let price = amount(r.price, base.price);
   if (id === "ai-master" && (price == null || price < 1)) price = base.price;
-  if (id === "extra-revision" && price == null) price = base.price;
+  if ((id === "extra-revision" || id === "album-extra-track") && price == null) price = base.price;
   if (id === "rush" && price != null && price <= 0) price = null;
   let salePrice = amount(r.salePrice, null);
   if (salePrice != null && price != null && salePrice >= price) salePrice = null;
@@ -237,6 +243,7 @@ export function normalizeStudioConfig(raw: unknown): StudioConfig {
       "queue-skip": normalizeAddon("queue-skip", addons["queue-skip"]),
       rush: normalizeAddon("rush", addons.rush),
       "extra-revision": normalizeAddon("extra-revision", addons["extra-revision"]),
+      "album-extra-track": normalizeAddon("album-extra-track", addons["album-extra-track"]),
     },
     intros: {
       video: str(intros.video, "", 500),
@@ -391,6 +398,11 @@ export function bookingTotals(input: { subtotalCents: number; baseCents: number;
 export function extraRevisionPrice(config: Pick<StudioPublicConfig, "addons">) {
   const item = config.addons["extra-revision"];
   return item.visible ? addonPrice(item) : null;
+}
+
+export function albumExtraTrackPrice(config: Pick<StudioPublicConfig, "addons">) {
+  const item = config.addons["album-extra-track"];
+  return item?.visible === false ? ALBUM_EXTRA_TRACK_FEE : addonPrice(item ?? DEFAULT_STUDIO_CONFIG.addons["album-extra-track"], ALBUM_EXTRA_TRACK_FEE);
 }
 
 /** Owner SAVE override wins over the computed amount. */

@@ -32,6 +32,7 @@ import { isPodcastPackageId } from "@/lib/podcast";
 import { podcastPackageForBooking, updatePodcastBookingDetail } from "@/lib/podcast-server";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
 import { abandonStudioCheckout, confirmStudioOrder, fulfillBalancePayment } from "@/lib/studio/fulfillment";
+import { fulfillCustomInvoicePayment } from "@/lib/studio/custom-invoices";
 import type { LicenseId } from "@/lib/types";
 import type { OrderRecord } from "@/lib/account-data";
 
@@ -228,15 +229,18 @@ function bookingInvoiceLines(input: {
   rush: boolean;
 }): InvoiceLineItem[] {
   const packageBase = metaCents(input.session.metadata?.packageBaseCents);
+  const extraTracksFee = metaCents(input.session.metadata?.extraAlbumTracksFeeCents);
+  const extraTracksCount = Number(input.session.metadata?.extraAlbumTracks || 0) || 0;
   const rushFee = metaCents(input.session.metadata?.rushFeeCents);
   const extraFee = metaCents(input.session.metadata?.extraRevisionFeeCents);
   const stemsFee = metaCents(input.session.metadata?.mixedStemsFeeCents);
   const skipFee = metaCents(input.session.metadata?.queueSkipFeeCents);
+  const extraTracks = extraTracksFee != null && extraTracksFee > 0 ? extraTracksFee : 0;
   const stems = stemsFee != null && stemsFee > 0 ? stemsFee : 0;
   const skip = skipFee != null && skipFee > 0 ? skipFee : 0;
   const extra = extraFee != null && extraFee > 0 ? extraFee : 0;
   const rush = input.rush && rushFee != null && rushFee > 0 ? rushFee : 0;
-  const hasSplit = packageBase != null || rush > 0 || extra > 0 || stems > 0 || skip > 0;
+  const hasSplit = packageBase != null || extraTracks > 0 || rush > 0 || extra > 0 || stems > 0 || skip > 0;
 
   if (!hasSplit) {
     const label = input.rush ? `${input.packageName} · Rush Turnaround` : input.packageName;
@@ -244,15 +248,23 @@ function bookingInvoiceLines(input: {
   }
 
   const lines: InvoiceLineItem[] = [];
-  const baseName = input.packageName.replace(/\s+\+\s+(Mixed stems|Queue Skip)/g, "").trim() || input.packageName;
+  const baseName = input.packageName
+    .replace(/\s+\+\s+(?:\+\d+ extra tracks?|Mixed stems|Queue Skip)/g, "")
+    .trim() || input.packageName;
   const packageAmount =
     packageBase != null && packageBase > 0
       ? packageBase
-      : Math.max(0, input.quotedCents - rush - extra - stems - skip);
+      : Math.max(0, input.quotedCents - extraTracks - rush - extra - stems - skip);
   const packageLabel =
     input.rush && rush <= 0 ? `${baseName} · Rush Turnaround` : baseName;
   if (packageAmount > 0) {
     lines.push({ label: packageLabel, amountCents: packageAmount });
+  }
+  if (extraTracks > 0) {
+    lines.push({
+      label: extraTracksCount > 0 ? `Additional album tracks (${extraTracksCount})` : "Additional album tracks",
+      amountCents: extraTracks,
+    });
   }
   if (rush > 0) {
     lines.push({ label: "Rush Turnaround", amountCents: rush });
@@ -364,6 +376,12 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (kind === "booking_balance") {
     if (!admin) throw new Error("Supabase unavailable for balance payment.");
     await fulfillBalancePayment(admin, session, receiptUrl);
+    return;
+  }
+
+  if (kind === "custom_invoice") {
+    if (!admin) throw new Error("Supabase unavailable for custom invoice payment.");
+    await fulfillCustomInvoicePayment(admin, session, receiptUrl);
     return;
   }
 

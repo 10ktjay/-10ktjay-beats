@@ -8,7 +8,7 @@ import { MEETING_PLATFORMS, PREVIEW_READY_COPY, type StudioPolicy } from "@/lib/
 import type { ClientPrefs, HubData, OrderGroup, OrderView } from "@/lib/studio/types";
 import { useAuth } from "@/components/auth-provider";
 import { useHydrated } from "@/components/studio/use-studio-config";
-import { Delivery, FinalFiles, isActiveOrder, PayBalanceButton, ReceiptLines, SessionInfo, shortDate, workStatus } from "@/components/studio/order-parts";
+import { Delivery, FinalFiles, isActiveOrder, PayBalanceButton, PayInvoiceButton, ReceiptLines, SessionInfo, shortDate, workStatus } from "@/components/studio/order-parts";
 import { PaymentBadge, smallButton } from "@/components/studio/shared";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 
@@ -53,11 +53,21 @@ function OrderCard({ order, policy, onChange }: { order: OrderView; policy: Stud
       <p className="text-sm text-[#CBD5E1]">
         Total {usd(order.totalCents)} · Paid {usd(order.paidCents)}
         {order.balanceCents > 0 ? ` · Balance ${usd(order.balanceCents)}` : ""}
+        {order.customInvoice ? ` · ${order.customInvoice.invoiceNumber}` : ""}
       </p>
+      {order.customInvoice?.dueDate ? (
+        <p className="text-xs text-[#A1A1AA]">
+          Due date: {order.customInvoice.dueDate}
+          {order.customInvoice.turnaroundNote ? ` · ${order.customInvoice.turnaroundNote}` : ""}
+        </p>
+      ) : order.customInvoice?.turnaroundNote ? (
+        <p className="text-xs text-[#A1A1AA]">Turnaround: {order.customInvoice.turnaroundNote}</p>
+      ) : null}
       {order.cancelReason ? <p className="text-sm text-[#A1A1AA]">Reason: {order.cancelReason}</p> : null}
       {order.preview && order.paymentStatus === "deposit_paid" ? <p className="text-sm font-semibold text-white">{PREVIEW_READY_COPY}</p> : null}
       {active && (order.sessionStart || order.scheduleConflict || order.meetingNeeded) ? <SessionInfo order={order} /> : null}
       <div className="flex flex-wrap items-start gap-2">
+        <PayInvoiceButton order={order} />
         <PayBalanceButton order={order} />
         {hasReview ? (
           <button type="button" className={smallButton} aria-expanded={open} onClick={() => setOpen(!open)}>

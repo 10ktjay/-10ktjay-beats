@@ -52,7 +52,20 @@ function statusTone(status: string | null) {
   return "border-white/20 text-[#A1A1AA]";
 }
 
-export function BookingsPanel({ linkedId = null }: { linkedId?: string | null }) {
+export function BookingsPanel({
+  linkedId = null,
+  onNavigate,
+}: {
+  linkedId?: string | null;
+  onNavigate?: (href: string) => void;
+}) {
+  const goToInvoice = (bookingId?: string) => {
+    const href = bookingId
+      ? `/admin?tab=studio&sub=invoices&booking=${encodeURIComponent(bookingId)}`
+      : "/admin?tab=studio&sub=invoices";
+    if (onNavigate) onNavigate(href);
+    else window.location.assign(href);
+  };
   const [rows, setRows] = useState<AdminBooking[]>([]);
   const [activeId, setActiveId] = useState<string | null>(linkedId);
   const [expandedId, setExpandedId] = useState<string | null>(linkedId);
@@ -145,11 +158,21 @@ export function BookingsPanel({ linkedId = null }: { linkedId?: string | null })
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="font-display text-xl font-semibold text-white">Studio bookings</h2>
-        <p className="mt-1 text-sm text-[#A1A1AA]">
-          Status pills for Pending → Completed. Jump to customer email in one tap.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="font-display text-xl font-semibold text-white">Studio bookings</h2>
+          <p className="mt-1 text-sm text-[#A1A1AA]">
+            Status pills for Pending → Completed. Jump to customer email in one tap.
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => goToInvoice()}
+          className="min-h-10 rounded-full px-4 py-2 text-xs font-semibold text-white transition hover:brightness-110"
+          style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
+        >
+          Send Custom Invoice
+        </button>
       </div>
 
       {error ? <Banner tone="error">{error}</Banner> : null}
@@ -258,14 +281,23 @@ export function BookingsPanel({ linkedId = null }: { linkedId?: string | null })
                   </button>
                 ))}
               </div>
-              <button
-                type="button"
-                aria-expanded={expandedId === row.id}
-                onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
-                className="mt-3 min-h-10 w-full rounded-xl border border-[#E11D2E]/40 bg-[#E11D2E]/10 px-3 py-2 text-sm font-semibold text-white"
-              >
-                {expandedId === row.id ? "Hide booking details" : "Payment, delivery & schedule"}
-              </button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  aria-expanded={expandedId === row.id}
+                  onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
+                  className="min-h-10 flex-1 rounded-xl border border-[#E11D2E]/40 bg-[#E11D2E]/10 px-3 py-2 text-sm font-semibold text-white"
+                >
+                  {expandedId === row.id ? "Hide booking details" : "Payment, delivery & schedule"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => goToInvoice(row.id)}
+                  className="min-h-10 rounded-xl border border-white/15 px-3 py-2 text-xs font-semibold text-white hover:bg-white/[0.06]"
+                >
+                  Custom Invoice
+                </button>
+              </div>
               {expandedId === row.id && !desktop ? (
                 <div className="mt-3">
                   <StudioOrderAdmin key={row.id} orderId={row.id} onChanged={onStudioChanged} />
@@ -395,6 +427,13 @@ export function BookingsPanel({ linkedId = null }: { linkedId?: string | null })
                   {status}
                 </button>
               ))}
+              <button
+                type="button"
+                className="min-h-9 rounded-full border border-white/15 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/[0.06]"
+                onClick={() => goToInvoice(active.id)}
+              >
+                Send Custom Invoice
+              </button>
               <button
                 type="button"
                 className={cx(primaryButton, "ml-auto border-0")}

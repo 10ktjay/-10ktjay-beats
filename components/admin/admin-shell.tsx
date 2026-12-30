@@ -247,7 +247,9 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
             (canAccessAdminTab(access, "submissions") || canAccessAdminTab(access, "live")) ? (
               <SubmissionsDesk embedded />
             ) : null}
-            {tab === "orders" && canAccessAdminTab(access, "bookings") ? <OrdersBookingsPanel /> : null}
+            {tab === "orders" && canAccessAdminTab(access, "bookings") ? (
+              <OrdersBookingsPanel onNavigate={openAdminHref} />
+            ) : null}
             {tab === "studio" && studioAccess ? <StudioAdminPanel onNavigate={openAdminHref} /> : null}
             {tab === "users" && canAccessAdminTab(access, "users") ? <UsersPanel /> : null}
             {tab === "catalog" && canAccessAdminTab(access, "uploads") ? (

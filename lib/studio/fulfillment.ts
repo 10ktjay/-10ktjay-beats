@@ -5,6 +5,7 @@ import { updatePodcastBookingDetail } from "@/lib/podcast-server";
 import { moneyFromCents } from "@/lib/owner-notify";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { getStripe, mapStripeError, truncateStripeMeta } from "@/lib/stripe";
+import { syncCustomInvoiceBalancePaid } from "@/lib/studio/custom-invoices";
 import { sendBalancePaidEmail, sendConfirmationEmail, sendStudioOwnerAlert } from "@/lib/studio/emails";
 import { balanceCents, getOrder, orderLinks, orderPath, orderToken, updateOrder } from "@/lib/studio/orders";
 import { confirmSlot, releaseSlot } from "@/lib/studio/server-calendar";
@@ -175,6 +176,16 @@ export async function fulfillBalancePayment(admin: SupabaseClient, session: Stri
     { payment_status: "deposit_paid" },
   );
   if (!updated) return;
+  if (updated.paid_in_full_at) {
+    await syncCustomInvoiceBalancePaid(
+      admin,
+      orderId,
+      updated.amount_paid_cents,
+      updated.paid_in_full_at,
+      session.id,
+      receiptUrl,
+    );
+  }
   if (isPodcastPackageId(updated.package_id)) {
     await updatePodcastBookingDetail(admin, orderId, { amount_paid_cents: updated.amount_paid_cents });
   }

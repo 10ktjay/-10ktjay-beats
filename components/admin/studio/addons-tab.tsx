@@ -35,6 +35,7 @@ const ABOUT: Record<AddonId, string> = {
   "queue-skip": "Front-of-line intake. The price is shared with the Queue Skip service.",
   rush: "Faster delivery. Leave the price blank to keep each tier's own rush fee.",
   "extra-revision": "Charged for each revision beyond what a package includes.",
+  "album-extra-track": "Charged per additional track beyond the 10 tracks included in the 10-Track Album Mix & Master package.",
 };
 
 export function AddonsTab({ config, canEdit, saveConfig }: StudioTabProps) {

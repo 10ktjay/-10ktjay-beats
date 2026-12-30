@@ -259,14 +259,17 @@ export function isBasicBeatLeaseLine(line: string) {
   return /beat\s*lease/i.test(line) && /basic/i.test(line);
 }
 
-/** Storefront copy for the Complete Bundle, even if live CMS still has the old name. */
+/** Storefront copy for the Complete Release Bundle, even if live CMS still has an older name. */
 export function presentBundlePackage<T extends { id: string; name: string; summary: string; includes: string[] }>(
   pkg: T,
 ): T {
   if (pkg.id !== "remote-drop") return pkg;
   return {
     ...pkg,
-    name: !pkg.name || pkg.name === "Complete Video Clip Drop Bundle" ? "Complete Bundle" : pkg.name,
+    name:
+      !pkg.name || pkg.name === "Complete Video Clip Drop Bundle" || pkg.name === "Complete Bundle"
+        ? "Complete Release Bundle"
+        : pkg.name,
     summary: pkg.summary.replace(/beat lease,\s*/i, "").replace(/\s{2,}/g, " ").trim(),
     includes: pkg.includes.filter((line) => !isBasicBeatLeaseLine(line)),
   };

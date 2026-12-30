@@ -4,7 +4,7 @@ import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { sessionEvent } from "@/lib/studio/calendar";
 import { AGREEMENT_TITLE, RETENTION_DAYS } from "@/lib/studio/config";
 import { logError, tokenSecret } from "@/lib/studio/server-config";
-import type { AdminOrderView, AgreementReceipt, ClientPrefs, OrderGroup, OrderView, RevisionNote, StudioOrderRow } from "@/lib/studio/types";
+import type { AdminOrderView, AgreementReceipt, ClientPrefs, CustomInvoiceStatus, OrderCustomInvoiceSummary, OrderGroup, OrderView, RevisionNote, StudioOrderRow } from "@/lib/studio/types";
 import { getSupabaseEnv } from "@/lib/supabase/config";
 import { createClientOrNull } from "@/utils/supabase/server";
 
@@ -170,7 +170,12 @@ export async function claimGuestOrders(admin: SupabaseClient, viewer: Viewer) {
     return 0;
   }
   const ids = (data ?? []).map((row) => String(row.order_id));
-  if (ids.length) await admin.from("bookings").update({ user_id: viewer.userId }).in("id", ids).is("user_id", null);
+  if (ids.length) {
+    await Promise.all([
+      admin.from("bookings").update({ user_id: viewer.userId }).in("id", ids).is("user_id", null),
+      admin.from("studio_custom_invoices").update({ user_id: viewer.userId }).in("order_id", ids).is("user_id", null),
+    ]);
+  }
   return ids.length;
 }
 
@@ -218,24 +223,35 @@ export function retentionUntil(order: StudioOrderRow) {
   return new Date(Date.parse(order.paid_in_full_at) + RETENTION_DAYS * 86400_000).toISOString();
 }
 
-function groupFor(order: StudioOrderRow, status: string): OrderGroup {
+function groupFor(order: StudioOrderRow, status: string, customInvoice?: OrderCustomInvoiceSummary | null): OrderGroup {
   if (order.payment_status === "cancelled") return "cancelled";
-  if (order.payment_status === "pending") return "pending";
-  if (order.payment_status === "deposit_paid" && (order.preview_file_key || order.balance_link_sent_at)) return "action";
+  if (order.payment_status === "pending") {
+    return customInvoice?.status === "sent" ? "action" : "pending";
+  }
+  if (order.payment_status === "deposit_paid" && (order.preview_file_key || order.balance_link_sent_at || customInvoice)) return "action";
   if (order.payment_status === "paid_in_full" && (order.final_file_key || /deliver|complete/i.test(status))) return "completed";
   return "active";
 }
 
-type Related = { status: Map<string, string>; notes: Map<string, RevisionNote[]>; receipts: Map<string, AgreementReceipt> };
+type Related = {
+  status: Map<string, string>;
+  notes: Map<string, RevisionNote[]>;
+  receipts: Map<string, AgreementReceipt>;
+  customInvoices: Map<string, OrderCustomInvoiceSummary>;
+};
 
 export async function loadRelated(admin: SupabaseClient, ids: string[]): Promise<Related> {
-  const related: Related = { status: new Map(), notes: new Map(), receipts: new Map() };
+  const related: Related = { status: new Map(), notes: new Map(), receipts: new Map(), customInvoices: new Map() };
   if (!ids.length) return related;
-  const [bookings, notes, receipts, agreements] = await Promise.all([
+  const [bookings, notes, receipts, agreements, invoices] = await Promise.all([
     admin.from("bookings").select("id,status").in("id", ids),
     admin.from("revision_notes").select("*").in("order_id", ids).order("created_at", { ascending: true }),
     admin.from("agreement_acceptances").select("*").in("order_id", ids),
     admin.from("service_agreements").select("version,title"),
+    admin
+      .from("studio_custom_invoices")
+      .select("id,order_id,invoice_number,status,description,notes,due_date,turnaround_note,linked_booking_id,initial_due_cents,checkout_expires_at")
+      .in("order_id", ids),
   ]);
   for (const row of bookings.data ?? []) related.status.set(String(row.id), String(row.status ?? ""));
   for (const row of notes.data ?? []) {
@@ -253,12 +269,28 @@ export async function loadRelated(admin: SupabaseClient, ids: string[]): Promise
       hash: String(row.agreement_snapshot_hash),
     });
   }
+  for (const row of invoices.data ?? []) {
+    const status = String(row.status ?? "sent") as CustomInvoiceStatus;
+    related.customInvoices.set(String(row.order_id), {
+      id: String(row.id),
+      invoiceNumber: String(row.invoice_number ?? ""),
+      status,
+      description: String(row.description ?? ""),
+      notes: String(row.notes ?? ""),
+      dueDate: row.due_date ? String(row.due_date) : null,
+      turnaroundNote: String(row.turnaround_note ?? ""),
+      linkedBookingId: row.linked_booking_id ? String(row.linked_booking_id) : null,
+      initialDueCents: Number(row.initial_due_cents ?? 0),
+      checkoutExpiresAt: row.checkout_expires_at ? String(row.checkout_expires_at) : null,
+    });
+  }
   return related;
 }
 
 export function toOrderView(order: StudioOrderRow, related: Related, token: string | null): OrderView {
   const id = order.order_id;
   const status = related.status.get(id) || "";
+  const customInvoice = related.customInvoices.get(id) ?? null;
   const active = order.payment_status === "deposit_paid" || order.payment_status === "paid_in_full";
   const event = active ? orderEvent(order) : null;
   const unlocked = order.payment_status === "paid_in_full" && Boolean(order.final_file_key);
@@ -270,7 +302,7 @@ export function toOrderView(order: StudioOrderRow, related: Related, token: stri
     clientName: order.client_name,
     clientEmail: order.client_email,
     status,
-    group: groupFor(order, status),
+    group: groupFor(order, status, customInvoice),
     paymentOption: order.payment_option,
     paymentStatus: order.payment_status,
     lineItems: order.line_items ?? [],
@@ -304,6 +336,7 @@ export function toOrderView(order: StudioOrderRow, related: Related, token: stri
     retentionUntil: order.payment_status === "paid_in_full" ? retentionUntil(order) : null,
     notes: related.notes.get(id) ?? [],
     agreement: related.receipts.get(id) ?? null,
+    customInvoice,
     cancelReason: order.cancel_reason,
     createdAt: order.created_at,
   };

@@ -9,7 +9,7 @@ import type { StudioPolicy } from "@/lib/studio/config";
 import type { OrderView } from "@/lib/studio/types";
 import { useAuth } from "@/components/auth-provider";
 import { BookingFilesForm } from "@/components/booking-files-form";
-import { Delivery, isActiveOrder, ReceiptLines, SessionInfo, workStatus } from "@/components/studio/order-parts";
+import { Delivery, isActiveOrder, PayInvoiceButton, ReceiptLines, SessionInfo, workStatus } from "@/components/studio/order-parts";
 import { PaymentBadge, PolicyNote, smallButton } from "@/components/studio/shared";
 import { Banner, ghostButton, primaryButton } from "@/components/ui";
 
@@ -131,9 +131,26 @@ export function OrderPage() {
       {balance === "success" && status === "paid_in_full" ? <Banner tone="ok">Balance paid. Your final files are unlocked.</Banner> : null}
       {balance === "cancel" && status === "deposit_paid" ? <Banner tone="error">Balance checkout was cancelled. You can pay whenever you&apos;re ready.</Banner> : null}
       {status === "pending" && !waiting ? (
-        <Banner tone="error">
-          This booking hasn&apos;t been paid. <Link href="/book" className="underline">Start a new booking</Link>
-        </Banner>
+        order.customInvoice?.status === "sent" ? (
+          <Section title={`Custom Invoice · ${order.customInvoice.invoiceNumber}`}>
+            <div className="space-y-3 text-sm text-[#CBD5E1]">
+              {order.customInvoice.description ? <p className="text-white">{order.customInvoice.description}</p> : null}
+              {order.customInvoice.notes ? <p className="whitespace-pre-wrap">{order.customInvoice.notes}</p> : null}
+              <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-[#A1A1AA]">
+                {order.customInvoice.dueDate ? <span>Due date: {order.customInvoice.dueDate}</span> : null}
+                {order.customInvoice.turnaroundNote ? <span>Turnaround: {order.customInvoice.turnaroundNote}</span> : null}
+              </div>
+              <PolicyNote policy={policy} />
+              <div className="pt-1">
+                <PayInvoiceButton order={order} token={token} />
+              </div>
+            </div>
+          </Section>
+        ) : (
+          <Banner tone="error">
+            This booking hasn&apos;t been paid. <Link href="/book" className="underline">Start a new booking</Link>
+          </Banner>
+        )
       ) : null}
       {status === "cancelled" ? <Banner tone="error">This booking was cancelled.{order.cancelReason ? ` Reason: ${order.cancelReason}` : ""}</Banner> : null}
 

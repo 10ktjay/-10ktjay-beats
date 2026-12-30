@@ -11,6 +11,7 @@ import { AgreementTab } from "@/components/admin/studio/agreement-tab";
 import { CalendarTab } from "@/components/admin/studio/calendar-tab";
 import { ClientsTab } from "@/components/admin/studio/clients-tab";
 import { ContentTab } from "@/components/admin/studio/content-tab";
+import { CustomInvoicesTab } from "@/components/admin/studio/custom-invoices-tab";
 import { PromosTab } from "@/components/admin/studio/promos-tab";
 import { ServicesTab } from "@/components/admin/studio/services-tab";
 import { SettingsTab } from "@/components/admin/studio/settings-tab";
@@ -32,6 +33,7 @@ const anyKey = (a: Access, keys: ConfigKey[]) => keys.some(a.canEdit);
 
 const SUB_TABS: Array<{ id: string; label: string; allowed: (a: Access) => boolean }> = [
   { id: "calendar", label: "Calendar", allowed: (a) => a.has("promos_orders") },
+  { id: "invoices", label: "Custom Invoices", allowed: (a) => a.has("promos_orders") },
   { id: "services", label: "Services", allowed: (a) => a.has("pricing_view") || a.has("pricing_edit") },
   { id: "addons", label: "Add-ons", allowed: (a) => a.canEdit("addons") || (a.has("pricing_view") && Boolean(a.config.addons)) },
   { id: "promos", label: "Promos", allowed: (a) => a.has("promos_orders") || anyKey(a, ["announcement", "heroCallout", "allowAllCategoryPromos"]) },
@@ -114,6 +116,7 @@ export function StudioAdminPanel({ onNavigate }: { onNavigate?: (href: string) =
       </nav>
 
       {active === "calendar" ? <CalendarTab {...props} /> : null}
+      {active === "invoices" ? <CustomInvoicesTab {...props} /> : null}
       {active === "services" ? <ServicesTab {...props} /> : null}
       {active === "addons" ? <AddonsTab {...props} /> : null}
       {active === "promos" ? <PromosTab {...props} promos={data.promos} setPromos={setPromos} now={now} /> : null}

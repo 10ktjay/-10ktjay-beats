@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { ALL_BOOK_PACKAGES, packageTurnaroundLabel } from "@/lib/catalog";
+import { ALBUM_EXTRA_TRACK_FEE, ALL_BOOK_PACKAGES, packageTurnaroundLabel } from "@/lib/catalog";
 import { money } from "@/lib/format";
 import {
   podcastAllowsRush,
@@ -69,6 +69,15 @@ export function BookPricesPanel({ onEditPodcast }: { onEditPodcast?: () => void 
                 <td className="px-2 py-2 text-right text-secondary">{money(item.rush)}</td>
               </tr>
             ))}
+            <tr className="border-b border-line-soft last:border-b-0">
+              <td className="px-2 py-2 font-mono text-xs text-muted">album-extra-track</td>
+              <td className="px-2 py-2 text-foreground">Additional Album Track (beyond 10 tracks)</td>
+              <td className="px-2 py-2 text-secondary">Mix add-on</td>
+              <td className="px-2 py-2 text-secondary">Per track</td>
+              <td className="px-2 py-2 text-right font-semibold text-gold">{money(ALBUM_EXTRA_TRACK_FEE)}</td>
+              <td className="px-2 py-2 text-right text-muted">{Math.round(ALBUM_EXTRA_TRACK_FEE * 100)}</td>
+              <td className="px-2 py-2 text-right text-secondary">—</td>
+            </tr>
             {podcast?.tiers.map((item) => (
               <tr key={item.id} className="border-b border-line-soft last:border-b-0">
                 <td className="px-2 py-2 font-mono text-xs text-muted">{item.id}</td>
