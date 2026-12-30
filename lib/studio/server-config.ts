@@ -108,7 +108,7 @@ export function livePodcastCatalog(catalog: PodcastCatalog, overrides: Map<strin
     tiers: catalog.tiers.map((tier) => {
       const o = overrides.get(tier.id);
       return o
-        ? { ...tier, salePrice: o.salePrice, promoBadge: o.promoBadge, turnaroundLabel: o.turnaroundLabel, revisionsLabel: o.revisionsLabel }
+        ? { ...tier, salePrice: o.salePrice, ...(o.saveBadge === 0 ? { hideSaveBadge: true } : {}), promoBadge: o.promoBadge, turnaroundLabel: o.turnaroundLabel, revisionsLabel: o.revisionsLabel }
         : tier;
     }),
   };

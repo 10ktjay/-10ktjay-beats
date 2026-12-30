@@ -87,6 +87,15 @@ export async function getOrder(admin: SupabaseClient, id: string): Promise<Studi
   return (data as StudioOrderRow | null) ?? null;
 }
 
+/** Why a plain status edit must be refused, or null when it is allowed. */
+export async function bookingStatusBlock(admin: SupabaseClient, id: string, status: string) {
+  const order = await getOrder(admin, id);
+  if (!order) return null;
+  const cancelling = /cancel/i.test(status);
+  if (order.payment_status === "cancelled") return cancelling ? null : "This booking was cancelled and cannot be reopened.";
+  return cancelling ? "Cancel this booking from Admin → Studio Booking → Calendar so its time slot is freed and the client is notified." : null;
+}
+
 /** Conditional update. Returns the updated row, or null when the guard did not match. */
 export async function updateOrder(
   admin: SupabaseClient,

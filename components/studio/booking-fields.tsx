@@ -6,7 +6,7 @@ import { formatPromoLabel, type AppliedPromo } from "@/lib/promo";
 import type { ServiceAgreement } from "@/lib/studio/agreement";
 import { addDays, formatDay, formatSession, STUDIO_TZ, weekdayOf, type CalendarDay, type DayState } from "@/lib/studio/calendar";
 import { errorText, studioFetch } from "@/lib/studio/client";
-import { AGREEMENT_CHECKBOX, AGREEMENT_TITLE, MEETING_PLATFORMS } from "@/lib/studio/config";
+import { AGREEMENT_CHECKBOX, AGREEMENT_TITLE, bookingDiscountCents, MEETING_PLATFORMS } from "@/lib/studio/config";
 import { AgreementBody } from "@/components/studio/agreement-body";
 import { smallButton } from "@/components/studio/shared";
 import { Field, inputClass } from "@/components/ui";
@@ -218,7 +218,7 @@ export function SchedulePicker({
   );
 }
 
-export function BookingPromoField({ promo, onChange }: { promo: AppliedPromo | null; onChange: (promo: AppliedPromo | null) => void }) {
+export function BookingPromoField({ promo, baseCents, onChange }: { promo: AppliedPromo | null; baseCents: number; onChange: (promo: AppliedPromo | null) => void }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -229,6 +229,7 @@ export function BookingPromoField({ promo, onChange }: { promo: AppliedPromo | n
     setError("");
     try {
       const data = await studioFetch<{ promo: AppliedPromo }>("/api/studio/promo", { body: { code } });
+      if (bookingDiscountCents(baseCents, data.promo) <= 0) throw new Error("That promo code gives no discount on this package.");
       onChange(data.promo);
       setCode("");
     } catch (err) {

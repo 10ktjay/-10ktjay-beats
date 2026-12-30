@@ -40,8 +40,8 @@ export function safeAlertWebhookUrl(raw: string | undefined) {
   return url;
 }
 
-export async function sendOwnerAlert(input: { kind: string; subject: string; text: string }) {
-  const to = ownerAlertEmail();
+export async function sendOwnerAlert(input: { kind: string; subject: string; text: string; to?: string }) {
+  const to = input.to || ownerAlertEmail();
   await sendEmail({
     to,
     subject: input.subject.slice(0, 180),

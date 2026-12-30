@@ -184,7 +184,6 @@ function ServiceEditor({ service: s, canEdit, onSaved }: { service: AdminService
   const set = (patch: Partial<typeof saved>) => setEdits((e) => ({ ...e, ...patch }));
   const podcast = s.kind === "podcast";
   const bundle = podcastGroupFromId(s.id) === "bundle";
-  const autoAllowed = !podcast || bundle;
   const maxMoney = podcast ? 10000 : 100000;
   const [minDays, maxDays] = podcast ? [1, 90] : [0, 365];
 
@@ -194,7 +193,9 @@ function ServiceEditor({ service: s, canEdit, onSaved }: { service: AdminService
       : d.mode === "custom"
         ? "Shows the fixed dollar amount you enter."
         : podcast
-          ? "Compares the bundle with buying audio and video separately."
+          ? bundle
+            ? "Compares the bundle with buying audio and video separately, or shows the sale discount."
+            : "Shows the sale discount when a sale price is set."
           : "Calculated from the sale discount or bundle savings.";
 
   function submit(e: FormEvent) {
@@ -265,7 +266,7 @@ function ServiceEditor({ service: s, canEdit, onSaved }: { service: AdminService
           <MoneyInput
             label="Rush fee ($)"
             max={podcast ? 5000 : 100000}
-            hint={podcast ? "0 turns Rush off. If Rush was switched off in the Podcast Editing editor, turn it back on there." : "0 means no rush fee. A global Rush price in Add-ons overrides any fee above $0."}
+            hint={podcast ? "0 turns Rush off. Enter a fee to turn it on." : "0 means no rush fee. A global Rush price in Add-ons overrides any fee above $0."}
             value={d.rush}
             onChange={(rush) => set({ rush })}
           />
@@ -274,10 +275,10 @@ function ServiceEditor({ service: s, canEdit, onSaved }: { service: AdminService
           <SelectInput
             label="SAVE badge"
             value={d.mode}
-            hint={autoAllowed ? saveHint : `${saveHint} Automatic savings only apply to podcast bundles.`}
+            hint={saveHint}
             onChange={(mode) => set({ mode: mode as SaveMode })}
             options={[
-              { value: "auto", label: "Auto", disabled: !autoAllowed },
+              { value: "auto", label: "Auto" },
               { value: "custom", label: "Custom amount" },
               { value: "hidden", label: "Hidden" },
             ]}

@@ -8,14 +8,18 @@ import { fail, loadStudioConfig, ok } from "@/lib/studio/server-config";
 import type { StudioOrderRow } from "@/lib/studio/types";
 
 async function payload(admin: SupabaseClient) {
-  const [settings, blocked, orders, config] = await Promise.all([
+  const [settings, blocked, orders, upcoming, config] = await Promise.all([
     loadCalendarSettings(admin),
     loadBlockedDates(admin, zonedDate(Date.now())),
     admin.from("studio_orders").select("*").in("payment_status", ["deposit_paid", "paid_in_full", "cancelled"]).order("created_at", { ascending: false }).limit(150),
+    // Upcoming sessions always show, however many newer orders exist.
+    admin.from("studio_orders").select("*").in("payment_status", ["deposit_paid", "paid_in_full"]).gte("session_end", new Date().toISOString()).order("session_start", { ascending: true }).limit(150),
     loadStudioConfig(admin),
   ]);
-  if (orders.error) throw new Error(orders.error.message);
-  const rows = (orders.data ?? []) as StudioOrderRow[];
+  if (orders.error || upcoming.error) throw new Error((orders.error ?? upcoming.error)!.message);
+  const rows = [...((orders.data ?? []) as StudioOrderRow[])];
+  const seen = new Set(rows.map((r) => r.order_id));
+  for (const row of (upcoming.data ?? []) as StudioOrderRow[]) if (!seen.has(row.order_id)) rows.push(row);
   const related = await loadRelated(admin, rows.map((r) => r.order_id));
   return {
     settings: settings ?? DEFAULT_CALENDAR,

@@ -1275,7 +1275,7 @@ function BookStudioInner() {
           ) : null}
         </div>
 
-        <BookingPromoField promo={promo} onChange={setPromo} />
+        <BookingPromoField promo={promo} baseCents={baseCents} onChange={setPromo} />
 
         <fieldset className="mt-5">
           <legend className="mb-2 text-xs font-semibold tracking-wide text-secondary uppercase">Payment</legend>

@@ -292,6 +292,7 @@ export async function POST(request: Request) {
   const promo = promoCode ? await lookupBookingPromo(promoCode, config) : null;
   if (promoCode && !promo) return error("That promo code is invalid, expired, or not valid for studio bookings.", 409);
   const totals = bookingTotals({ subtotalCents, baseCents, promo: promo?.promo ?? null, payment });
+  if (promo && totals.discountCents <= 0) return error("That promo code gives no discount on this package. Remove it to continue.", 409);
   const quotedPriceCents = totals.totalCents;
   const dueTodayCents = totals.dueCents;
   if (body.expectedTotalCents != null && body.expectedTotalCents !== quotedPriceCents) {
@@ -517,6 +518,7 @@ export async function POST(request: Request) {
 
       await sendOwnerAlert({
         kind: "booking",
+        to: config.ownerNotifyEmail || undefined,
         subject: `New booking · ${projectTitle}`,
         text: `${name} requested ${bookingPackageName} for ${projectTitle}. Due today $${dueToday.toFixed(2)}. Status: ${needsPayment ? "pending payment" : "awaiting stems"}.`,
       });

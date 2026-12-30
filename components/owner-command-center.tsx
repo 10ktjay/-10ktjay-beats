@@ -894,7 +894,8 @@ export function OwnerCommandCenter() {
     });
     if (!response.ok) {
       setBookings(previous);
-      flash("error", "Booking update failed.");
+      const data = (await response.json().catch(() => null)) as { error?: string } | null;
+      flash("error", response.status === 409 && data?.error ? data.error : "Booking update failed.");
       return;
     }
     flash("ok", "Booking status updated.");

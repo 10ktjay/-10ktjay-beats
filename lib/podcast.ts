@@ -29,6 +29,7 @@ export type PodcastTier = {
   /** Sale price in dollars. On priced tiers `price` is the charged amount and `regularPrice` the list price. */
   salePrice?: number | null;
   regularPrice?: number;
+  hideSaveBadge?: boolean;
   promoBadge?: string;
   turnaroundLabel?: string;
   revisionsLabel?: string;

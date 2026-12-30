@@ -1,3 +1,4 @@
+import { bookingStatusBlock } from "@/lib/studio/orders";
 import { requireAdminSession } from "@/lib/auth/require-admin";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { money } from "@/lib/format";
@@ -69,6 +70,9 @@ export async function PATCH(request: Request) {
 
   const admin = createAdminClient();
   if (!admin) return Response.json({ ok: false, error: "Admin client unavailable." }, { status: 503 });
+
+  const blocked = await bookingStatusBlock(admin, id, status).catch(() => "Could not check this booking. Try again.");
+  if (blocked) return Response.json({ ok: false, error: blocked }, { status: 409 });
 
   const { error } = await admin.from("bookings").update({ status }).eq("id", id);
   if (error) return Response.json({ ok: false, error: error.message }, { status: 500 });

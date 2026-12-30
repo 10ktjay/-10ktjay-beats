@@ -120,7 +120,7 @@ function PodcastCard({
   onSelect: (id: string) => void;
 }) {
   const features = podcastFeatures(item.description);
-  const savings = item.savings ?? (item.regularPrice != null ? (toCents(item.regularPrice) - toCents(item.price)) / 100 : null);
+  const savings = item.savings ?? (item.regularPrice != null && !item.hideSaveBadge ? (toCents(item.regularPrice) - toCents(item.price)) / 100 : null);
   const lines = packageRushLines(podcastTurnaroundLabel(item), rushFee);
   const showCompare =
     item.savingsMode === "auto" &&
