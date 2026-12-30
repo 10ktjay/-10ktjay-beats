@@ -288,9 +288,7 @@ export function AgreementSigner({
   const [open, setOpen] = useState(false);
   return (
     <section className={panel} aria-label={AGREEMENT_TITLE} data-agreement>
-      <h3 className="font-display text-base font-semibold text-white">
-        {agreement.title || AGREEMENT_TITLE} <span className="ml-1 text-xs font-normal whitespace-nowrap text-[#A1A1AA]">Version {agreement.version}</span>
-      </h3>
+      <h3 className="font-display text-base font-semibold text-white">{agreement.title || AGREEMENT_TITLE}</h3>
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <button type="button" aria-expanded={open} aria-controls="agreement-text" onClick={() => setOpen(!open)} className={cx(smallButton, "gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E]")}>
           <svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2" className={cx("h-3.5 w-3.5 transition-transform motion-reduce:transition-none", open && "rotate-180")}>

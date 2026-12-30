@@ -23,11 +23,11 @@ async function Agreement({ searchParams }: Props) {
   const agreement = (wanted && wanted !== current.version ? await loadAgreementVersion(wanted) : null) ?? current;
   const effective = new Intl.DateTimeFormat("en-US", { timeZone: STUDIO_TZ, dateStyle: "long" }).format(new Date(agreement.effectiveAt));
   return (
-    <LegalShell eyebrow="Legal" title={agreement.title} lede={`Version ${agreement.version} · Effective ${effective}`}>
+    <LegalShell eyebrow="Legal" title={agreement.title} lede={`Effective ${effective}`}>
       {agreement.version !== current.version ? (
         <p className="rounded-xl border border-white/15 p-3">
           This is an earlier version.{" "}
-          <Link href="/agreement" className="text-gold hover:underline">Read the current version ({current.version})</Link>
+          <Link href="/agreement" className="text-gold hover:underline">Read the current agreement</Link>
         </p>
       ) : null}
       <div className="border-t border-line pt-6">

@@ -311,7 +311,7 @@ export async function POST(request: Request) {
     return error("The service agreement is unavailable right now. Try again in a moment.", 503);
   }
   if (String(body.agreementVersion ?? "") !== agreement.version) {
-    return error("The service agreement was updated. Review and sign the latest version.", 409, "agreement");
+    return error("The service agreement was updated. Review and sign the updated agreement.", 409, "agreement");
   }
 
   // Calendar problems never block a booking; only a slot someone else took does.

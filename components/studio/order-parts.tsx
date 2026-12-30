@@ -292,12 +292,12 @@ export function Delivery({
 export function ReceiptLines({ receipt }: { receipt: AgreementReceipt }) {
   return (
     <div className="space-y-1 text-sm text-[#CBD5E1]">
-      <p className="font-semibold text-white">{receipt.title} · Version {receipt.version}</p>
+      <p className="font-semibold text-white">{receipt.title}</p>
       <p className="break-words">Signed by {receipt.name} ({receipt.email})</p>
       <p>Accepted {formatSession(receipt.acceptedAt)}</p>
       <p className="font-mono text-[11px] break-all text-[#A1A1AA]">SHA-256 {receipt.hash}</p>
       <a href={`/agreement?v=${encodeURIComponent(receipt.version)}`} target="_blank" rel="noopener noreferrer" className="inline-block text-xs underline underline-offset-2">
-        Read the signed version
+        Read the signed agreement
       </a>
     </div>
   );

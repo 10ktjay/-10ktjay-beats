@@ -140,7 +140,7 @@ export async function sendConfirmationEmail(admin: SupabaseClient, order: Studio
             {
               title: "Service agreement",
               lines: [
-                `${receipt.title} · Version ${receipt.version}`,
+                receipt.title,
                 `Signed by: ${receipt.name} (${receipt.email})`,
                 `Accepted: ${formatSession(receipt.acceptedAt)}`,
               ],
