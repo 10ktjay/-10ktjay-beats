@@ -6,9 +6,14 @@ import {
   moneyFromCents,
   sendOwnerCopy,
 } from "@/lib/owner-notify";
-import { sendEmail } from "@/lib/resend";
-import { sendBuyerCheckoutEmail } from "@/lib/buyer-checkout-email";
-import { buildPurchaseOrderEmail } from "@/lib/purchase-email";
+import {
+  billedToName,
+  formatInvoiceDate,
+  invoiceIdFromSession,
+  metaCents,
+  sendBuyerInvoiceEmail,
+  type InvoiceLineItem,
+} from "@/lib/invoice-email";
 import { buildSplitSheet, splitSheetPlainText } from "@/lib/rights";
 import { getConfiguredSiteUrl } from "@/lib/site-url";
 import { sendOwnerAlert } from "@/lib/owner-alerts";
@@ -185,6 +190,99 @@ async function receiptUrlForSession(session: Stripe.Checkout.Session): Promise<s
   return null;
 }
 
+async function chargedCheckoutLines(session: Stripe.Checkout.Session): Promise<InvoiceLineItem[]> {
+  const stripe = getStripe();
+  if (!stripe) return [];
+  try {
+    const listed = await stripe.checkout.sessions.listLineItems(session.id, { limit: 100 });
+    return listed.data
+      .map((item) => {
+        const quantity = item.quantity && item.quantity > 0 ? item.quantity : 1;
+        const amountCents =
+          typeof item.amount_subtotal === "number"
+            ? item.amount_subtotal
+            : typeof item.amount_total === "number"
+              ? item.amount_total
+              : 0;
+        return {
+          label: (item.description || "Item").trim() || "Item",
+          amountCents,
+          quantity,
+        };
+      })
+      .filter((item) => item.label);
+  } catch (err) {
+    console.info("[stripe:webhook] line item lookup skipped", err instanceof Error ? err.message : err);
+    return [];
+  }
+}
+
+function bookingInvoiceLines(input: {
+  session: Stripe.Checkout.Session;
+  packageName: string;
+  quotedCents: number;
+  rush: boolean;
+}): InvoiceLineItem[] {
+  const packageBase = metaCents(input.session.metadata?.packageBaseCents);
+  const rushFee = metaCents(input.session.metadata?.rushFeeCents);
+  const extraFee = metaCents(input.session.metadata?.extraRevisionFeeCents);
+  const stemsFee = metaCents(input.session.metadata?.mixedStemsFeeCents);
+  const skipFee = metaCents(input.session.metadata?.queueSkipFeeCents);
+  const stems = stemsFee != null && stemsFee > 0 ? stemsFee : 0;
+  const skip = skipFee != null && skipFee > 0 ? skipFee : 0;
+  const extra = extraFee != null && extraFee > 0 ? extraFee : 0;
+  const rush = input.rush && rushFee != null && rushFee > 0 ? rushFee : 0;
+  const hasSplit = packageBase != null || rush > 0 || extra > 0 || stems > 0 || skip > 0;
+
+  if (!hasSplit) {
+    const label = input.rush ? `${input.packageName} · Rush Turnaround` : input.packageName;
+    return [{ label, amountCents: input.quotedCents }];
+  }
+
+  const lines: InvoiceLineItem[] = [];
+  const baseName = input.packageName.replace(/\s+\+\s+(Mixed stems|Queue Skip)/g, "").trim() || input.packageName;
+  const packageAmount =
+    packageBase != null && packageBase > 0
+      ? packageBase
+      : Math.max(0, input.quotedCents - rush - extra - stems - skip);
+  const packageLabel =
+    input.rush && rush <= 0 ? `${baseName} · Rush Turnaround` : baseName;
+  if (packageAmount > 0) {
+    lines.push({ label: packageLabel, amountCents: packageAmount });
+  }
+  if (rush > 0) {
+    lines.push({ label: "Rush Turnaround", amountCents: rush });
+  }
+  if (extra > 0) {
+    lines.push({ label: "Extra revision", amountCents: extra });
+  }
+  if (stems > 0) {
+    lines.push({ label: "Mixed stems", amountCents: stems });
+  }
+  if (skip > 0) {
+    lines.push({ label: "Queue Skip", amountCents: skip });
+  }
+
+  if (lines.length === 0) {
+    return [{ label: input.packageName, amountCents: input.quotedCents }];
+  }
+  return lines;
+}
+
+function sessionDiscountCents(session: Stripe.Checkout.Session) {
+  const discount = session.total_details?.amount_discount;
+  return typeof discount === "number" && discount > 0 ? discount : 0;
+}
+
+function sessionSubtotalCents(session: Stripe.Checkout.Session, lines: InvoiceLineItem[]) {
+  if (typeof session.amount_subtotal === "number" && session.amount_subtotal >= 0) {
+    return session.amount_subtotal;
+  }
+  const fromLines = lines.reduce((sum, line) => sum + line.amountCents, 0);
+  if (fromLines > 0) return fromLines;
+  return session.amount_total ?? 0;
+}
+
 function buildLicenseDocuments(orderNumber: string, orderDate: string, items: CartItem[], artistName: string) {
   const docs: string[] = [];
   for (const item of items) {
@@ -267,18 +365,34 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     });
     if (buyerEmail) {
       const siteUrl = getConfiguredSiteUrl();
-      await sendBuyerCheckoutEmail({
+      const charged = await chargedCheckoutLines(session);
+      const amountPaid = session.amount_total ?? 0;
+      const lineItems =
+        charged.length > 0
+          ? charged
+          : [{ label: "Instant AI Master", amountCents: amountPaid }];
+      const previewUrl = jobId
+        ? `${siteUrl}/book?masterJob=${encodeURIComponent(jobId)}`
+        : `${siteUrl}/book?tab=ai-master`;
+      await sendBuyerInvoiceEmail({
         to: buyerEmail,
-        subject: `Instant AI Master payment received · ${BRAND_NAME}`,
-        lines: [
-          "Thanks — your Instant AI Master payment was received.",
-          "",
-          `Amount paid: ${paid}`,
-          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
-          jobId ? `A/B preview: ${siteUrl}/book?masterJob=${encodeURIComponent(jobId)}` : `${siteUrl}/book?tab=ai-master`,
-          "",
-          "We will email the download link when the automated master is ready. Instant AI Master is a loudness pass that complements human studio mixing and mastering.",
-        ],
+        invoice: {
+          invoiceId: invoiceIdFromSession("AIM-", session.id),
+          paymentDate: formatInvoiceDate(session.created),
+          paymentStatus: "Paid in Full",
+          billedToName: billedToName(legalName, buyerEmail),
+          billedToEmail: buyerEmail,
+          lineItems,
+          subtotalCents: sessionSubtotalCents(session, lineItems),
+          discountCents: sessionDiscountCents(session),
+          amountPaidCents: amountPaid,
+          receiptUrl,
+          links: [{ label: "A/B preview and status", url: previewUrl }],
+          notes: [
+            "We will email the download link when the automated master is ready. Instant AI Master is a loudness pass that complements human studio mixing and mastering.",
+          ],
+          subject: `Instant AI Master invoice · ${BRAND_NAME}`,
+        },
         idempotencyKey: `instant-master-paid-${session.id}`,
         logLabel: "buyer-email:instant-master",
       });
@@ -289,17 +403,40 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (kind === "merch") {
     await recordPaidMerchOrder(session);
     if (buyerEmail) {
-      await sendBuyerCheckoutEmail({
+      const charged = await chargedCheckoutLines(session);
+      const amountPaid = session.amount_total ?? 0;
+      const quantity = Math.max(1, Number.parseInt(session.metadata?.quantity || "1", 10) || 1);
+      const option = session.metadata?.selectedOption?.trim();
+      const fallbackLabel = option ? `Merch · ${option}` : "Merch order";
+      const lineItems =
+        charged.length > 0
+          ? charged
+          : [{ label: fallbackLabel, amountCents: amountPaid, quantity }];
+      const merchName =
+        session.collected_information?.shipping_details?.name ||
+        session.customer_details?.name ||
+        legalName;
+      await sendBuyerInvoiceEmail({
         to: buyerEmail,
-        subject: `Merch order confirmed · ${BRAND_NAME}`,
-        lines: [
-          "Thanks for the merch order.",
-          "",
-          `Amount paid: ${paid}`,
-          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
-          session.metadata?.quantity ? `Quantity: ${session.metadata.quantity}` : null,
-          session.metadata?.selectedOption ? `Option: ${session.metadata.selectedOption}` : null,
-        ],
+        invoice: {
+          invoiceId: invoiceIdFromSession("MERCH-", session.id),
+          paymentDate: formatInvoiceDate(session.created),
+          paymentStatus: "Paid in Full",
+          billedToName: billedToName(merchName, buyerEmail),
+          billedToEmail: buyerEmail,
+          lineItems,
+          subtotalCents: sessionSubtotalCents(session, lineItems),
+          discountCents: sessionDiscountCents(session),
+          amountPaidCents: amountPaid,
+          receiptUrl,
+          links: [{ label: "Merch", url: `${getConfiguredSiteUrl()}/merch` }],
+          notes: [
+            quantity > 1 ? `Quantity: ${quantity}` : "",
+            option ? `Option: ${option}` : "",
+            "The studio will follow up on fulfillment at this email.",
+          ].filter(Boolean),
+          subject: `Merch invoice · ${BRAND_NAME}`,
+        },
         idempotencyKey: `merch-buyer-${session.id}`,
         logLabel: "buyer-email:merch",
       });
@@ -404,35 +541,53 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       ]),
     }).catch((err) => console.error("[owner-copy:cart]", err));
 
-    // Buyer confirmation — no DOB / legal name / split sheets / R2 signed URLs (owner-only / account-gated).
+    // Buyer confirmation — no DOB / split sheets / R2 signed URLs (owner-only / account-gated).
     // Resend failures are logged only — never fail the Stripe webhook. Idempotent via stripe_events + Resend key.
     if (buyerEmail) {
-      const purchaseEmail = buildPurchaseOrderEmail({
-        orderNumber,
-        paidLabel: paid,
-        items: labels.map((label, index) => ({
-          label,
-          price: items[index]?.price,
-        })),
-        siteUrl,
-        receiptUrl,
-      });
-      try {
-        const result = await sendEmail({
-          to: buyerEmail,
-          subject: purchaseEmail.subject,
-          text: purchaseEmail.text,
-          html: purchaseEmail.html,
-          idempotencyKey: purchaseEmail.idempotencyKey,
+      const charged = await chargedCheckoutLines(session);
+      const fallbackLines: InvoiceLineItem[] = labels.map((label, index) => ({
+        label,
+        amountCents: Math.round((items[index]?.price ?? 0) * 100),
+      }));
+      if (session.metadata?.mastering === "1" && charged.length === 0) {
+        const beatSum = fallbackLines.reduce((sum, line) => sum + line.amountCents, 0);
+        const subtotal = session.amount_subtotal ?? beatSum;
+        fallbackLines.push({
+          label: "Instant AI Mastering",
+          amountCents: Math.max(0, subtotal - beatSum),
         });
-        if (!result.ok) {
-          console.error("[buyer-email:cart] Resend failed", result.error);
-        } else if (result.stubbed) {
-          console.info("[buyer-email:cart] Resend stubbed (missing API key)");
-        }
-      } catch (err) {
-        console.error("[buyer-email:cart]", err instanceof Error ? err.message : err);
       }
+      const lineItems = charged.length > 0 ? charged : fallbackLines;
+      const discountCents = sessionDiscountCents(session);
+      await sendBuyerInvoiceEmail({
+        to: buyerEmail,
+        invoice: {
+          invoiceId: orderNumber,
+          paymentDate: formatInvoiceDate(session.created),
+          paymentStatus: "Paid in Full",
+          billedToName: billedToName(legalName, buyerEmail),
+          billedToEmail: buyerEmail,
+          lineItems,
+          subtotalCents: sessionSubtotalCents(session, lineItems),
+          discountCents,
+          discountLabel: promoCode || undefined,
+          amountPaidCents: session.amount_total ?? 0,
+          receiptUrl,
+          links: [
+            { label: "Download Your Files", url: `${siteUrl}/account` },
+            { label: "License terms", url: `${siteUrl}/licensing` },
+            { label: "Refunds", url: `${siteUrl}/refund-policy` },
+          ],
+          notes: [
+            promoCode && discountCents <= 0 ? `Promo code applied: ${promoCode}` : "",
+            "Your files stay in your Account — re-download anytime. We do not attach oversized lease files to email.",
+            "If a file is corrupt or the wrong beat, reply within 24 hours with your order number.",
+          ].filter(Boolean),
+          subject: `${BRAND_NAME} invoice · ${orderNumber}`,
+        },
+        idempotencyKey: `checkout-buyer-order-${orderNumber}`,
+        logLabel: "buyer-email:cart",
+      });
     }
 
     return;
@@ -461,19 +616,42 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
       }
     }
     if (buyerEmail) {
-      await sendEmail({
+      const charged = await chargedCheckoutLines(session);
+      const amountPaid = session.amount_total ?? 0;
+      const lineItems =
+        charged.length > 0
+          ? charged
+          : [{ label: packIds.length > 1 ? "Pack order" : "Pack download", amountCents: amountPaid }];
+      const downloadLinks = links
+        .map((entry) => {
+          const splitAt = entry.indexOf(": ");
+          if (splitAt <= 0) return null;
+          return { label: `Download ${entry.slice(0, splitAt)}`, url: entry.slice(splitAt + 2) };
+        })
+        .filter((link): link is { label: string; url: string } => Boolean(link?.url));
+      await sendBuyerInvoiceEmail({
         to: buyerEmail,
-        subject: `Your pack download · ${BRAND_NAME}`,
-        text: [
-          "Thanks for the pack order.",
-          "",
-          receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
-          ...(links.length ? ["Downloads (links expire in 7 days):", ...links] : ["Downloads will follow from the studio if a file was not ready."]),
-          "",
-          `— ${BRAND_NAME}`,
-        ].join("\n"),
+        invoice: {
+          invoiceId: invoiceIdFromSession("PACK-", session.id),
+          paymentDate: formatInvoiceDate(session.created),
+          paymentStatus: "Paid in Full",
+          billedToName: billedToName(legalName || session.customer_details?.name, buyerEmail),
+          billedToEmail: buyerEmail,
+          lineItems,
+          subtotalCents: sessionSubtotalCents(session, lineItems),
+          discountCents: sessionDiscountCents(session),
+          discountLabel: session.metadata?.promoCode || undefined,
+          amountPaidCents: amountPaid,
+          receiptUrl,
+          links: downloadLinks,
+          notes: downloadLinks.length
+            ? ["Download links expire in 7 days. Keep a local copy."]
+            : ["Downloads will follow from the studio if a file was not ready."],
+          subject: `Pack invoice · ${BRAND_NAME}`,
+        },
         idempotencyKey: `packs-${session.id}`,
-      }).catch((err) => console.error("[buyer-email:packs]", err));
+        logLabel: "buyer-email:packs",
+      });
     }
     return;
   }
@@ -537,23 +715,46 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
             rush: Boolean(booking?.rush),
           }),
         ).catch((err) => console.error("[owner-email:booking]", err));
-        await sendBuyerCheckoutEmail({
+        const quotedCents =
+          typeof booking?.quoted_price_cents === "number"
+            ? booking.quoted_price_cents
+            : Number(session.metadata?.quotedPriceCents || 0) || paidCents;
+        const remainingCents = payment === "full" ? 0 : Math.max(0, quotedCents - paidCents);
+        const packageLabel = String(booking?.package_name || pack.name);
+        const lineItems = bookingInvoiceLines({
+          session,
+          packageName: packageLabel,
+          quotedCents,
+          rush: Boolean(booking?.rush) || session.metadata?.rush === "true",
+        });
+        const bookUrl = bookingId
+          ? `${getConfiguredSiteUrl()}/book?booking=${encodeURIComponent(bookingId)}`
+          : `${getConfiguredSiteUrl()}/book`;
+        await sendBuyerInvoiceEmail({
           to: returnEmail,
-          subject:
-            payment === "full"
-              ? `Booking payment received · ${projectName}`
-              : `Booking deposit received · ${projectName}`,
-          lines: [
-            `Thanks — we received your ${payment === "full" ? "payment" : "50% deposit"} for ${projectName}.`,
-            "",
-            `Package: ${pack.name}`,
-            `Amount paid: ${paid}`,
-            receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
-            booking?.stems_url
-              ? "The studio has your files and will follow up at this email."
-              : "Send stems or a stereo bounce from Book Me if you have not already.",
-            `Book Me: ${getConfiguredSiteUrl()}/book`,
-          ],
+          invoice: {
+            invoiceId: bookingId ? `BOOK-${bookingId.slice(0, 8).toUpperCase()}` : invoiceIdFromSession("BOOK-", session.id),
+            paymentDate: formatInvoiceDate(session.created),
+            paymentStatus: payment === "full" ? "Paid in Full" : "50% Deposit Paid",
+            billedToName: billedToName(String(booking?.client_name || legalName), returnEmail),
+            billedToEmail: returnEmail,
+            lineItems,
+            subtotalCents: quotedCents,
+            amountPaidCents: paidCents,
+            remainingBalanceCents: remainingCents,
+            receiptUrl,
+            links: [{ label: "Booking status", url: bookUrl }],
+            notes: [
+              `Project: ${projectName}`,
+              booking?.stems_url
+                ? "The studio has your files and will follow up at this email."
+                : "Send stems or a stereo bounce from Book Me if you have not already.",
+            ],
+            subject:
+              payment === "full"
+                ? `Booking invoice · ${projectName}`
+                : `Booking deposit invoice · ${projectName}`,
+          },
           idempotencyKey: `booking-buyer-${session.id}`,
           logLabel: "buyer-email:booking",
         });
@@ -640,17 +841,30 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     }).catch((err) => console.error("[owner-copy:tip]", err));
 
     if (buyerEmail) {
-      await sendEmail({
+      const charged = await chargedCheckoutLines(session);
+      const amountPaid = session.amount_total ?? amountCents;
+      const lineItems =
+        charged.length > 0 ? charged : [{ label: `Tip from ${donorName}`, amountCents: amountPaid }];
+      await sendBuyerInvoiceEmail({
         to: buyerEmail,
-        subject: `Thanks for the tip · ${BRAND_NAME}`,
-        text: formatOwnerBlock([
-          `Appreciate the support — tip of ${paid} received.`,
-          "",
-          receiptUrl ? `Receipt: ${receiptUrl}` : null,
-          "",
-          `— ${BRAND_NAME}`,
-        ]),
-      }).catch((err) => console.error("[buyer-email:tip]", err));
+        invoice: {
+          invoiceId: donationId
+            ? `TIP-${donationId.slice(0, 8).toUpperCase()}`
+            : invoiceIdFromSession("TIP-", session.id),
+          paymentDate: formatInvoiceDate(session.created),
+          paymentStatus: "Paid in Full",
+          billedToName: billedToName(donorName, buyerEmail),
+          billedToEmail: buyerEmail,
+          lineItems,
+          subtotalCents: sessionSubtotalCents(session, lineItems),
+          amountPaidCents: amountPaid,
+          receiptUrl,
+          notes: ["Appreciate the support."],
+          subject: `Tip receipt · ${BRAND_NAME}`,
+        },
+        idempotencyKey: `tip-buyer-${session.id}`,
+        logLabel: "buyer-email:tip",
+      });
     }
     return;
   }
@@ -701,20 +915,35 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
 
     if (buyerEmail) {
       const siteUrl = getConfiguredSiteUrl();
-      await sendEmail({
+      const charged = await chargedCheckoutLines(session);
+      const amountPaid = session.amount_total ?? 0;
+      const tierLabel = tier === "vip" ? "VIP" : "Insider";
+      const lineItems =
+        charged.length > 0
+          ? charged
+          : [{ label: `${tierLabel} membership`, amountCents: amountPaid }];
+      await sendBuyerInvoiceEmail({
         to: buyerEmail,
-        subject: `${BRAND_NAME} ${tier === "vip" ? "VIP" : "Insider"} membership active`,
-        text: formatOwnerBlock([
-          `Your ${tier === "vip" ? "VIP" : "Insider"} membership is active.`,
-          "",
-          `Amount paid: ${paid}`,
-          receiptUrl ? `Receipt: ${receiptUrl}` : null,
-          `Manage account: ${siteUrl}/account`,
-          `Members: ${siteUrl}/members`,
-          "",
-          `— ${BRAND_NAME}`,
-        ]),
-      }).catch((err) => console.error("[buyer-email:membership]", err));
+        invoice: {
+          invoiceId: invoiceIdFromSession("MEM-", session.id),
+          paymentDate: formatInvoiceDate(session.created),
+          paymentStatus: "Paid in Full",
+          billedToName: billedToName(legalName || session.customer_details?.name, buyerEmail),
+          billedToEmail: buyerEmail,
+          lineItems,
+          subtotalCents: sessionSubtotalCents(session, lineItems),
+          discountCents: sessionDiscountCents(session),
+          amountPaidCents: amountPaid,
+          receiptUrl,
+          links: [
+            { label: "Manage account", url: `${siteUrl}/account` },
+            { label: "Members", url: `${siteUrl}/members` },
+          ],
+          subject: `${BRAND_NAME} ${tierLabel} membership invoice`,
+        },
+        idempotencyKey: `membership-buyer-${session.id}`,
+        logLabel: "buyer-email:membership",
+      });
     }
   }
 }

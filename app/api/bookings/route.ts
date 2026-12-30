@@ -11,6 +11,7 @@ import { sendOwnerAlert } from "@/lib/owner-alerts";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import {
   clampAlbumMixedStemsTracks,
+  EXTRA_REVISION_FEE,
   mixedStemsFeeDollars,
   packageAllowsQueueSkipAddon,
   packageAllowsRushTurnaround,
@@ -410,6 +411,10 @@ export async function POST(request: Request) {
         mixedStems: mixedStems ? "true" : "false",
         mixedStemsFeeCents: String(Math.round(stemsFee * 100)),
         rush: rush ? "true" : "false",
+        rushFeeCents: String(rush ? Math.round((packForQuote?.rush ?? 0) * 100) : 0),
+        extraRevision: extraRevision ? "true" : "false",
+        extraRevisionFeeCents: String(extraRevision ? Math.round(EXTRA_REVISION_FEE * 100) : 0),
+        packageBaseCents: String(Math.round((packForQuote?.price ?? 0) * 100)),
         queueSkip: queueSkip ? "true" : "false",
         queueSkipFeeCents: String(Math.round(queueSkipFee * 100)),
         projectTitle: truncateStripeMeta(projectTitle, 200),
