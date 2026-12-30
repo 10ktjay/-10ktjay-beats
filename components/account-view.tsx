@@ -1,5 +1,7 @@
 "use client";
 
+import { useStudioConfig } from "@/components/studio/use-studio-config";
+import { BookingsHub } from "@/components/studio/bookings-hub";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
@@ -14,7 +16,7 @@ import {
 } from "@/lib/account-data";
 import { PATREON_URL } from "@/lib/community";
 import { hasAnyOccAccess, isAdminOrOwner } from "@/lib/auth/permissions";
-import { STUDIO_EMAIL } from "@/lib/brand";
+
 import { cx, money } from "@/lib/format";
 import {
   cleanSocialUrl,
@@ -46,7 +48,7 @@ import { SignInGate } from "@/components/sign-in-gate";
 import { Banner, Field, ghostButton, inputClass, primaryButton } from "@/components/ui";
 import { createClientOrNull } from "@/utils/supabase/client";
 
-type MainTab = "activity" | "info";
+type MainTab = "activity" | "bookings" | "info";
 type SettingsSection = "profile" | "socials" | "billing" | "security" | "notifications" | "audio";
 type ViewMode = "profile" | "settings";
 
@@ -77,7 +79,8 @@ function readViewFromUrl(): { view: ViewMode; section: SettingsSection; tab: Mai
   const section = SETTINGS_SECTIONS.some((item) => item.id === sectionRaw)
     ? (sectionRaw as SettingsSection)
     : "profile";
-  const tab = params.get("tab") === "info" ? "info" : "activity";
+  const rawTab = params.get("tab");
+  const tab: MainTab = rawTab === "info" || rawTab === "bookings" ? rawTab : "activity";
   return { view, section, tab };
 }
 
@@ -124,6 +127,7 @@ export function AccountView() {
 }
 
 function AccountShell({ welcome }: { welcome: boolean }) {
+  const studioEmail = useStudioConfig().contactEmail;
   const { user, activityLog, updateProfile, signOut, clearJustSignedUp, justSignedUp } =
     useAuth();
   const ambient = useAmbientBed();
@@ -202,7 +206,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
     else params.delete("view");
     if (view === "settings") params.set("section", activeSection);
     else params.delete("section");
-    if (view === "profile" && mainTab === "info") params.set("tab", "info");
+    if (view === "profile" && mainTab !== "activity") params.set("tab", mainTab);
     else params.delete("tab");
     const next = `${window.location.pathname}${params.toString() ? `?${params}` : ""}`;
     window.history.replaceState(null, "", next);
@@ -418,6 +422,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
             {(
               [
                 { id: "activity", label: "Activity / Orders" },
+                { id: "bookings", label: "Bookings" },
                 { id: "info", label: "Info" },
               ] as const
             ).map((item) => (
@@ -435,8 +440,20 @@ function AccountShell({ welcome }: { welcome: boolean }) {
             ))}
           </div>
 
-          {mainTab === "activity" ? (
+          {mainTab === "bookings" ? (
+            <div className="mt-5">
+              <BookingsHub embedded />
+            </div>
+          ) : mainTab === "activity" ? (
             <div className="mt-4 space-y-4">
+              <ActivityCard title="Studio bookings" empty="" actionHref="/bookings" actionLabel="Open bookings">
+                <li className="py-3 text-sm text-[#A1A1AA]">
+                  <button type="button" onClick={() => setMainTab("bookings")} className="font-semibold hover:underline" style={{ color: accent }}>
+                    Sessions, previews, revisions, and final files
+                  </button>
+                </li>
+              </ActivityCard>
+
               <ActivityCard
                 title="Purchased / orders"
                 empty="No purchases yet."
@@ -691,7 +708,7 @@ function AccountShell({ welcome }: { welcome: boolean }) {
                         ))}
                       </select>
                     </Field>
-                    <Field label="Contact email" htmlFor="email" hint={`Support: ${STUDIO_EMAIL}`}>
+                    <Field label="Contact email" htmlFor="email" hint={`Support: ${studioEmail}`}>
                       <input
                         id="email"
                         type="email"

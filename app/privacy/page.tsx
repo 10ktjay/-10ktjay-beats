@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { STUDIO_EMAIL } from "@/lib/catalog";
+import { ContactEmailLink } from "@/components/studio/contact-email";
 import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
@@ -38,9 +38,7 @@ export default function PrivacyPage() {
       <LegalBlock title="Contact">
         <p>
           Privacy requests go to{" "}
-          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
-            {STUDIO_EMAIL}
-          </a>
+          <ContactEmailLink className="text-gold hover:underline" />
           .
         </p>
       </LegalBlock>

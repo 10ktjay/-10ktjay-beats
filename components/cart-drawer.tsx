@@ -214,7 +214,7 @@ export function CartDrawer() {
                 </span>
               </label>
               {mastering ? (
-                <InstantAiMaster compact onJobReady={setMasterJobId} />
+                <InstantAiMaster compact addonPriceUsd={sheet.mastering} onJobReady={setMasterJobId} />
               ) : null}
 
               <PromoCodeField

@@ -26,6 +26,12 @@ export type PodcastTier = {
   savingsCustom: number;
   active: boolean;
   sortOrder: number;
+  /** Sale price in dollars. On priced tiers `price` is the charged amount and `regularPrice` the list price. */
+  salePrice?: number | null;
+  regularPrice?: number;
+  promoBadge?: string;
+  turnaroundLabel?: string;
+  revisionsLabel?: string;
 };
 
 export type PodcastChecklistItem = { label: string; text: string };
@@ -50,6 +56,8 @@ export type PublicPodcastCatalog = {
   tiers: PublicPodcastTier[];
   settings: PodcastSettings;
   queueSkipFee: number;
+  /** null hides the extra revision add-on. */
+  extraRevisionFee?: number | null;
 };
 
 export const PODCAST_GROUPS: Array<{
@@ -124,8 +132,8 @@ function tier(
     title,
     description,
     price,
-    days: group === "audio" ? 2 : 3,
-    daysMax: group === "audio" ? 3 : 5,
+    days: 5,
+    daysMax: 10,
     revisions: minutes === 90 ? 2 : 1,
     rush,
     rushEnabled: true,
@@ -165,7 +173,7 @@ export const DEFAULT_PODCAST_SETTINGS: PodcastSettings = {
     },
     {
       label: "Turnaround & Revisions",
-      text: "Standard 2–3 business days on audio-only, 3–5 business days on video/bundles (varies by length). Extra revisions +$25.00.",
+      text: "Up to 5–10 business days across all Podcast Editing tiers (audio-only, video-only, and bundles). Extra revisions +$25.00.",
     },
     {
       label: "Queue Skip vs. Rush",
@@ -184,7 +192,7 @@ export const DEFAULT_PODCAST_CATALOG: PodcastCatalog = {
 export const PODCAST_FAQ = {
   question: "How does Podcast Editing work?",
   answer:
-    "Flat rates for up to 30 / 60 / 90 min: video only $100 / $175 / $250, audio cleanup & mastering only $45 / $90 / $135, or both bundled for $130 / $240 / $345. Video needs your own footage (no shoot included). Send WAV audio, zipped, or a Drive / Dropbox / WeTransfer link. Turnaround is 2–3 business days for audio and 3–5 for video and bundles. Queue Skip ($30) only moves you up the intake queue; Rush Turnaround is a separate add-on for faster delivery. Confused before you book? Use Contact.",
+    "Flat rates for up to 30 / 60 / 90 min: video only $100 / $175 / $250, audio cleanup & mastering only $45 / $90 / $135, or both bundled for $130 / $240 / $345. Video needs your own footage (no shoot included). Send WAV audio, zipped, or a Drive / Dropbox / WeTransfer link. Turnaround is up to 5–10 business days on every tier. Book with a 50% deposit or pay in full. All 50% deposits are strictly non-refundable under any circumstances (no refunds on cancellations, reschedules, or no-shows). Remaining 50% balance is due upon completion before final files are unlocked; final files are retained in R2 for 30 days after full payment. Queue Skip ($30) only moves you up the intake queue; Rush Turnaround is a separate add-on for faster delivery. Confused before you book? Use Contact.",
 };
 
 export function toCents(dollars: number) {
@@ -198,8 +206,9 @@ export function podcastFeatures(description: string) {
     .filter(Boolean);
 }
 
-export function podcastTurnaroundLabel(item: { days: number; daysMax?: number | null }) {
-  if (item.daysMax != null && item.daysMax > item.days) return `${item.days}–${item.daysMax} business days`;
+export function podcastTurnaroundLabel(item: { days: number; daysMax?: number | null; turnaroundLabel?: string }) {
+  if (item.turnaroundLabel) return item.turnaroundLabel;
+  if (item.daysMax != null && item.daysMax > item.days) return `Up to ${item.days}–${item.daysMax} business days`;
   return `${item.days} business ${item.days === 1 ? "day" : "days"}`;
 }
 
@@ -247,11 +256,32 @@ export function podcastAllowsQueueSkip(item: PodcastTier, settings: PodcastSetti
   return settings.queueSkipEnabled && item.queueSkipEnabled;
 }
 
+/** Apply sale prices so savings, quotes, and checkout all use the charged amount. */
+export function pricedPodcastCatalog(catalog: PodcastCatalog, rushFee: (fee: number) => number = (fee) => fee): PodcastCatalog {
+  return {
+    ...catalog,
+    tiers: catalog.tiers.map((item) => {
+      const onSale = item.salePrice != null && toCents(item.salePrice) >= 100 && toCents(item.salePrice) < toCents(item.price);
+      const rush = item.rush > 0 ? rushFee(item.rush) : item.rush;
+      return {
+        ...item,
+        rush,
+        ...(onSale ? { price: item.salePrice as number, regularPrice: item.price } : {}),
+      };
+    }),
+  };
+}
+
 /** Savings are computed from every tier before hidden ones are dropped. */
-export function publicPodcastCatalog(catalog: PodcastCatalog, queueSkipFee: number): PublicPodcastCatalog {
+export function publicPodcastCatalog(
+  catalog: PodcastCatalog,
+  queueSkipFee: number,
+  extraRevisionFee: number | null = EXTRA_REVISION_FEE,
+): PublicPodcastCatalog {
   return {
     settings: catalog.settings,
     queueSkipFee,
+    extraRevisionFee,
     tiers: catalog.tiers
       .filter((item) => item.active)
       .map((item) => {
@@ -275,13 +305,14 @@ export function quotePodcastBooking(input: {
   queueSkip: boolean;
   extraRevision: boolean;
   payment: "deposit" | "full";
+  extraRevisionFee?: number | null;
 }) {
   const rush = input.rush && podcastAllowsRush(input.tier, input.settings);
   const queueSkip = input.queueSkip && podcastAllowsQueueSkip(input.tier, input.settings);
   const baseCents = toCents(input.tier.price);
   const rushCents = rush ? toCents(input.tier.rush) : 0;
   const queueSkipCents = queueSkip ? Math.max(0, toCents(input.queueSkipFee)) : 0;
-  const extraRevisionCents = input.extraRevision ? toCents(EXTRA_REVISION_FEE) : 0;
+  const extraRevisionCents = input.extraRevision && input.extraRevisionFee !== null ? toCents(input.extraRevisionFee ?? EXTRA_REVISION_FEE) : 0;
   const totalCents = baseCents + rushCents + queueSkipCents + extraRevisionCents;
   return {
     rush,
@@ -307,6 +338,7 @@ export function podcastToMixPackage(item: PodcastTier): MixPackage {
     rush: item.rush,
     summary: "",
     includes: podcastFeatures(item.description),
+    ...(item.turnaroundLabel ? { turnaroundLabel: item.turnaroundLabel } : {}),
   };
 }
 

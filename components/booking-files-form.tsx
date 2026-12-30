@@ -10,9 +10,10 @@ type BookingFilesFormProps = {
   defaultEmail?: string;
   defaultProject?: string;
   podcast?: boolean;
+  token?: string | null;
 };
 
-export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject = "", podcast = false }: BookingFilesFormProps) {
+export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject = "", podcast = false, token }: BookingFilesFormProps) {
   const [returnEmail, setReturnEmail] = useState(defaultEmail);
   const [projectTitle, setProjectTitle] = useState(defaultProject);
   const [file, setFile] = useState<File | null>(null);
@@ -65,7 +66,7 @@ export function BookingFilesForm({ bookingId, defaultEmail = "", defaultProject 
 
       const response = await fetch("/api/bookings/files", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(token ? { "x-order-token": token } : {}) },
         body: JSON.stringify({
           bookingId,
           returnEmail: returnEmail.trim(),

@@ -7,6 +7,9 @@ import { HeroScroll } from "@/components/hero-scroll";
 import { StudioAbstract } from "@/components/studio-abstract";
 import { PATREON_URL } from "@/lib/community";
 import { cx } from "@/lib/format";
+import { addonPrice } from "@/lib/studio/config";
+import { HeroPromoCallout } from "@/components/studio/promo-callouts";
+import { useStudioConfig } from "@/components/studio/use-studio-config";
 
 const AUTOPLAY_MS = 6000;
 const SWIPE_PX = 48;
@@ -71,7 +74,11 @@ const SLIDES: HeroSlide[] = [
   },
 ];
 
-function CtaLink({ cta, primary }: { cta: HeroCta; primary?: boolean }) {
+function CtaLink({ cta: base, primary }: { cta: HeroCta; primary?: boolean }) {
+  const ai = useStudioConfig().addons["ai-master"];
+  const isAi = base.href === "/book?tab=ai-master";
+  if (isAi && !ai.visible) return null;
+  const cta = isAi ? { ...base, label: `Try $${addonPrice(ai)} AI Master` } : base;
   const className = primary
     ? "cta-sheen inline-flex min-h-11 items-center justify-center rounded-full bg-gradient-to-r from-[#9E1032] to-[#E11D2E] px-5 py-2.5 text-sm font-semibold text-white shadow-[0_0_24px_rgba(225,29,46,0.4)] transition hover:brightness-110 active:scale-[0.98] sm:px-6"
     : "glass-soft inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2.5 text-sm font-semibold text-[#F8FAFC] transition hover:text-white active:scale-[0.98] sm:px-5";
@@ -219,6 +226,7 @@ export function HeroCarousel() {
             <CtaLink cta={slide.primary} primary />
             <CtaLink cta={slide.secondary} />
           </div>
+          <HeroPromoCallout className="mt-2 self-start md:mt-4" />
           <div className="hero-carousel-dots mt-2 flex items-center gap-2 md:mt-6" role="tablist" aria-label="Hero slides">
             {SLIDES.map((item, slideIndex) => (
               <button

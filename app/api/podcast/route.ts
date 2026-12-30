@@ -3,6 +3,7 @@ import { QUEUE_SKIP_FEE } from "@/lib/catalog";
 import { DEFAULT_PODCAST_CATALOG, publicPodcastCatalog } from "@/lib/podcast";
 import { loadPodcastCatalog, loadQueueSkipFee } from "@/lib/podcast-server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { extraRevisionFee, livePodcastCatalog, loadOverrides, loadStudioConfig } from "@/lib/studio/server-config";
 
 const headers = { "Cache-Control": "no-store" };
 
@@ -16,8 +17,14 @@ export async function GET() {
     );
   }
   try {
-    const [catalog, queueSkipFee] = await Promise.all([loadPodcastCatalog(admin), loadQueueSkipFee(admin)]);
-    return Response.json({ ok: true, podcast: publicPodcastCatalog(catalog, queueSkipFee) }, { headers });
+    const [catalog, queueSkipFee, overrides, config] = await Promise.all([
+      loadPodcastCatalog(admin),
+      loadQueueSkipFee(admin),
+      loadOverrides(admin),
+      loadStudioConfig(admin),
+    ]);
+    const podcast = publicPodcastCatalog(livePodcastCatalog(catalog, overrides, config), queueSkipFee, extraRevisionFee(config));
+    return Response.json({ ok: true, podcast }, { headers });
   } catch (err) {
     console.error("[podcast]", err instanceof Error ? err.message : err);
     return Response.json(

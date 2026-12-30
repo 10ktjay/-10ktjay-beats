@@ -1,5 +1,5 @@
+import { ContactEmailLink, PolicyText } from "@/components/studio/contact-email";
 import type { Metadata } from "next";
-import { STUDIO_EMAIL } from "@/lib/catalog";
 import { PRODUCER_CREDIT } from "@/lib/brand";
 import { LegalBlock, LegalShell } from "@/components/legal-shell";
 import { LicenseComparison } from "@/components/license-comparison";
@@ -57,9 +57,7 @@ export default function LicensingPage() {
         </p>
         <p>
           Label-ready needs (custom producer agreement, SoundExchange LOD, or prior-lease clearance) go to{" "}
-          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
-            {STUDIO_EMAIL}
-          </a>
+          <ContactEmailLink className="text-gold hover:underline" />
           .
         </p>
         <p>Songs already released under an earlier non-exclusive lease may stay up.</p>
@@ -78,15 +76,13 @@ export default function LicensingPage() {
           ($150), and Full Album Mix &amp; Master ($2,000) book on /book. Same-project 3-Track / 5-Track EP packs redeem
           within 30 days. Packages include 2–3 revisions. Queue Skip ($30.00) is priority intake and does not shorten the
           turnaround clock. Rush Turnaround is a separate add-on: +$50.00 on qualifying tiers. Full Album rush is
-          +$350.00. Extra revision is +$25. Deposit 50% or pay-in-full.
+          +$350.00. Extra revision is +$25. A 50% deposit is required, or pay in full. <PolicyText kind="deposit" /> <PolicyText kind="balance" />
         </p>
       </LegalBlock>
       <LegalBlock title="Questions">
         <p>
           License questions go to{" "}
-          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
-            {STUDIO_EMAIL}
-          </a>
+          <ContactEmailLink className="text-gold hover:underline" />
           .
         </p>
       </LegalBlock>

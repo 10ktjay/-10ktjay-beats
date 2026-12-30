@@ -613,10 +613,10 @@ export const CLIP_PACKAGES: MixPackage[] = [
 ];
 
 /** Dollars saved vs buying the same count as Single Video Clip at list price. */
-export function clipPackSaveVsSingles(pkg: Pick<MixPackage, "id" | "price">): number | null {
+export function clipPackSaveVsSingles(pkg: Pick<MixPackage, "id" | "price">, singlePrice = VIDEO_CLIP_SINGLE_PRICE): number | null {
   const count = pkg.id === "clip-6" ? 6 : pkg.id === "clip-20" ? 20 : 0;
   if (!count) return null;
-  const save = Math.round(count * VIDEO_CLIP_SINGLE_PRICE - pkg.price);
+  const save = Math.round(count * singlePrice - pkg.price);
   return save > 0 ? save : null;
 }
 
@@ -676,6 +676,7 @@ export const ALL_BOOK_PACKAGES: MixPackage[] = [
 ];
 
 export function packageTurnaroundLabel(pkg: MixPackage) {
+  if (pkg.turnaroundLabel) return pkg.turnaroundLabel;
   if (pkg.id === "queue-skip") return "priority intake";
   if (pkg.daysMax != null && pkg.daysMax !== pkg.days) {
     return `${pkg.days}–${pkg.daysMax} days`;
@@ -685,9 +686,9 @@ export function packageTurnaroundLabel(pkg: MixPackage) {
 
 /** Mix & Master card / booking labels. Video packages keep packageTurnaroundLabel. */
 export function mixMasterTurnaroundLabel(pkg: MixPackage) {
-  if (pkg.id === "album") return "3–4 weeks";
-  if (isMixMasterBundleId(pkg.id)) return "7–14 business days";
-  if (MIX_MASTER_CARD_IDS.includes(pkg.id as (typeof MIX_MASTER_CARD_IDS)[number])) {
+  if (pkg.turnaroundLabel) return pkg.turnaroundLabel;
+  if (pkg.id === "album" && pkg.days === 21 && pkg.daysMax === 28) return "3–4 weeks";
+  if (isMixMasterBundleId(pkg.id) || MIX_MASTER_CARD_IDS.includes(pkg.id as (typeof MIX_MASTER_CARD_IDS)[number])) {
     if (pkg.daysMax != null && pkg.daysMax !== pkg.days) return `${pkg.days}–${pkg.daysMax} business days`;
     return `${pkg.days} business days`;
   }
@@ -758,9 +759,10 @@ export function packageQuotedPriceCents(
     mixedStems?: boolean;
     albumTracks?: unknown;
     queueSkipFee?: number;
+    extraRevisionFee?: number;
   },
 ) {
-  const extra = options?.extraRevision ? EXTRA_REVISION_FEE : 0;
+  const extra = options?.extraRevision ? (options.extraRevisionFee ?? EXTRA_REVISION_FEE) : 0;
   const stems = mixedStemsFeeDollars(pkg.id, Boolean(options?.mixedStems), options?.albumTracks);
   const queueSkip =
     pkg.id !== "queue-skip" && typeof options?.queueSkipFee === "number" && options.queueSkipFee > 0

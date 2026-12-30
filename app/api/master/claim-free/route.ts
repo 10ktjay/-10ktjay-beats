@@ -1,5 +1,6 @@
 import { isEmail, money } from "@/lib/format";
-import { INSTANT_MASTER_PRICE_USD } from "@/lib/instant-master-public";
+import { addonPrice } from "@/lib/studio/config";
+import { loadStudioConfig } from "@/lib/studio/server-config";
 import {
   countRecentIpClaims,
   createInstantMasterJob,
@@ -15,8 +16,8 @@ import { clientIp, enforceRateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
 
-const ALREADY =
-  `This email already used its 1 free Instant AI Master. You can buy a ${money(INSTANT_MASTER_PRICE_USD)} Instant AI Master or book human studio services.`;
+const already = (price: number) =>
+  `This email already used its 1 free Instant AI Master. You can buy a ${money(price)} Instant AI Master or book human studio services.`;
 
 export async function POST(request: Request) {
   const limited = enforceRateLimit(request, "master-free", 6, 60 * 60 * 1000);
@@ -41,10 +42,14 @@ export async function POST(request: Request) {
     return Response.json({ ok: false, error: "Enter the newsletter email that unlocked the free master." }, { status: 400 });
   }
 
+  const offer = (await loadStudioConfig()).addons["ai-master"];
+  if (!offer.visible) return Response.json({ ok: false, error: "Instant AI Master is unavailable right now." }, { status: 409 });
+  const price = addonPrice(offer);
+
   const ip = clientIp(request);
   if ((await countRecentIpClaims(ip)) >= 3) {
     return Response.json(
-      { ok: false, error: `Too many free masters from this network today. Try the ${money(INSTANT_MASTER_PRICE_USD)} Instant AI Master or Book Me.` },
+      { ok: false, error: `Too many free masters from this network today. Try the ${money(price)} Instant AI Master or Book Me.` },
       { status: 429 },
     );
   }
@@ -64,7 +69,7 @@ export async function POST(request: Request) {
       {
         ok: false,
         alreadyClaimed: true,
-        error: ALREADY,
+        error: already(price),
         jobId: existing.job_id,
       },
       { status: 409 },

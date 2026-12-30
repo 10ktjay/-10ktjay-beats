@@ -1,8 +1,10 @@
 "use client";
 
+import { LICENSES } from "@/lib/catalog";
+import { useStudioConfig } from "@/components/studio/use-studio-config";
 import { LayoutGroup, motion } from "framer-motion";
 import { useEffect, useState } from "react";
-import { LICENSES, STUDIO_EMAIL } from "@/lib/catalog";
+
 import { PRODUCER_CREDIT } from "@/lib/brand";
 import { formatPublishDate } from "@/lib/rights";
 import { cx, money } from "@/lib/format";
@@ -58,6 +60,7 @@ function LicenseDialog({
   onClose: () => void;
   onAdd: (beat: Beat, license: LicenseId, options?: { openCart?: boolean }) => void;
 }) {
+  const studioEmail = useStudioConfig().contactEmail;
   const { siteSettings, buyerCustomPrices } = useStudio();
   const [tier, setTier] = useState<LicenseId>("premium");
   const [agreed, setAgreed] = useState(false);
@@ -75,7 +78,7 @@ function LicenseDialog({
     siteSettings,
     buyerCustomPrices,
   );
-  const exclusiveMailto = `mailto:${STUDIO_EMAIL}?subject=${encodeURIComponent(
+  const exclusiveMailto = `mailto:${studioEmail}?subject=${encodeURIComponent(
     `Exclusive paper · ${beat.title}`,
   )}&body=${encodeURIComponent(
     `I'd like to request custom producer agreement / SoundExchange LOD / prior-lease clearance for "${beat.title}".`,
@@ -180,7 +183,7 @@ function LicenseDialog({
               automatic copyright buyouts.
             </p>
             <a href={exclusiveMailto} className="mt-3 inline-flex text-sm font-semibold text-gold hover:underline">
-              Email {STUDIO_EMAIL}
+              Email {studioEmail}
             </a>
           </div>
         ) : null}

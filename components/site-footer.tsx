@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { useState, type FormEvent } from "react";
-import { BRAND_NAME, BRAND_TAGLINE, STUDIO_EMAIL, SUPPORT_EMAIL } from "@/lib/brand";
+import { BRAND_NAME, BRAND_TAGLINE } from "@/lib/brand";
+import { ContactEmailLink } from "@/components/studio/contact-email";
 import { NAV } from "@/lib/catalog";
 import { DISCORD_INVITE_URL, PATREON_URL } from "@/lib/community";
 import { isEmail } from "@/lib/format";
@@ -20,6 +21,7 @@ const LEGAL = [
   { href: "/licensing", label: "Licensing" },
   { href: "/dmca", label: "DMCA" },
   { href: "/refund-policy", label: "Refund Policy" },
+  { href: "/agreement", label: "Service Agreement" },
 ];
 
 export function SiteFooter() {
@@ -82,14 +84,10 @@ export function SiteFooter() {
               <AmbientBedPill placement="footer" />
             </li>
             <li>
-              <a href={`mailto:${SUPPORT_EMAIL}`} className="text-gold hover:underline">
-                {SUPPORT_EMAIL}
-              </a>
+              <ContactEmailLink kind="support" className="text-gold hover:underline" />
             </li>
             <li>
-              <a href={`mailto:${STUDIO_EMAIL}`} className="text-muted hover:text-foreground hover:underline">
-                Bookings · {STUDIO_EMAIL}
-              </a>
+              <ContactEmailLink prefix="Bookings · " className="text-muted hover:text-foreground hover:underline" />
             </li>
           </ul>
           <SocialIconLinks className="mt-5" />
@@ -141,6 +139,11 @@ export function SiteFooter() {
                 <li>
                   <Link href="/studio?tab=orders" className="hover:text-foreground">
                     Order history
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/bookings" className="hover:text-foreground">
+                    My bookings
                   </Link>
                 </li>
                 <li>

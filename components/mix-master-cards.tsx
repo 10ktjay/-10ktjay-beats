@@ -3,9 +3,7 @@
 import { useState } from "react";
 import {
   MIX_BUNDLE_NOTE_COPY,
-  MIX_BUNDLE_PACKAGES,
   MIX_MASTER_CARD_IDS,
-  PACKAGES,
   isMixMasterBundleId,
   mixMasterBundleChoices,
   mixMasterParentId,
@@ -18,9 +16,12 @@ import { resolvePackagePrice } from "@/lib/pricing";
 import type { SiteSettings } from "@/lib/site-cms";
 import type { MixPackage } from "@/lib/types";
 import { SalePrice } from "@/components/sale-price";
+import { CardDepositTerms, PromoBadge, SaveBadge } from "@/components/studio/shared";
+import { PopularBadge } from "@/components/ui";
+import { saveBadgeAmount, type StudioPolicy } from "@/lib/studio/config";
 
 function findPackage(packages: MixPackage[], id: string) {
-  return packages.find((pkg) => pkg.id === id) ?? PACKAGES.find((pkg) => pkg.id === id) ?? MIX_BUNDLE_PACKAGES.find((pkg) => pkg.id === id) ?? null;
+  return packages.find((pkg) => pkg.id === id) ?? null;
 }
 
 export function MixMasterCards({
@@ -29,7 +30,11 @@ export function MixMasterCards({
   onSelect,
   settings,
   nowMs,
+  popularIds,
+  policy,
 }: {
+  popularIds: string[];
+  policy: StudioPolicy;
   packages: MixPackage[];
   selectedId: string;
   onSelect: (id: string) => void;
@@ -42,11 +47,12 @@ export function MixMasterCards({
   return (
     <div className="grid gap-3 sm:grid-cols-2">
       {MIX_MASTER_CARD_IDS.map((tierId) => {
-        const tier = findPackage(packages, tierId);
+        const single = findPackage(packages, tierId);
+        const choices = mixMasterBundleChoices(tierId).filter((choice) => findPackage(packages, choice.packageId));
+        const tier = single ?? (choices[0] ? findPackage(packages, choices[0].packageId) : null);
         if (!tier) return null;
-        const choices = mixMasterBundleChoices(tierId);
-        const active = selectedParent === tierId;
-        const activeChoiceId = active ? (isMixMasterBundleId(selectedId) ? selectedId : tierId) : tierId;
+        const active = selectedParent === tierId && Boolean(findPackage(packages, selectedId));
+        const activeChoiceId = active ? selectedId : tier.id;
         const pricedPackage = findPackage(packages, activeChoiceId) ?? tier;
         const priced = resolvePackagePrice(pricedPackage, settings, nowMs);
         const expanded = Boolean(openIds[tierId]);
@@ -54,6 +60,15 @@ export function MixMasterCards({
           active && isMixMasterBundleId(selectedId) ? pricedPackage.includes : tier.includes,
         ).map((line) => line.replaceAll("90 days", "30 days"));
         const rush = packageRushLines(mixMasterTurnaroundLabel(pricedPackage), pricedPackage.rush);
+        const singlePrice = single ? resolvePackagePrice(single, settings, nowMs).amount : 0;
+        const activeChoice = choices.find((choice) => choice.packageId === activeChoiceId);
+        const computedSave =
+          activeChoice && activeChoice.tracks > 1 && singlePrice > 0
+            ? Math.round(singlePrice * activeChoice.tracks - priced.amount)
+            : priced.onSale
+              ? priced.regular - priced.amount
+              : null;
+        const save = saveBadgeAmount(pricedPackage.saveBadge, computedSave);
 
         return (
           <article
@@ -64,12 +79,19 @@ export function MixMasterCards({
               tierId === "album" && "sm:col-span-2",
             )}
           >
-            <button type="button" onClick={() => onSelect(active ? activeChoiceId : tierId)} className="w-full text-left">
+            <button type="button" onClick={() => onSelect(activeChoiceId)} className="w-full text-left">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className={cx("font-display text-base font-bold tracking-[-0.02em] text-white", active && "text-[#E11D2E]")}>
                     {tier.name}
                   </p>
+                  {popularIds.includes(pricedPackage.id) || save || pricedPackage.promoBadge ? (
+                    <span className="mt-1.5 flex flex-wrap gap-1.5">
+                      {popularIds.includes(pricedPackage.id) ? <PopularBadge /> : null}
+                      <SaveBadge amount={save} />
+                      <PromoBadge label={pricedPackage.promoBadge} />
+                    </span>
+                  ) : null}
                   <p className="mt-1 text-sm leading-5 text-[#F8FAFC]">{tier.summary}</p>
                 </div>
                 <div className="shrink-0 text-right font-display text-lg font-bold tracking-tight text-[#E11D2E]">
@@ -85,11 +107,10 @@ export function MixMasterCards({
                     const choicePackage = findPackage(packages, choice.packageId);
                     const choicePrice = resolvePackagePrice(choicePackage ?? tier, settings, nowMs);
                     const selected = active && activeChoiceId === choice.packageId;
-                    const singlePrice = resolvePackagePrice(tier, settings, nowMs).amount;
-                    const liveSave =
-                      choice.tracks === 1
-                        ? null
-                        : Math.round(singlePrice * choice.tracks - choicePrice.amount);
+                    const full = singlePrice * choice.tracks;
+                    const computed = choice.tracks === 1 || !full ? null : Math.round(full - choicePrice.amount);
+                    const liveSave = choice.tracks === 1 ? null : saveBadgeAmount(choicePackage?.saveBadge, computed);
+                    const percent = liveSave && full > 0 && choicePackage?.saveBadge == null ? Math.round((liveSave / full) * 100) : 0;
                     return (
                       <button
                         key={choice.packageId}
@@ -104,11 +125,13 @@ export function MixMasterCards({
                         )}
                       >
                         <span className="min-w-0">
-                          <span className="block text-sm font-semibold">{choice.label}</span>
+                          <span className="block text-sm font-semibold">
+                            {choice.label} <PromoBadge label={choice.tracks > 1 ? choicePackage?.promoBadge : undefined} />
+                          </span>
                           {liveSave != null && liveSave > 0 ? (
                             <span className="mt-0.5 block text-xs text-[#F8FAFC]">
                               save {money(liveSave)}
-                              {choice.percent ? `, ${choice.percent}% off` : ""}
+                              {percent ? `, ${percent}% off` : ""}
                             </span>
                           ) : null}
                         </span>
@@ -145,7 +168,9 @@ export function MixMasterCards({
             <p className="mt-3 text-xs text-[#F8FAFC]">
               <span className="block">{rush.standard}</span>
               <span className="block">{rush.rush}</span>
+              {pricedPackage.revisionsLabel ? <span className="block">Revisions: {pricedPackage.revisionsLabel}</span> : null}
             </p>
+            <CardDepositTerms price={priced.amount} policy={policy} />
           </article>
         );
       })}

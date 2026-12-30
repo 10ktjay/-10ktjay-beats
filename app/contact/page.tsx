@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { BrandLogo } from "@/components/brand-logo";
+import { ContactEmailLink } from "@/components/studio/contact-email";
 import { StudioHeaderShell } from "@/components/studio-photo-backdrop";
 import { BRAND_NAME, BRAND_TAGLINE, SUPPORT_EMAIL } from "@/lib/brand";
 
@@ -22,9 +23,7 @@ export default function ContactPage() {
       <h1 className="mt-6 font-display text-3xl font-semibold tracking-tight text-foreground">Contact</h1>
       <p className="mt-3 max-w-xl text-sm leading-6 text-secondary">
         {BRAND_TAGLINE}. Use the form below or email{" "}
-        <a href={`mailto:${SUPPORT_EMAIL}`} className="text-gold hover:underline">
-          {SUPPORT_EMAIL}
-        </a>
+        <ContactEmailLink kind="support" className="text-gold hover:underline" />
         .
       </p>
       </StudioHeaderShell>

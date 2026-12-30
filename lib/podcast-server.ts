@@ -174,7 +174,7 @@ export async function loadPodcastCatalog(
 
 /** Queue Skip shares the existing `queue-skip` package price. */
 export async function loadQueueSkipFee(admin: SupabaseClient) {
-  const [rows, settings] = await Promise.all([loadPackages(admin, true), loadSettings(admin)]);
+  const [rows, settings] = await Promise.all([loadPackages(admin, false), loadSettings(admin)]);
   const row = rows.find((item) => item.id === "queue-skip");
   const pack = row ? toMixPackage(row) : packageById("queue-skip");
   return pack ? resolvePackagePrice(pack, settings).amount : QUEUE_SKIP_FEE;
@@ -272,7 +272,7 @@ export async function summarizePodcastBooking(
   const quoted = booking.quoted_price_cents ?? 0;
   const plan = full ? "Pay in full" : "50% deposit";
   const paymentStatus = paid
-    ? `${full ? "Paid in full" : "50% deposit paid"} · ${money(paidCents / 100)}`
+    ? `${full || (quoted > 0 && paidCents >= quoted) ? "Paid in full" : "50% deposit paid"} · ${money(paidCents / 100)}`
     : detail
       ? `Awaiting payment · ${plan}`
       : `Payment not recorded · ${plan}`;

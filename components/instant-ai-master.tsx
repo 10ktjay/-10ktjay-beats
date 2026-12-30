@@ -6,11 +6,13 @@ import { InstantMasterAb } from "@/components/instant-master-ab";
 import { ObsidianNeumorphicCard } from "@/components/ObsidianNeumorphicCard";
 import { Banner, inputClass, primaryButton } from "@/components/ui";
 import {
-  INSTANT_MASTER_COMPLEMENT_COPY,
   INSTANT_MASTER_MAX_BYTES,
   INSTANT_MASTER_PRICE_USD,
 } from "@/lib/instant-master-public";
 import { cx, isEmail, money } from "@/lib/format";
+import { addonPrice } from "@/lib/studio/config";
+import { AddonBadges, AddonMeta } from "@/components/studio/shared";
+import { useStudioConfig } from "@/components/studio/use-studio-config";
 
 type JobStatus = {
   status?: string;
@@ -39,12 +41,16 @@ export function InstantAiMaster({
   compact = false,
   onJobReady,
   initialJobId = "",
+  addonPriceUsd,
 }: {
+  addonPriceUsd?: number;
   compact?: boolean;
   onJobReady?: (jobId: string) => void;
   initialJobId?: string;
 }) {
   const queryJob = initialJobId;
+  const offer = useStudioConfig().addons["ai-master"];
+  const price = addonPriceUsd ?? addonPrice(offer, INSTANT_MASTER_PRICE_USD);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [file, setFile] = useState<File | null>(null);
   const storedEmail = useSyncExternalStore(subscribeCreditEmail, readCreditEmail, () => "");
@@ -245,7 +251,7 @@ export function InstantAiMaster({
     setPending(true);
     try {
       const uploaded = await uploadAndRegister("addon");
-      setNote(`Mix attached. Checkout will include Instant AI Master · ${money(INSTANT_MASTER_PRICE_USD)}.`);
+      setNote(`Mix attached. Checkout will include Instant AI Master · ${money(price)}.`);
       onJobReady?.(uploaded.jobId);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not attach the mix.");
@@ -262,9 +268,15 @@ export function InstantAiMaster({
         <div className="mb-4">
           <p className="micro-label">Instant AI Master</p>
           <h2 id="instant-ai-master-heading" className="mt-2 font-display text-2xl font-bold tracking-[-0.03em] text-white">
-            Instant AI Master · {money(INSTANT_MASTER_PRICE_USD)}
+            {offer.title} ·{" "}
+            {offer.price != null && price < offer.price ? (
+              <span className="mr-2 text-lg font-medium text-muted line-through">{money(offer.price)}</span>
+            ) : null}
+            {money(price)}
           </h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">{INSTANT_MASTER_COMPLEMENT_COPY}</p>
+          <AddonBadges addon={offer} />
+          <p className="mt-2 max-w-2xl text-sm leading-6 text-[#94A3B8]">{offer.description}</p>
+          <AddonMeta addon={offer} />
         </div>
       ) : null}
 
@@ -329,12 +341,12 @@ export function InstantAiMaster({
 
           {compact ? (
             <button type="button" className={cx(primaryButton, "w-full")} disabled={pending || !file} onClick={() => void attachAddon()}>
-              {pending ? "Uploading…" : `Attach mix for ${money(INSTANT_MASTER_PRICE_USD)} add-on`}
+              {pending ? "Uploading…" : `Attach mix for ${money(price)} add-on`}
             </button>
           ) : (
             <div className="flex flex-col gap-2 sm:flex-row">
               <button type="submit" className={cx(primaryButton, "flex-1")} disabled={pending || !file}>
-                {pending ? "Working…" : `Pay ${money(INSTANT_MASTER_PRICE_USD)} and master`}
+                {pending ? "Working…" : `Pay ${money(price)} and master`}
               </button>
               <button
                 type="button"
@@ -354,7 +366,7 @@ export function InstantAiMaster({
             <Link href="/book" className="text-[#E11D2E] hover:underline">
               Book Me
             </Link>{" "}
-            or pay {money(INSTANT_MASTER_PRICE_USD)}.
+            or pay {money(price)}.
           </p>
         ) : null}
       </ObsidianNeumorphicCard>

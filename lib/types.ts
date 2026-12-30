@@ -117,6 +117,11 @@ export type MixPackage = {
    * null/undefined = unset; 0 = free. Applied live on storefront + booking quote.
    */
   salePrice?: number | null;
+  /** Owner overrides from /admin. saveBadge: null = automatic, 0 = hidden. */
+  saveBadge?: number | null;
+  promoBadge?: string;
+  turnaroundLabel?: string;
+  revisionsLabel?: string;
 };
 
 export type MapStatus = "In Queue" | "Scheduled" | "Reacted" | "Premiered" | "Completed";

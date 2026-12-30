@@ -9,6 +9,7 @@ import { buildBrandedEmail, escapeEmailHtml } from "@/lib/email-template";
 import { formatOwnerBlock, getOwnerRecipients, moneyFromCents } from "@/lib/owner-notify";
 import { sendEmail, type SendEmailResult } from "@/lib/resend";
 import { isPodcastPackageId, podcastTurnaroundLabel } from "@/lib/podcast";
+import { loadStudioConfig } from "@/lib/studio/server-config";
 import type { MixPackage } from "@/lib/types";
 
 export type BookingOwnerKind = "paid" | "deposit" | "files";
@@ -36,6 +37,7 @@ export type BookingNotifyInput = {
 };
 
 export function bookingTurnaroundLabel(pkg: MixPackage) {
+  if (pkg.turnaroundLabel) return pkg.turnaroundLabel;
   if (isPodcastPackageId(pkg.id)) return podcastTurnaroundLabel(pkg);
   if (
     pkg.category === "mix" &&
@@ -207,8 +209,9 @@ export function buildBookingFilesReceivedEmail(input: {
 
 export async function sendBookingOwnerEmail(input: BookingNotifyInput): Promise<SendEmailResult> {
   const built = buildBookingOwnerEmail(input);
+  const { ownerNotifyEmail } = await loadStudioConfig();
   return sendEmail({
-    to: getOwnerRecipients(),
+    to: ownerNotifyEmail || getOwnerRecipients(),
     subject: built.subject,
     text: built.text,
     html: built.html,

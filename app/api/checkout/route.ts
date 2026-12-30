@@ -527,6 +527,7 @@ export async function POST(request: Request) {
         legalName: truncateStripeMeta(legalName || "", 120),
         dob: truncateStripeMeta(dob || "", 20),
         mastering: mastering ? "1" : "0",
+        ...(mastering ? { masteringCents: String(Math.max(1, dollarsToCents(priceSheet.mastering))) } : {}),
         masterJobId: truncateStripeMeta(masterJobId || "", 40),
         promoCode: truncateStripeMeta(promoCode || "", 40),
         studioPromoId: truncateStripeMeta(studioPromoId || "", 40),

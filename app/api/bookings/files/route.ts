@@ -13,6 +13,7 @@ import { headR2Object, isR2Configured, publicUrlForKey } from "@/lib/r2";
 import { enforceRateLimit } from "@/lib/rate-limit";
 import { sendEmail } from "@/lib/resend";
 import { createServiceRoleClient } from "@/lib/supabase/admin";
+import { authorizeOrder, getOrder, requestToken } from "@/lib/studio/orders";
 import { createClientOrNull } from "@/utils/supabase/server";
 
 export const maxDuration = 60;
@@ -92,6 +93,18 @@ export async function POST(request: Request) {
     return error("Return email must match the booking email.", 403);
   }
 
+  let studioOrder;
+  try {
+    studioOrder = await getOrder(writer, bookingId);
+  } catch {
+    return error("Booking storage is unavailable. Try again in a moment.", 503);
+  }
+  if (studioOrder) {
+    const access = await authorizeOrder(writer, bookingId, requestToken(request)).catch(() => null);
+    if (!access) return error("Open this booking from your confirmation email or profile to send files.", 403);
+    if (studioOrder.payment_status === "cancelled") return error("This booking was cancelled.", 409);
+  }
+
   const podcast = await podcastPackageForBooking(writer, booking);
   const pack = podcast?.pack ?? packageById(String(booking.package_id ?? "")) ?? {
     id: String(booking.package_id ?? ""),
@@ -148,7 +161,7 @@ export async function POST(request: Request) {
       downloadUrl: download.url,
       downloadLabel: download.label,
       externalLink,
-      turnaround: podcast?.turnaround,
+      turnaround: podcast?.turnaround ?? studioOrder?.turnaround_label ?? undefined,
       notes: nextNotes,
       referenceUrl: nextReference,
       bookingId,

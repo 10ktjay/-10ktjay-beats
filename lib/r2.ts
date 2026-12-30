@@ -125,9 +125,31 @@ export function extractR2Key(raw: string | null | undefined): string | null {
   return null;
 }
 
+/** Client deliverables live here. Generic helpers refuse this prefix; only lib/studio/storage.ts signs it. */
+export const STUDIO_DELIVERY_PREFIX = "studio-deliverables/";
+
+export function isStudioDeliveryKey(key: string | null | undefined) {
+  let value = (key || "").trim();
+  for (let i = 0; i < 3 && value.includes("%"); i += 1) {
+    try {
+      value = decodeURIComponent(value);
+    } catch {
+      break;
+    }
+  }
+  return /(^|[\\/:])studio-deliverables[\\/]/i.test(value);
+}
+
+export function studioDeliveryR2() {
+  const config = getR2Config();
+  if (!config) return null;
+  const bucket = process.env.R2_PRIVATE_BUCKET_NAME?.trim() || config.bucket;
+  return { client: createR2Client(config), bucket };
+}
+
 export async function getSignedR2Url(key: string, expiresIn = 60 * 60 * 6): Promise<string | null> {
   const config = getR2Config();
-  if (!config || !key) return null;
+  if (!config || !key || isStudioDeliveryKey(key)) return null;
   try {
     const client = createR2Client(config);
     return await getSignedUrl(
@@ -147,6 +169,7 @@ export async function resolvePlayableUrl(
   r2Key?: string | null,
 ): Promise<string | null> {
   const raw = (urlOrKey || "").trim();
+  if (isStudioDeliveryKey(raw) || isStudioDeliveryKey(r2Key)) return null;
   if (raw.startsWith("/api/media/")) return raw;
 
   const keyArg = (r2Key || "").trim().replace(/^\/+/, "");
@@ -197,7 +220,7 @@ export const R2_SIGNED_DOWNLOAD_TTL_SECONDS = 7 * 24 * 60 * 60;
 /** Best-effort delete of an R2 object. Never throws — logs and returns false on failure. */
 export async function deleteFromR2(keyOrUrl: string | null | undefined): Promise<boolean> {
   const key = extractR2Key(keyOrUrl);
-  if (!key) return false;
+  if (!key || isStudioDeliveryKey(key)) return false;
   const config = getR2Config();
   if (!config) {
     console.info("[r2:delete:stub]", key);
@@ -307,7 +330,7 @@ export async function getR2ObjectStream(
 ): Promise<R2ObjectStream | null> {
   const config = getR2Config();
   const normalized = key.replace(/^\/+/, "");
-  if (!config || !normalized || normalized.includes("..")) return null;
+  if (!config || !normalized || normalized.includes("..") || isStudioDeliveryKey(normalized)) return null;
 
   try {
     const client = createR2Client(config);
@@ -364,7 +387,7 @@ export async function headR2Object(
 ): Promise<{ contentLength: number | null; contentType: string | null } | null> {
   const config = getR2Config();
   const normalized = key.replace(/^\/+/, "");
-  if (!config || !normalized || normalized.includes("..")) return null;
+  if (!config || !normalized || normalized.includes("..") || isStudioDeliveryKey(normalized)) return null;
   try {
     const client = createR2Client(config);
     const result = await client.send(
@@ -406,7 +429,7 @@ export async function putR2Buffer(input: {
   const config = getR2Config();
   const key = input.key.replace(/^\/+/, "");
   if (!config) return { ok: false, error: "R2 is not configured." };
-  if (!key || key.includes("..")) return { ok: false, error: "Invalid R2 key." };
+  if (!key || key.includes("..") || isStudioDeliveryKey(key)) return { ok: false, error: "Invalid R2 key." };
   try {
     const client = createR2Client(config);
     await client.send(
@@ -504,7 +527,7 @@ export async function signMultipartPartUrls(input: {
   }
   const key = input.key.trim().replace(/^\//, "");
   const uploadId = input.uploadId.trim();
-  if (!key || !uploadId) {
+  if (!key || !uploadId || isStudioDeliveryKey(key)) {
     return { ok: false, error: "key and uploadId are required." };
   }
   const numbers = [...new Set(input.partNumbers)]
@@ -555,7 +578,7 @@ export async function completeMultipartUpload(input: {
   }
   const key = input.key.trim().replace(/^\//, "");
   const uploadId = input.uploadId.trim();
-  if (!key || !uploadId) {
+  if (!key || !uploadId || isStudioDeliveryKey(key)) {
     return { ok: false, error: "key and uploadId are required." };
   }
   const parts = input.parts
@@ -607,7 +630,7 @@ export async function abortMultipartUpload(input: {
   }
   const key = input.key.trim().replace(/^\//, "");
   const uploadId = input.uploadId.trim();
-  if (!key || !uploadId) {
+  if (!key || !uploadId || isStudioDeliveryKey(key)) {
     return { ok: false, error: "key and uploadId are required." };
   }
 

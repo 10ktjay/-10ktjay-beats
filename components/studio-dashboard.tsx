@@ -1,5 +1,6 @@
 "use client";
 
+import { ContactEmailText } from "@/components/studio/contact-email";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -250,6 +251,9 @@ function StudioDashboardSignedIn() {
 
       {tab === "orders" ? (
         <div className="mt-6 space-y-4">
+          <Link href="/bookings" className="inline-block text-sm font-semibold text-gold hover:underline">
+            Open studio bookings, previews, and final files →
+          </Link>
           <p className="text-sm text-secondary">
             Receipts for every checkout, plus a copyable Split Sheet & License Summary. Licensed files also appear under
             Library for re-download.
@@ -324,6 +328,9 @@ function StudioDashboardSignedIn() {
               Upload 24-bit WAV stems or share Drive / Dropbox / WeTransfer. Delivered masters land here as downloadable
               WAV.
             </p>
+            <Link href="/bookings" className="mt-2 inline-block text-sm font-semibold text-gold hover:underline">
+              Open My bookings for sessions, previews, balances, and downloads →
+            </Link>
             <ul className="mt-4 space-y-3">
               {bookings.map((item) => (
                 <li key={item.id} className="rounded-2xl border border-line bg-panel p-4">
@@ -335,7 +342,7 @@ function StudioDashboardSignedIn() {
                         {item.rush ? " · Rush" : ""}
                       </p>
                       <p className="mt-1 text-sm text-muted">
-                        Payment: {item.payment === "deposit" ? "50% Deposit Paid" : "Paid in Full"}
+                        Payment: {item.payment === "deposit" ? "50% Deposit" : "Paid in Full"}
                       </p>
                     </div>
                     <MixStatusBadge status={item.status} />
@@ -494,7 +501,7 @@ function SupportCards() {
       <div className="rounded-2xl border border-line bg-panel p-5">
         <h3 className="font-display text-lg font-semibold text-foreground">Help with an order</h3>
         <p className="mt-2 text-sm leading-6 text-secondary">
-          Missing a WAV download or need a receipt resent? Email 10ktjaybooking@gmail.com within 24 hours for
+          Missing a WAV download or need a receipt resent? Email <ContactEmailText /> within 24 hours for
           corrupt-file replacements, and include your order number. See /refund-policy and /licensing for full terms.
         </p>
         <a href="#contact" className="mt-3 inline-flex text-sm font-semibold text-gold hover:underline">

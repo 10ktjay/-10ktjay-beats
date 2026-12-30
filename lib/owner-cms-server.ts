@@ -146,14 +146,14 @@ export async function ensureMissingCatalogPackages(admin: SupabaseClient) {
 }
 
 export async function loadPackages(admin: SupabaseClient, activeOnly = false): Promise<ServicePackageRow[]> {
-  let query = admin.from("service_packages").select("*").order("sort_order", { ascending: true });
-  if (activeOnly) query = query.eq("is_active", true);
-  const { data, error } = await query;
+  const { data, error } = await admin.from("service_packages").select("*").order("sort_order", { ascending: true });
   if (error || !data?.length) {
     return packagesFromStatic().filter((pkg) => (activeOnly ? pkg.is_active : true));
   }
-  const rows = data.map((row) => mapPackageRow(row as Record<string, unknown>));
-  const have = new Set(rows.map((row) => row.id));
+  const all = data.map((row) => mapPackageRow(row as Record<string, unknown>));
+  // Hidden rows count as present so they are not restored from the static catalog.
+  const have = new Set(all.map((row) => row.id));
+  const rows = activeOnly ? all.filter((row) => row.is_active) : all;
   const missing = packagesFromStatic().filter(
     (pkg) => MIX_MASTER_ENSURE_IDS.has(pkg.id) && !have.has(pkg.id) && (!activeOnly || pkg.is_active),
   );

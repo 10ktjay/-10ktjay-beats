@@ -1,4 +1,6 @@
-import { INSTANT_MASTER_PRICE_USD } from "@/lib/instant-master-public";
+import { INSTANT_MASTER_COMPLEMENT_COPY } from "@/lib/instant-master-public";
+import { addonPrice } from "@/lib/studio/config";
+import { loadStudioConfig } from "@/lib/studio/server-config";
 import { getInstantMasterJob, updateInstantMasterJob } from "@/lib/instant-master-jobs";
 import { isEmail } from "@/lib/format";
 import { enforceRateLimit } from "@/lib/rate-limit";
@@ -35,6 +37,10 @@ export async function POST(request: Request) {
     return Response.json({ ok: true, ready: true, jobId: job.id, url: `${getConfiguredSiteUrl()}/book?masterJob=${job.id}` });
   }
 
+  const offer = (await loadStudioConfig()).addons["ai-master"];
+  if (!offer.visible) return Response.json({ ok: false, error: "Instant AI Master is unavailable right now." }, { status: 409 });
+  const priceCents = Math.max(100, dollarsToCents(addonPrice(offer)));
+
   const siteUrl = getConfiguredSiteUrl();
   const successUrl = `${siteUrl}/book?masterJob=${encodeURIComponent(job.id)}&checkout=success`;
   const cancelUrl = `${siteUrl}/book?masterJob=${encodeURIComponent(job.id)}&checkout=cancel`;
@@ -70,11 +76,13 @@ export async function POST(request: Request) {
           quantity: 1,
           price_data: {
             currency: "usd",
-            unit_amount: Math.max(1, dollarsToCents(INSTANT_MASTER_PRICE_USD)),
+            unit_amount: priceCents,
             product_data: {
-              name: "Instant AI Master",
+              name: truncateStripeMeta(offer.title, 120),
               description:
-                "Quick automated loudness pass when you cannot wait on a studio turnaround. Complements human studio services.",
+                offer.description && offer.description !== INSTANT_MASTER_COMPLEMENT_COPY
+                  ? truncateStripeMeta(offer.description, 300)
+                  : "Quick automated loudness pass when you cannot wait on a studio turnaround. Complements human studio services.",
             },
           },
         },
@@ -83,6 +91,8 @@ export async function POST(request: Request) {
         kind: "instant_master",
         jobId: truncateStripeMeta(job.id, 40),
         email: truncateStripeMeta(email, 120),
+        listPriceCents: String(dollarsToCents(offer.price ?? 0)),
+        chargedCents: String(priceCents),
       },
       payment_intent_data: {
         metadata: {

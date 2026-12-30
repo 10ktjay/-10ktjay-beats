@@ -7,6 +7,7 @@ import { ContactSection } from "@/components/contact-section";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
 import { BrandLogo } from "@/components/brand-logo";
+import { AnnouncementBanner } from "@/components/studio/promo-callouts";
 
 const CONTRAST_PREFIXES = [
   "/reactions",
@@ -17,6 +18,7 @@ const CONTRAST_PREFIXES = [
   "/community",
   "/contact",
   "/account",
+  "/bookings",
   "/admin",
 ] as const;
 
@@ -61,6 +63,7 @@ export function SiteChrome({ children }: { children: ReactNode }) {
       >
         Skip to content
       </a>
+      {pathname.startsWith("/admin") ? null : <AnnouncementBanner />}
       <SiteHeader />
       <main id="content" className={contrastPage ? "site-contrast-page flex-1" : "flex-1"}>
         {children}

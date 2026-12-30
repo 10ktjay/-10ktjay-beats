@@ -7,6 +7,7 @@ export const ADMIN_TABS = [
   { id: "overview", label: "Overview" },
   { id: "moderation", label: "Moderation" },
   { id: "orders", label: "Orders & Bookings" },
+  { id: "studio", label: "Studio Booking" },
   { id: "users", label: "Users" },
   { id: "catalog", label: "Catalog / Content" },
   { id: "owner", label: "Owner Command Center" },

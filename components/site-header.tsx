@@ -193,6 +193,13 @@ export function SiteHeader() {
                       Purchased / Orders
                     </Link>
                     <Link
+                      href="/bookings"
+                      onClick={closeNav}
+                      className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
+                    >
+                      My Bookings
+                    </Link>
+                    <Link
                       href="/account?view=settings"
                       onClick={closeNav}
                       className="flex min-h-11 w-full items-center rounded-lg px-3 py-2.5 text-[15px] font-medium text-[#E5E7EB] transition hover:bg-white/[0.05] hover:text-[#F8FAFC]"
@@ -399,6 +406,9 @@ export function SiteHeader() {
                     </MenuLink>
                     <MenuLink href="/studio?tab=orders" onClick={() => setAccountOpen(false)}>
                       My Orders
+                    </MenuLink>
+                    <MenuLink href="/bookings" onClick={() => setAccountOpen(false)}>
+                      My Bookings
                     </MenuLink>
                     <MenuLink href="/account?view=settings" onClick={() => setAccountOpen(false)}>
                       Account Settings

@@ -1,20 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   canAccessAdminTab,
   canAccessOccTab,
   hasAnyAdminAccess,
   hasAnyOccAccess,
+  hasPermission,
   isOwnerAccount,
 } from "@/lib/auth/permissions";
 import { ADMIN_ACCENT, ADMIN_GLASS, ADMIN_TABS, type AdminTabId } from "@/lib/admin-ui";
 import { cx } from "@/lib/format";
+import { STUDIO_ADMIN_PERMISSIONS } from "@/lib/studio/admin-access";
 import { useAuth } from "@/components/auth-provider";
 import { SignInGate } from "@/components/sign-in-gate";
 import { OverviewPanel } from "@/components/admin/overview-panel";
 import { OrdersBookingsPanel } from "@/components/admin/orders-bookings-panel";
+import { StudioAdminPanel } from "@/components/admin/studio/studio-admin-panel";
 import { UsersPanel } from "@/components/admin/users-panel";
 import { UploadsPanel } from "@/components/admin/uploads-panel";
 import { BookPricesPanel } from "@/components/admin/book-prices-panel";
@@ -28,7 +31,18 @@ function readTabFromUrl(): AdminTabId {
   const params = new URLSearchParams(window.location.search);
   const value = params.get("tab");
   if (ADMIN_TABS.some((item) => item.id === value)) return value as AdminTabId;
+  if (params.get("booking")) return "orders";
   return params.get("occ") ? "owner" : "overview";
+}
+
+/** Studio Booking and the Command Center both use ?sub=, so drop it when crossing between them. */
+function clearScopedParams(from: AdminTabId, to: AdminTabId) {
+  if (from === to) return;
+  const key = from === "studio" ? "sub" : from === "orders" ? "booking" : "";
+  const params = new URLSearchParams(window.location.search);
+  if (!key || !params.has(key)) return;
+  params.delete(key);
+  window.history.replaceState(null, "", `${window.location.pathname}${params.toString() ? `?${params}` : ""}${window.location.hash}`);
 }
 
 const PODCAST_ADMIN_HREF = "/admin?tab=owner&occ=sales&sub=pricing&pane=podcast";
@@ -41,7 +55,14 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
     if (!initialTab) setTab(readTabFromUrl());
   }, [initialTab]);
 
+  const tabRead = useRef(Boolean(initialTab));
+
   useEffect(() => {
+    // Keep ?tab= intact until the value read from the URL has been applied.
+    if (!tabRead.current) {
+      if (readTabFromUrl() !== tab) return;
+      tabRead.current = true;
+    }
     const params = new URLSearchParams(window.location.search);
     if (tab === "overview") params.delete("tab");
     else params.set("tab", tab);
@@ -49,10 +70,19 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
     window.history.replaceState(null, "", next);
   }, [tab]);
 
-  function openPodcastEditor() {
-    window.history.replaceState(null, "", PODCAST_ADMIN_HREF);
+  function selectTab(next: AdminTabId) {
+    clearScopedParams(tab, next);
+    setTab(next);
+  }
+
+  function openAdminHref(href: string) {
+    window.history.replaceState(null, "", href);
     window.dispatchEvent(new PopStateEvent("popstate"));
-    setTab("owner");
+    setTab(readTabFromUrl());
+  }
+
+  function openPodcastEditor() {
+    openAdminHref(PODCAST_ADMIN_HREF);
   }
 
   const access = useMemo(
@@ -62,6 +92,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
 
   const owner = isOwnerAccount(access);
   const occAccess = hasAnyOccAccess(access);
+  const studioAccess = STUDIO_ADMIN_PERMISSIONS.some((perm) => hasPermission(access, perm));
 
   const tabs = useMemo(() => {
     return ADMIN_TABS.filter((item) => {
@@ -72,6 +103,8 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
           return canAccessAdminTab(access, "submissions") || canAccessAdminTab(access, "live");
         case "orders":
           return canAccessAdminTab(access, "bookings");
+        case "studio":
+          return studioAccess;
         case "users":
           return canAccessAdminTab(access, "users");
         case "catalog":
@@ -84,7 +117,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
           return false;
       }
     });
-  }, [access, owner, occAccess]);
+  }, [access, owner, occAccess, studioAccess]);
 
   useEffect(() => {
     if (tabs.length && !tabs.some((item) => item.id === tab)) {
@@ -128,7 +161,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
                   <>
                     <button
                       type="button"
-                      onClick={() => setTab("owner")}
+                      onClick={() => selectTab("owner")}
                       className="inline-flex rounded-full px-4 py-2.5 text-sm font-semibold text-white"
                       style={{ backgroundImage: `linear-gradient(135deg, #9E1032, ${ADMIN_ACCENT})` }}
                     >
@@ -180,7 +213,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
               id="admin-tab"
               className={inputClass}
               value={tab}
-              onChange={(event) => setTab(event.target.value as AdminTabId)}
+              onChange={(event) => selectTab(event.target.value as AdminTabId)}
             >
               {tabs.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -196,7 +229,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
               <button
                 key={item.id}
                 type="button"
-                onClick={() => setTab(item.id)}
+                onClick={() => selectTab(item.id)}
                 className={cx(
                   "flex-1 rounded-xl px-3 py-2.5 text-sm font-semibold transition",
                   tab === item.id ? "bg-white/[0.08] text-white" : "text-[#A1A1AA] hover:text-white",
@@ -215,6 +248,7 @@ export function AdminShell({ initialTab }: { initialTab?: AdminTabId }) {
               <SubmissionsDesk embedded />
             ) : null}
             {tab === "orders" && canAccessAdminTab(access, "bookings") ? <OrdersBookingsPanel /> : null}
+            {tab === "studio" && studioAccess ? <StudioAdminPanel onNavigate={openAdminHref} /> : null}
             {tab === "users" && canAccessAdminTab(access, "users") ? <UsersPanel /> : null}
             {tab === "catalog" && canAccessAdminTab(access, "uploads") ? (
               <div className="space-y-8">

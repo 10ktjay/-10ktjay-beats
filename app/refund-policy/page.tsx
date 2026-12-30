@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { STUDIO_EMAIL } from "@/lib/catalog";
+import Link from "next/link";
+import { ContactEmailLink, ContactEmailText, PolicyText } from "@/components/studio/contact-email";
 import { LegalBlock, LegalShell } from "@/components/legal-shell";
 
 export const metadata: Metadata = {
@@ -12,12 +13,12 @@ export default function RefundPolicyPage() {
     <LegalShell
       eyebrow="Legal"
       title="Refund policy"
-      lede="Digital files leave the building quickly, so the windows below are short and specific. Last updated December 17, 2026."
+      lede="Digital files leave the building quickly, so the windows below are short and specific. Last updated December 30, 2026."
     >
       <LegalBlock title="Beat leases">
         <p>
           Basic and Premium leases are final once the files are delivered, because a copy can be kept. If a file is
-          corrupt or not the beat you bought, email {STUDIO_EMAIL} within 24 hours and the studio will replace the
+          corrupt or not the beat you bought, email <ContactEmailText /> within 24 hours and the studio will replace the
           file or refund that lease.
         </p>
       </LegalBlock>
@@ -29,11 +30,17 @@ export default function RefundPolicyPage() {
       </LegalBlock>
       <LegalBlock title="Studio bookings">
         <p>
-          A 50% deposit holds the booking date for Mixing &amp; Mastering (including Full Album Mix &amp; Master),
-          Video Clip tiers, Visualizer / Lyric Video, Video Editing, and the Complete Bundle. The deposit is refundable if you cancel at least 72 hours before the booked date. Inside that window
-          the deposit covers the held time. Pay-in-full follows the same cancel window, and the unearned half is returned
-          if work has not started. Rush fees are refundable when the studio misses the rush window. Video bookings use
-          client footage only and do not include on-location filming.
+          A 50% deposit is required for every Mixing &amp; Mastering (including Full Album Mix &amp; Master), Video Clip,
+          Visualizer / Lyric Video, Video Editing, Complete Bundle, and Podcast Editing booking. Pay in full is optional.
+        </p>
+        <p><PolicyText kind="deposit" /></p>
+        <p><PolicyText kind="balance" /></p>
+        <p>
+          If you pay in full, the first 50% is treated as the deposit and is equally non-refundable. The unearned half is
+          returned if you cancel at least 72 hours before the booked date and work has not started. Rush fees are
+          refundable when the studio misses the rush window. Video bookings use client footage only and do not include
+          on-location filming. See the{" "}
+          <Link className="text-gold hover:underline" href="/agreement">10K Underground Studio Service Agreement</Link>.
         </p>
       </LegalBlock>
       <LegalBlock title="Community">
@@ -46,9 +53,7 @@ export default function RefundPolicyPage() {
       <LegalBlock title="How to ask">
         <p>
           Write{" "}
-          <a className="text-gold hover:underline" href={`mailto:${STUDIO_EMAIL}`}>
-            {STUDIO_EMAIL}
-          </a>{" "}
+          <ContactEmailLink className="text-gold hover:underline" />{" "}
           with the project title, the email you booked with, and what you need replaced or refunded.
         </p>
       </LegalBlock>

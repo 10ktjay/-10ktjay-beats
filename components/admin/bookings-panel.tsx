@@ -1,11 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ADMIN_ACCENT, ADMIN_GLASS } from "@/lib/admin-ui";
 import { cx } from "@/lib/format";
 import { Banner, primaryButton } from "@/components/ui";
 import { PodcastBookingDetails, PodcastBookingTag } from "@/components/admin/podcast-booking-details";
 import type { PodcastBookingSummary } from "@/lib/podcast";
+import type { AdminOrderView } from "@/lib/studio/types";
+import { StudioOrderAdmin } from "@/components/admin/studio/studio-order-admin";
 
 type AdminBooking = {
   id: string;
@@ -27,7 +29,20 @@ type AdminBooking = {
   podcast?: PodcastBookingSummary | null;
 };
 
-const STATUSES = ["Pending", "Awaiting Stems", "In Progress", "Revision", "Delivered", "Completed"] as const;
+const STATUSES = ["Pending", "Awaiting Stems", "In Progress", "Revision", "Delivered", "Completed", "Cancelled"] as const;
+
+/** "Cancelled" is display-only: cancelling goes through the studio booking tools so the slot is freed. */
+function statusesFor(status: string | null) {
+  return STATUSES.filter((item) => item !== "Cancelled" || status === "Cancelled");
+}
+
+const DESKTOP_QUERY = "(min-width: 64rem)";
+
+function subscribeDesktop(onChange: () => void) {
+  const media = window.matchMedia(DESKTOP_QUERY);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
 
 function statusTone(status: string | null) {
   const value = (status ?? "").toLowerCase();
@@ -37,9 +52,18 @@ function statusTone(status: string | null) {
   return "border-white/20 text-[#A1A1AA]";
 }
 
-export function BookingsPanel() {
+export function BookingsPanel({ linkedId = null }: { linkedId?: string | null }) {
   const [rows, setRows] = useState<AdminBooking[]>([]);
-  const [activeId, setActiveId] = useState<string | null>(null);
+  const [activeId, setActiveId] = useState<string | null>(linkedId);
+  const [expandedId, setExpandedId] = useState<string | null>(linkedId);
+  const [loaded, setLoaded] = useState(false);
+  const scrolled = useRef(false);
+  // Mount the studio tools in one layout only, so each booking loads once.
+  const desktop = useSyncExternalStore(
+    subscribeDesktop,
+    () => window.matchMedia(DESKTOP_QUERY).matches,
+    () => false,
+  );
   const [error, setError] = useState("");
   const [pending, setPending] = useState(false);
   const [podcastOnly, setPodcastOnly] = useState(false);
@@ -57,19 +81,34 @@ export function BookingsPanel() {
         setError(data?.error ?? "Could not load bookings.");
         return;
       }
+      setLoaded(true);
       setRows(data.bookings ?? []);
       setActiveId((current) => {
-        if (current && data.bookings?.some((row) => row.id === current)) return current;
+        if (current && (current === linkedId || data.bookings?.some((row) => row.id === current))) return current;
         return data.bookings?.[0]?.id ?? null;
       });
     } catch {
       setError("Bookings request failed.");
     }
-  }, []);
+  }, [linkedId]);
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (!linkedId || !loaded || scrolled.current) return;
+    scrolled.current = true;
+    const target = document.getElementById(`booking-${desktop ? "row" : "card"}-${linkedId}`);
+    target?.scrollIntoView({ block: desktop ? "nearest" : "start" });
+  }, [linkedId, loaded, desktop]);
+
+  const onStudioChanged = useCallback((order: AdminOrderView) => {
+    if (!order.status) return;
+    setRows((list) => list.map((row) => (row.id === order.id && row.status !== order.status ? { ...row, status: order.status } : row)));
+  }, []);
+
+  const missingLinked = Boolean(linkedId && loaded && activeId === linkedId && !rows.some((row) => row.id === linkedId));
 
   const podcastCount = rows.filter((row) => row.podcast).length;
   const visible = podcastOnly ? rows.filter((row) => row.podcast) : rows;
@@ -115,6 +154,22 @@ export function BookingsPanel() {
 
       {error ? <Banner tone="error">{error}</Banner> : null}
 
+      {missingLinked && linkedId ? (
+        <div className={`${ADMIN_GLASS} space-y-3 p-3 sm:p-5`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-sm text-[#A1A1AA]">The linked booking is outside the latest 100 bookings.</p>
+            <button
+              type="button"
+              className="min-h-9 rounded-full border border-white/[0.12] px-3 py-1.5 text-xs font-semibold text-white"
+              onClick={() => setActiveId(rows[0]?.id ?? null)}
+            >
+              Close
+            </button>
+          </div>
+          <StudioOrderAdmin key={linkedId} orderId={linkedId} />
+        </div>
+      ) : null}
+
       <div className="flex flex-wrap gap-2" role="group" aria-label="Filter bookings">
         {[
           { only: false, label: `All bookings (${rows.length})` },
@@ -143,7 +198,7 @@ export function BookingsPanel() {
           <li className={`${ADMIN_GLASS} px-4 py-8 text-center text-sm text-[#A1A1AA]`}>{podcastOnly ? "No podcast bookings yet." : "No bookings yet."}</li>
         ) : (
           visible.map((row) => (
-            <li key={row.id} className={`${ADMIN_GLASS} p-4`}>
+            <li key={row.id} id={`booking-card-${row.id}`} className={`${ADMIN_GLASS} min-w-0 scroll-mt-24 p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   {row.podcast ? <PodcastBookingTag /> : null}
@@ -181,7 +236,7 @@ export function BookingsPanel() {
                 </>
               ) : null}
               <div className="mt-3 flex flex-wrap gap-2">
-                {STATUSES.map((status) => (
+                {statusesFor(row.status).map((status) => (
                   <button
                     key={status}
                     type="button"
@@ -203,6 +258,19 @@ export function BookingsPanel() {
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                aria-expanded={expandedId === row.id}
+                onClick={() => setExpandedId(expandedId === row.id ? null : row.id)}
+                className="mt-3 min-h-10 w-full rounded-xl border border-[#E11D2E]/40 bg-[#E11D2E]/10 px-3 py-2 text-sm font-semibold text-white"
+              >
+                {expandedId === row.id ? "Hide booking details" : "Payment, delivery & schedule"}
+              </button>
+              {expandedId === row.id && !desktop ? (
+                <div className="mt-3">
+                  <StudioOrderAdmin key={row.id} orderId={row.id} onChanged={onStudioChanged} />
+                </div>
+              ) : null}
             </li>
           ))
         )}
@@ -210,12 +278,12 @@ export function BookingsPanel() {
 
       {/* Desktop split view */}
       <div className="hidden gap-4 lg:grid lg:grid-cols-[320px_minmax(0,1fr)]">
-        <ul className={`${ADMIN_GLASS} max-h-[70dvh] space-y-2 overflow-y-auto p-2`}>
+        <ul className={`${ADMIN_GLASS} max-h-[70dvh] space-y-2 self-start overflow-y-auto p-2`}>
           {visible.length === 0 ? (
             <li className="px-3 py-8 text-center text-sm text-[#A1A1AA]">{podcastOnly ? "No podcast bookings yet." : "No bookings yet."}</li>
           ) : (
             visible.map((row) => (
-              <li key={row.id}>
+              <li key={row.id} id={`booking-row-${row.id}`}>
                 <button
                   type="button"
                   onClick={() => setActiveId(row.id)}
@@ -238,7 +306,7 @@ export function BookingsPanel() {
         </ul>
 
         {active ? (
-          <div className={`${ADMIN_GLASS} p-5`}>
+          <div className={`${ADMIN_GLASS} min-w-0 p-5`}>
             <p className="text-xs font-semibold tracking-wide uppercase" style={{ color: ADMIN_ACCENT }}>
               Booking detail
             </p>
@@ -306,7 +374,7 @@ export function BookingsPanel() {
             </div>
 
             <div className="mt-6 flex flex-wrap gap-2">
-              {STATUSES.map((status) => (
+              {statusesFor(active.status).map((status) => (
                 <button
                   key={status}
                   type="button"
@@ -337,6 +405,12 @@ export function BookingsPanel() {
                 Refresh
               </button>
             </div>
+
+            {desktop ? (
+              <div className="mt-6 border-t border-white/10 pt-6">
+                <StudioOrderAdmin key={active.id} orderId={active.id} onChanged={onStudioChanged} />
+              </div>
+            ) : null}
           </div>
         ) : (
           <div className={`${ADMIN_GLASS} grid min-h-[40dvh] place-items-center border-dashed text-sm text-[#A1A1AA]`}>

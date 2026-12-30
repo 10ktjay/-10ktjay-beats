@@ -2,7 +2,7 @@
 
 import Image from "next/image";
 import { useState, type FormEvent } from "react";
-import { STUDIO_EMAIL } from "@/lib/catalog";
+import { ContactEmailLink } from "@/components/studio/contact-email";
 import { isEmail } from "@/lib/format";
 import { TipJarButton } from "@/components/tip-jar";
 import { Banner, Field, inputClass, primaryButton } from "@/components/ui";
@@ -74,9 +74,7 @@ export function ContactSection() {
           <p className="mt-2 max-w-md text-sm leading-6 text-secondary">
             Questions about custom beats, exclusive rights, mixing bookings, or collaborations?
           </p>
-          <a href={`mailto:${STUDIO_EMAIL}`} className="mt-4 inline-block text-sm font-semibold text-gold hover:underline">
-            {STUDIO_EMAIL}
-          </a>
+          <ContactEmailLink className="mt-4 inline-block text-sm font-semibold text-gold hover:underline" />
           <div className="mt-4">
             <TipJarButton
               source="contact"

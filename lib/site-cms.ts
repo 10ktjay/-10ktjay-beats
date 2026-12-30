@@ -299,13 +299,13 @@ export const DEFAULT_FAQS: Array<{
     category: "payments-support",
     question: "How do I get my files after checkout?",
     answer:
-      "Beat files appear on the confirmation screen and in Account downloads. Studio bookings check out with a 50% deposit or pay-in-full, then you send files from Book Me.",
+      "Beat files appear on the confirmation screen and in Account downloads. Studio bookings check out with a 50% deposit or pay-in-full, then you send files from Book Me. Remaining 50% balance is due upon completion before final files are unlocked; final files are retained in R2 for 30 days after full payment.",
     sort_order: 13,
   },
   {
     category: "payments-support",
     question: "What is the refund policy?",
-    answer: `Beat leases are final once files are delivered. Studio booking deposits follow /refund-policy. If you are unsure, use Contact before booking or buying.`,
+    answer: `Beat leases are final once files are delivered. All 50% deposits are strictly non-refundable under any circumstances (no refunds on cancellations, reschedules, or no-shows). Full policy at /refund-policy. If you are unsure, use Contact before booking or buying.`,
     sort_order: 14,
   },
   {

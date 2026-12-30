@@ -31,6 +31,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isPodcastPackageId } from "@/lib/podcast";
 import { podcastPackageForBooking, updatePodcastBookingDetail } from "@/lib/podcast-server";
 import { insertActivity, insertOrder, updateProfileRow } from "@/lib/supabase/studio";
+import { abandonStudioCheckout, confirmStudioOrder, fulfillBalancePayment } from "@/lib/studio/fulfillment";
 import type { LicenseId } from "@/lib/types";
 import type { OrderRecord } from "@/lib/account-data";
 
@@ -326,6 +327,10 @@ function isPaidSession(session: Stripe.Checkout.Session) {
 }
 
 async function onCheckoutAbandoned(session: Stripe.Checkout.Session) {
+  if (session.metadata?.studioOrder === "1" && session.metadata.bookingId) {
+    const admin = createAdminClient();
+    if (admin) await abandonStudioCheckout(admin, session.metadata.bookingId);
+  }
   const studioPromoId = session.metadata?.studioPromoId || "";
   if (session.metadata?.studioPromoReserved === "1" && studioPromoId) {
     await releaseStudioPromoUse(studioPromoId).catch((err) =>
@@ -355,6 +360,12 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
   const dob = session.metadata?.dob || "";
   const receiptUrl = await receiptUrlForSession(session);
   const paid = moneyFromCents(session.amount_total);
+
+  if (kind === "booking_balance") {
+    if (!admin) throw new Error("Supabase unavailable for balance payment.");
+    await fulfillBalancePayment(admin, session, receiptUrl);
+    return;
+  }
 
   if (kind === "instant_master") {
     const jobId = session.metadata?.jobId || "";
@@ -450,8 +461,9 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (kind === "cart") {
     const items = parseCartItems(session.metadata?.items ?? "[]");
     const labels = items.map(labelForItem);
+    const masteringLabel = ((metaCents(session.metadata?.masteringCents) ?? INSTANT_MASTER_PRICE_USD * 100) / 100).toFixed(2);
     if (session.metadata?.mastering === "1") {
-      labels.push(`Instant AI Mastering · $${INSTANT_MASTER_PRICE_USD.toFixed(2)}`);
+      labels.push(`Instant AI Mastering · $${masteringLabel}`);
     }
     if (session.metadata?.mastering === "1" && session.metadata?.masterJobId) {
       const paymentIntent =
@@ -529,7 +541,7 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
         `Buyer DOB: ${dob || "— (not collected)"}`,
         `Buyer email: ${buyerEmail || "—"}`,
         `User ID: ${userId || "—"}`,
-        `Mastering add-on: ${session.metadata?.mastering === "1" ? `Yes ($${INSTANT_MASTER_PRICE_USD.toFixed(2)})` : "No"}`,
+        `Mastering add-on: ${session.metadata?.mastering === "1" ? `Yes ($${masteringLabel})` : "No"}`,
         `Promo code: ${promoCode || "—"}`,
         `Promo discount (session): ${moneyFromCents(session.total_details?.amount_discount ?? 0)}`,
         `Total paid: ${paid}`,
@@ -663,7 +675,13 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
     const bookingId = session.metadata?.bookingId || "";
     const expected = Number(session.metadata?.dueTodayCents || 0);
     const paidCents = session.amount_total ?? 0;
+    const isStudioOrder = session.metadata?.studioOrder === "1";
+    if (isStudioOrder && !admin) throw new Error("Supabase unavailable for booking payment.");
     if (admin && bookingId && expected >= 50 && paidCents === expected) {
+      const studio = isStudioOrder
+        ? await confirmStudioOrder(admin, bookingId, { paidCents, sessionId: session.id, receiptUrl })
+        : null;
+      if (studio && !studio.transitioned) return;
       const { data: booking } = await admin
         .from("bookings")
         .select(
@@ -723,7 +741,9 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
             externalLink:
               podcast?.detail?.extra_link ||
               (booking?.stems_url && /^https?:\/\//i.test(String(booking.stems_url)) ? String(booking.stems_url) : null),
-            turnaround: isPodcast ? session.metadata?.podcastTurnaround || podcast?.turnaround : undefined,
+            turnaround: isPodcast
+              ? session.metadata?.podcastTurnaround || podcast?.turnaround
+              : studio?.order?.turnaround_label || undefined,
             dueDate: session.metadata?.desiredDate || null,
             notes: String(booking?.mix_notes || booking?.editing_notes || ""),
             referenceUrl: String(booking?.reference_url || ""),
@@ -731,6 +751,7 @@ async function onCheckoutCompleted(session: Stripe.Checkout.Session) {
             rush: Boolean(booking?.rush),
           }),
         ).catch((err) => console.error("[owner-email:booking]", err));
+        if (studio) return;
         const quotedCents =
           typeof booking?.quoted_price_cents === "number"
             ? booking.quoted_price_cents

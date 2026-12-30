@@ -33,7 +33,45 @@ export type InvoiceEmailInput = {
   notes?: string[];
   subject?: string;
   previewText?: string;
+  /** Optional booking extras. Other checkouts leave these unset. */
+  heading?: string;
+  showZeroBalance?: boolean;
+  sections?: InvoiceSection[];
 };
+
+export type InvoiceSection = {
+  title: string;
+  lines?: string[];
+  buttons?: Array<{ label: string; url: string; primary?: boolean }>;
+  links?: InvoiceLink[];
+};
+
+export function renderEmailSections(sections: InvoiceSection[]) {
+  const text: string[] = [];
+  const html: string[] = [];
+  for (const section of sections) {
+    const lines = (section.lines ?? []).filter(Boolean);
+    const buttons = (section.buttons ?? []).filter((b) => safeHttpUrl(b.url));
+    const links = (section.links ?? []).filter((l) => safeHttpUrl(l.url));
+    if (!lines.length && !buttons.length && !links.length) continue;
+    text.push("", section.title, ...lines, ...[...buttons, ...links].map((l) => `${l.label}: ${l.url}`));
+    html.push(
+      `<div style="margin:1.25rem 0 0;"><p style="margin:0 0 0.5rem;font-size:12px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;color:#E11D2E;">${escapeEmailHtml(section.title)}</p>` +
+        lines.map((l) => `<p style="margin:0 0 0.4rem;font-size:14px;line-height:1.55;color:#E5E7EB;word-break:break-word;">${escapeEmailHtml(l)}</p>`).join("") +
+        (buttons.length
+          ? `<p style="margin:0.6rem 0 0.2rem;">${buttons
+              .map(
+                (b) =>
+                  `<a href="${escapeEmailHtml(b.url)}" style="display:inline-block;margin:0 6px 8px 0;padding:10px 16px;border-radius:4px;font-size:13px;font-weight:700;text-decoration:none;color:#FFFFFF;${b.primary ? "background:#E11D2E;border:1px solid #E11D2E;" : "background:#1C1C1C;border:1px solid #444444;"}">${escapeEmailHtml(b.label)}</a>`,
+              )
+              .join("")}</p>`
+          : "") +
+        links.map((l) => `<p style="margin:0 0 0.4rem;font-size:13px;line-height:1.5;"><a href="${escapeEmailHtml(l.url)}" style="color:#FF5C6C;text-decoration:underline;">${escapeEmailHtml(l.label)}</a></p>`).join("") +
+        `</div>`,
+    );
+  }
+  return { text, html: html.join("") };
+}
 
 function safeHttpUrl(value: string | null | undefined) {
   const raw = (value || "").trim();
@@ -90,9 +128,13 @@ export function buildInvoiceEmail(input: InvoiceEmailInput) {
         })
       : ["  (see payment total)"];
 
+  const heading = input.heading?.trim() || "Invoice / receipt";
+  const showBalance = remaining > 0 || input.showZeroBalance === true;
+  const sections = renderEmailSections(input.sections ?? []);
+
   const text = [
     `${BRAND_NAME}`,
-    "Invoice / receipt",
+    heading,
     "",
     `Invoice: ${invoiceId}`,
     `Payment date: ${input.paymentDate}`,
@@ -110,12 +152,13 @@ export function buildInvoiceEmail(input: InvoiceEmailInput) {
       ? `Discount${input.discountLabel ? ` (${input.discountLabel})` : ""}: -${moneyFromCents(discountCents)}`
       : null,
     `Amount paid: ${moneyOrDash(input.amountPaidCents)}`,
-    remaining > 0 ? `Remaining balance due: ${moneyFromCents(remaining)}` : null,
+    showBalance ? `Remaining balance due: ${moneyFromCents(remaining)}` : null,
     "",
     receiptUrl ? `Stripe receipt: ${receiptUrl}` : null,
     ...links.map((link) => `${link.label}: ${link.url}`),
     notes.length ? "" : null,
     ...notes,
+    ...sections.text,
     "",
     "Keep this email as your receipt. You can print it for your records.",
     "",
@@ -154,7 +197,7 @@ export function buildInvoiceEmail(input: InvoiceEmailInput) {
 
   const bodyHtml = `
               <p style="margin:0 0 0.35rem;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#E11D2E;">${escapeEmailHtml(BRAND_NAME)}</p>
-              <p style="margin:0 0 1rem;font-size:22px;font-weight:700;line-height:1.3;color:#FFFFFF;">Invoice / receipt</p>
+              <p style="margin:0 0 1rem;font-size:22px;font-weight:700;line-height:1.3;color:#FFFFFF;">${escapeEmailHtml(heading)}</p>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 1.25rem;border:1px solid #2A2A2A;background:#141414;">
                 <tr>
                   <td style="padding:16px 18px;">
@@ -182,7 +225,7 @@ export function buildInvoiceEmail(input: InvoiceEmailInput) {
                     : ""
                 }
                 ${totalsRow("Amount paid", moneyOrDash(input.amountPaidCents), true)}
-                ${remaining > 0 ? totalsRow("Remaining balance due", moneyFromCents(remaining), true) : ""}
+                ${showBalance ? totalsRow("Remaining balance due", moneyFromCents(remaining), true) : ""}
               </table>
               ${linkHtml}
               ${
@@ -195,6 +238,7 @@ export function buildInvoiceEmail(input: InvoiceEmailInput) {
                       .join("")
                   : ""
               }
+              ${sections.html}
               <p style="margin:1rem 0 0;font-size:13px;line-height:1.55;color:#9CA3AF;">Keep this email as your receipt. You can print it for your records.</p>`;
 
   const branded = buildBrandedEmail({

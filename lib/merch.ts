@@ -266,7 +266,7 @@ export function presentBundlePackage<T extends { id: string; name: string; summa
   if (pkg.id !== "remote-drop") return pkg;
   return {
     ...pkg,
-    name: "Complete Bundle",
+    name: !pkg.name || pkg.name === "Complete Video Clip Drop Bundle" ? "Complete Bundle" : pkg.name,
     summary: pkg.summary.replace(/beat lease,\s*/i, "").replace(/\s{2,}/g, " ").trim(),
     includes: pkg.includes.filter((line) => !isBasicBeatLeaseLine(line)),
   };

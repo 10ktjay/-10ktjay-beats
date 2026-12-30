@@ -1,4 +1,7 @@
+"use client";
+
 import { SOCIALS } from "@/lib/catalog";
+import { useStudioConfig } from "@/components/studio/use-studio-config";
 
 const PLATFORM_NAMES: Record<(typeof SOCIALS)[number]["label"], string> = {
   "Patreon Free": "Patreon",
@@ -20,10 +23,10 @@ const ICON_ORDER = [
   "Discord",
 ] as const satisfies ReadonlyArray<(typeof SOCIALS)[number]["label"]>;
 
-const SOCIAL_BY_LABEL = Object.fromEntries(SOCIALS.map((social) => [social.label, social])) as Record<
-  (typeof SOCIALS)[number]["label"],
-  (typeof SOCIALS)[number]
->;
+const KNOWN = new Set<string>(ICON_ORDER);
+const iconKey = (label: string) =>
+  (ICON_ORDER.find((key) => key.toLowerCase() === label.toLowerCase() || PLATFORM_NAMES[key].toLowerCase() === label.toLowerCase()) ??
+    null) as (typeof SOCIALS)[number]["label"] | null;
 
 const ICON_PATHS: Record<(typeof SOCIALS)[number]["label"], string> = {
   "Patreon Free":
@@ -42,15 +45,30 @@ const ICON_PATHS: Record<(typeof SOCIALS)[number]["label"], string> = {
 };
 
 export function SocialIconLinks({ className = "" }: { className?: string }) {
+  const { socials } = useStudioConfig();
+  const ordered = [
+    ...ICON_ORDER.flatMap((label) => socials.filter((social) => social.label === label)),
+    ...socials.filter((social) => !KNOWN.has(social.label)),
+  ];
+  if (!ordered.length) return null;
   return (
     <div className={className}>
       <p className="text-xs font-semibold tracking-[0.18em] text-muted uppercase">Stay connected</p>
       <ul className="mt-3 flex flex-wrap items-center gap-2">
-        {ICON_ORDER.map((label) => {
-          const social = SOCIAL_BY_LABEL[label];
-          const name = PLATFORM_NAMES[social.label];
+        {ordered.map((social, index) => {
+          const key = iconKey(social.label);
+          if (!key) {
+            return (
+              <li key={`${social.label}-${index}`}>
+                <a href={social.href} target="_blank" rel="noreferrer" className="inline-flex h-9 items-center rounded-full border border-white/15 px-3 text-xs font-semibold text-white hover:text-[#E11D2E]">
+                  {social.label}
+                </a>
+              </li>
+            );
+          }
+          const name = PLATFORM_NAMES[key];
           return (
-            <li key={social.label}>
+            <li key={`${social.label}-${index}`}>
               <a
                 href={social.href}
                 target="_blank"
@@ -60,7 +78,7 @@ export function SocialIconLinks({ className = "" }: { className?: string }) {
                 className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white transition duration-200 hover:scale-110 hover:text-[#E11D2E] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#E11D2E]"
               >
                 <svg viewBox="0 0 24 24" className="h-[22px] w-[22px]" aria-hidden="true" fill="currentColor">
-                  <path d={ICON_PATHS[social.label]} />
+                  <path d={ICON_PATHS[key]} />
                 </svg>
               </a>
             </li>

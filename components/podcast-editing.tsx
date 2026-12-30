@@ -1,7 +1,9 @@
 "use client";
 
-import { Fragment } from "react";
-import { QUEUE_SKIP_COPY, packageRushLines } from "@/lib/catalog";
+import { Fragment, type ReactNode } from "react";
+import { packageRushLines, RUSH_TURNAROUND_COPY } from "@/lib/catalog";
+import { RUSH_DISPLAY_DEFAULT, type StudioPolicy, type StudioPublicConfig } from "@/lib/studio/config";
+import { AddonBadges, AddonMeta, CardDepositTerms, PromoBadge } from "@/components/studio/shared";
 import { cx, money, moneyClassName } from "@/lib/format";
 import {
   PODCAST_GROUPS,
@@ -21,12 +23,16 @@ import { PopularBadge } from "@/components/ui";
 
 export function PodcastCards({
   catalog,
+  policy,
+  samples,
   selectedId,
   onSelect,
   clipPacks,
   onSelectClipPack,
 }: {
   catalog: PublicPodcastCatalog;
+  policy: StudioPolicy;
+  samples?: ReactNode;
   selectedId: string;
   onSelect: (id: string) => void;
   clipPacks: Array<{ id: string; label: string; price: number }>;
@@ -38,6 +44,7 @@ export function PodcastCards({
       {catalog.settings.intro ? (
         <p className="mt-1 max-w-3xl text-sm leading-6 text-[#F8FAFC]">{catalog.settings.intro}</p>
       ) : null}
+      {samples}
 
       {catalog.tiers.length === 0 ? (
         <p className="mt-6 text-sm text-[#F8FAFC]">
@@ -69,6 +76,7 @@ export function PodcastCards({
                   active={item.id === selectedId}
                   rushFee={podcastAllowsRush(item, catalog.settings) ? item.rush : 0}
                   onSelect={onSelect}
+                  policy={policy}
                 />
               ))}
             </div>
@@ -103,13 +111,16 @@ function PodcastCard({
   active,
   rushFee,
   onSelect,
+  policy,
 }: {
+  policy: StudioPolicy;
   item: PublicPodcastTier;
   active: boolean;
   rushFee: number;
   onSelect: (id: string) => void;
 }) {
   const features = podcastFeatures(item.description);
+  const savings = item.savings ?? (item.regularPrice != null ? (toCents(item.regularPrice) - toCents(item.price)) / 100 : null);
   const lines = packageRushLines(podcastTurnaroundLabel(item), rushFee);
   const showCompare =
     item.savingsMode === "auto" &&
@@ -141,13 +152,17 @@ function PodcastCard({
             {item.title}
           </span>
           {item.popular ? <PopularBadge /> : null}
-          {item.savings != null ? (
+          {savings != null ? (
             <span className="inline-flex items-center rounded-full border border-[#E11D2E]/45 bg-[#E11D2E]/15 px-2.5 py-0.5 text-[10px] font-bold tracking-[0.08em] text-[#FF8FA3] uppercase">
-              Save ${podcastSavingsLabel(item.savings)}
+              Save ${podcastSavingsLabel(savings)}
             </span>
           ) : null}
+          <PromoBadge label={item.promoBadge} />
         </span>
         <span className={cx("shrink-0 text-right font-display text-lg font-bold text-[#E11D2E]", moneyClassName)}>
+          {item.regularPrice != null ? (
+            <span className="mr-2 text-sm font-medium text-muted line-through decoration-white/35">{money(item.regularPrice)}</span>
+          ) : null}
           {money(item.price)}
         </span>
       </span>
@@ -158,7 +173,7 @@ function PodcastCard({
           </span>
         ) : null}
         <span className="mt-3 mb-3 block space-y-1.5 text-sm leading-5 text-[#F8FAFC]">
-          {[...features, podcastRevisionsLabel(item.revisions)].map((line, index) => (
+          {[...features, item.revisionsLabel || podcastRevisionsLabel(item.revisions)].map((line, index) => (
             <span key={`${index}-${line}`} className="flex gap-2">
               <span className="text-[#E11D2E]" aria-hidden="true">
                 ✓
@@ -170,6 +185,7 @@ function PodcastCard({
         <span className="mt-auto block text-xs leading-5 text-[#F8FAFC]">
           <span className="block">{lines.standard}</span>
           {lines.rush ? <span className="block">{lines.rush}</span> : null}
+          <CardDepositTerms price={item.price} policy={policy} />
         </span>
       </span>
     </button>
@@ -207,6 +223,7 @@ export function PodcastChecklist({ items }: { items: PodcastChecklistItem[] }) {
 
 export function PodcastAddons({
   catalog,
+  addons,
   selected,
   queueSkipSelected,
   onToggleQueueSkip,
@@ -214,6 +231,7 @@ export function PodcastAddons({
   onToggleRush,
 }: {
   catalog: PublicPodcastCatalog;
+  addons: StudioPublicConfig["addons"];
   selected: PublicPodcastTier;
   queueSkipSelected: boolean;
   onToggleQueueSkip: () => void;
@@ -221,6 +239,8 @@ export function PodcastAddons({
   onToggleRush: () => void;
 }) {
   const { settings, tiers } = catalog;
+  const skip = addons["queue-skip"];
+  const rush = addons.rush;
   const showSkip = tiers.some((item) => podcastAllowsQueueSkip(item, settings));
   const rushFees = tiers.filter((item) => podcastAllowsRush(item, settings)).map((item) => item.rush);
   if (!showSkip && !rushFees.length) return null;
@@ -248,10 +268,12 @@ export function PodcastAddons({
         >
           <span className="flex items-start justify-between gap-3">
             <span className="block">
-              <span className="block font-display text-base font-bold tracking-[-0.02em] text-white">Queue Skip</span>
+              <span className="block font-display text-base font-bold tracking-[-0.02em] text-white">{skip.title}</span>
+              <AddonBadges addon={skip} />
               <span className="mt-1 block text-sm leading-5 text-[#F8FAFC]">
-                {skipAllowed ? QUEUE_SKIP_COPY : "Not available on the selected package."}
+                {skipAllowed ? skip.description : "Not available on the selected package."}
               </span>
+              <AddonMeta addon={skip} />
             </span>
             <span className={cx("shrink-0 font-display text-lg font-bold text-[#E11D2E]", moneyClassName)}>
               {money(catalog.queueSkipFee)}
@@ -270,14 +292,16 @@ export function PodcastAddons({
           <span className="flex items-start justify-between gap-3">
             <span className="block">
               <span className="block font-display text-base font-bold tracking-[-0.02em] text-white">
-                Rush Turnaround
+                {rush.title}
               </span>
+              <AddonBadges addon={rush} regular={rush.price ?? RUSH_DISPLAY_DEFAULT} current={rushAllowed ? selected.rush : low} />
               <span className="mt-1 block text-sm leading-5 text-[#F8FAFC]">
-                Separate add-on. {low === high ? `${range}.` : `Fees vary by tier and length (${range}).`}
+                {rush.description !== RUSH_TURNAROUND_COPY ? rush.description : <>Separate add-on. {low === high ? `${range}.` : `Fees vary by tier and length (${range}).`}
                 {showSkip
                   ? " Does not replace Queue Skip. Select both for front-of-line intake and faster delivery."
-                  : ""}
+                  : ""}</>}
               </span>
+              <AddonMeta addon={rush} />
             </span>
             <span className={cx("shrink-0 text-right font-display text-sm font-bold text-[#E11D2E]", moneyClassName)}>
               {rushAllowed ? `+${money(selected.rush)}` : "—"}

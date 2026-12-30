@@ -171,6 +171,19 @@ export async function POST(request: Request) {
   } catch {
     /* table may not exist */
   }
+  // Signed agreement acceptances stay as the studio's contract record.
+  await Promise.allSettled([
+    admin.from("studio_client_prefs").delete().eq("user_id", user.id),
+    admin
+      .from("studio_orders")
+      .update({
+        client_name: deletedLabel,
+        client_email: anonymizedEmail,
+        meeting_note: null,
+        token_nonce: crypto.randomUUID(),
+      })
+      .eq("user_id", user.id),
+  ]);
   await Promise.allSettled([
     admin.from("activity").delete().eq("user_id", user.id),
     admin

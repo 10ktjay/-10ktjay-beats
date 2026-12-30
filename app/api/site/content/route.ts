@@ -8,6 +8,7 @@ import {
   loadSettings,
 } from "@/lib/owner-cms-server";
 import { publicSiteSettings, toMixPackage } from "@/lib/site-cms";
+import { applyPackageOverrides, loadOverrides, loadStudioConfig } from "@/lib/studio/server-config";
 
 export async function GET() {
   const client = createAdminClient() ?? (await createClientOrNull());
@@ -38,15 +39,21 @@ export async function GET() {
   }
 
   try {
-    const [packages, faqs, sections, settings] = await Promise.all([
-      loadPackages(client, true),
+    const service = createAdminClient();
+    const [allPackages, faqs, sections, settings, overrides, config] = await Promise.all([
+      loadPackages(client, false),
       loadFaqs(client, true),
       loadSections(client),
       loadSettings(client),
+      loadOverrides(service),
+      loadStudioConfig(service),
     ]);
+    const packages = allPackages.filter((pkg) => pkg.is_active);
+    const queueSkipRow = allPackages.find((pkg) => pkg.id === "queue-skip");
     return Response.json({
       ok: true,
-      packages: packages.map(toMixPackage),
+      packages: packages.map((row) => applyPackageOverrides(toMixPackage(row), overrides, config)),
+      queueSkipPackage: queueSkipRow ? toMixPackage(queueSkipRow) : null,
       popularIds: packages.filter((pkg) => pkg.is_popular).map((pkg) => pkg.id),
       faqs: faqs.map((faq) => ({
         id: faq.id,

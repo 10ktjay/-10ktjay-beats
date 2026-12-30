@@ -33,6 +33,10 @@ function statusTone(status: string) {
 }
 
 export function OrdersBookingsPanel() {
+  // /admin?tab=orders&booking=<id> puts the bookings section first.
+  const [linkedBooking] = useState(() =>
+    typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("booking") || null,
+  );
   const [orders, setOrders] = useState<AdminOrder[]>([]);
   const [error, setError] = useState("");
   const [pendingId, setPendingId] = useState<string | null>(null);
@@ -82,8 +86,15 @@ export function OrdersBookingsPanel() {
     }
   }
 
+  const bookings = (
+    <section id="admin-bookings" key="bookings">
+      <BookingsPanel linkedId={linkedBooking} />
+    </section>
+  );
+
   return (
     <div className="space-y-8">
+      {linkedBooking ? bookings : null}
       <section className="space-y-4">
         <div>
           <h2 className="font-display text-xl font-semibold text-white">Beat orders</h2>
@@ -151,9 +162,7 @@ export function OrdersBookingsPanel() {
         </ul>
       </section>
 
-      <section>
-        <BookingsPanel />
-      </section>
+      {linkedBooking ? null : bookings}
     </div>
   );
 }
