@@ -308,7 +308,7 @@ export function AgreementSigner({
         <span>{AGREEMENT_CHECKBOX}</span>
       </label>
       <div className="mt-4 max-w-md">
-        <Field label="Full Legal Name / E-Signature" htmlFor="agreement-signature" hint="Typing your name signs this agreement electronically. We record the time, IP address, and browser.">
+        <Field label="Full Legal Name / E-Signature" htmlFor="agreement-signature" hint="Typing your name signs this agreement electronically.">
           <input id="agreement-signature" required autoComplete="off" maxLength={120} className={cx(inputClass, "font-serif text-lg italic sm:text-lg")} value={signature} onChange={(e) => onSignature(e.target.value)} placeholder="Type your full legal name" />
         </Field>
       </div>
